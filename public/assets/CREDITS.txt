@@ -1,0 +1,48 @@
+HOLLOW SIGNAL - asset provenance
+
+Poly Haven textures and the earlier Smithsonian mask are CC0 / public domain.
+The user-specified active ghost image has a different rights status, below.
+
+2K PBR textures, Poly Haven (color, OpenGL normal and roughness maps):
+Forest Ground 01 - Rob Tuytel
+https://polyhaven.com/a/forrest_ground_01
+Bark Brown 01 - Rob Tuytel
+https://polyhaven.com/a/bark_brown_01
+Weathered Brown Planks - Dimitrios Savva and Rico Cilliers
+https://polyhaven.com/a/weathered_brown_planks
+Rock Boulder Dry
+https://polyhaven.com/a/rock_boulder_dry
+Concrete Wall 006
+https://polyhaven.com/a/concrete_wall_006
+Pine Tree 01 - 2K twig color, alpha and normal maps (used on original branch geometry)
+https://polyhaven.com/a/pine_tree_01
+License: https://polyhaven.com/license
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Earlier monster face photograph (no longer rendered):
+Mask, Japan, Edo period, 1615-1868; wood with paint and hair.
+Freer Gallery of Art, National Museum of Asian Art, Smithsonian Institution.
+Gift of Charles Lang Freer. Accession F1905.314, image FS-5998_06.
+https://www.si.edu/object/fsg_F1905.314
+https://asia-archive.si.edu/object/F1905.314/
+https://ids.si.edu/ids/deliveryService?id=FS-5998_06&max=1600
+CC0. The game crops, isolates and recolors only the face.
+
+Active ghost face: exact screenshot specified by the user.
+https://www.charlieintel.com/cdn-image/wp-content/uploads/2023/10/31/geisha-roblox-monster-1024x576.jpg?width=1200&quality=75&format=auto
+Source: CharlieIntel, Geisha / Roblox screenshot, October 31, 2023.
+Only the face is isolated; hair, clothing, torso, neck and background are removed.
+This image is NOT covered by the CC0 licenses above. No redistribution license
+was supplied. Included at the user's request for this local prototype; obtain
+permission from the relevant rights holders or replace it before distribution.
+
+Unused female mask study:
+Noh mask, ko-omote type, Yukan. Smithsonian National Museum of Asian Art.
+Accession F1918.53, image FS-8531_19. CC0.
+https://asia-archive.si.edu/object/F1918.53/
+
+Trees, foliage, architecture, sky, fog, interface, music and sound effects
+are generated specifically for this game. Audio uses the Web Audio API;
+no commercial recordings or copyrighted music are used.
+
+Three.js: MIT License (see node_modules/three/LICENSE).
