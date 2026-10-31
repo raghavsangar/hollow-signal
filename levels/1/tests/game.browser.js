@@ -5,7 +5,7 @@ test('render, controls, stealth, shelters, persistence, full relic quest and lig
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
   page.on('response', (response) => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
-  await page.goto('/?test=1');
+  await page.goto('/levels/1/?test=1');
   await expect(page.locator('#start')).toBeEnabled({ timeout: 90000 });
   await page.waitForFunction(() => window.__hollow?.frames > 4, { timeout: 90000 });
   const renderedColors = await page.evaluate(async () => {
@@ -24,7 +24,7 @@ test('render, controls, stealth, shelters, persistence, full relic quest and lig
     return colors.size;
   });
   expect(renderedColors, 'HDR post-processing must not produce an empty central viewport').toBeGreaterThan(100);
-  await page.screenshot({ path: 'test-results/title-screen.png' });
+  await page.screenshot({ path: 'test-results/level-1/title-screen.png' });
   expect(await page.evaluate(() => window.__hollow.world.trees.length)).toBeGreaterThan(2000);
   await page.click('#guide-toggle');
   await expect(page.locator('#guide')).toBeVisible();
@@ -53,7 +53,7 @@ test('render, controls, stealth, shelters, persistence, full relic quest and lig
     document.getElementById('chapter').style.display = 'none';
   });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: 'test-results/forest-gameplay.png' });
+  await page.screenshot({ path: 'test-results/level-1/forest-gameplay.png' });
   expect(await page.evaluate(() => window.__hollow.audio.ctx.state)).toBe('running');
   expect(await page.evaluate(() => window.__hollow.audio.drones.length)).toBe(5);
   await page.keyboard.press('Escape');
@@ -66,7 +66,7 @@ test('render, controls, stealth, shelters, persistence, full relic quest and lig
 
   // Drive the real simulation in deterministic increments instead of depending on GPU frame rate.
   await page.evaluate(async () => {
-    const { updateGame } = await import('/src/core.js');
+    const { updateGame } = await import('/levels/1/src/core.js');
     const { game } = window.__hollow;
     const world = { obstacles: [], bushes: [] };
     game.grace = 0; Object.assign(game.player, { x: 200, z: 180, yaw: Math.PI });
@@ -75,26 +75,26 @@ test('render, controls, stealth, shelters, persistence, full relic quest and lig
   });
   expect(await page.evaluate(() => window.__hollow.game.enemy.mode)).toBe('chase');
   await page.evaluate(async () => {
-    const { HUTS, updateGame } = await import('/src/core.js');
+    const { HUTS, updateGame } = await import('/levels/1/src/core.js');
     const { game, world } = window.__hollow;
     Object.assign(game.player, HUTS[0]);
     for (let i = 0; i < 80; i++) updateGame(game, {}, 0.025, world);
   });
   await expect(page.locator('#stealth')).toHaveText('SANCTUARY');
   expect(await page.evaluate(() => window.__hollow.game.phase)).toBe('playing');
-  await page.screenshot({ path: 'test-results/safe-hut.png' });
+  await page.screenshot({ path: 'test-results/level-1/safe-hut.png' });
   await page.evaluate(async () => {
-    const { HUTS } = await import('/src/core.js');
+    const { HUTS } = await import('/levels/1/src/core.js');
     Object.assign(window.__hollow.game.player, { x: HUTS[0].x, z: HUTS[0].z + 11, yaw: 0, pitch: 0.1 });
     Object.assign(window.__hollow.game.enemy, { x: HUTS[0].x + 6, z: HUTS[0].z + 6, mode: 'roam', route: [] });
     window.__hollow.game.grace = 100;
   });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: 'test-results/face-and-shelter.png' });
+  await page.screenshot({ path: 'test-results/level-1/face-and-shelter.png' });
 
   for (let i = 0; i < 6; i++) {
     await page.evaluate(async (id) => {
-      const { RELICS } = await import('/src/core.js');
+      const { RELICS } = await import('/levels/1/src/core.js');
       Object.assign(window.__hollow.game.player, RELICS[id]);
       window.__hollow.game.grace = 100;
     }, i);
@@ -112,36 +112,36 @@ test('render, controls, stealth, shelters, persistence, full relic quest and lig
       await page.evaluate(() => { document.getElementById('chapter').style.display = 'none'; });
     }
   }
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hollow-signal-save-v1')).found.length)).toBe(6);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hollow-signal-level-1-save-v1')).found.length)).toBe(6);
   expect(await page.evaluate(() => window.__hollow.game.endgame)).toBe(true);
   await page.evaluate(async () => {
-    const { BEACON } = await import('/src/core.js');
+    const { BEACON } = await import('/levels/1/src/core.js');
     Object.assign(window.__hollow.game.player, { x: BEACON.x, z: BEACON.z + 8, yaw: 0, pitch: 0.25 });
   });
   await page.waitForTimeout(500);
-  await page.screenshot({ path: 'test-results/lighthouse-door.png' });
+  await page.screenshot({ path: 'test-results/level-1/lighthouse-door.png' });
   await page.keyboard.press('KeyE');
   expect(await page.evaluate(() => window.__hollow.game.phase)).toBe('climbing');
   await page.evaluate(async () => {
-    const { updateGame } = await import('/src/core.js');
+    const { updateGame } = await import('/levels/1/src/core.js');
     const { game, world } = window.__hollow;
     for (let i = 0; i < 300; i++) updateGame(game, { forward: true }, 0.05, world);
   });
   await page.waitForTimeout(500);
-  await page.screenshot({ path: 'test-results/lighthouse-stairs.png' });
+  await page.screenshot({ path: 'test-results/level-1/lighthouse-stairs.png' });
   await page.evaluate(async () => {
-    const { updateGame } = await import('/src/core.js');
+    const { updateGame } = await import('/levels/1/src/core.js');
     const { game, world } = window.__hollow;
     for (let i = 0; i < 400; i++) updateGame(game, { forward: true }, 0.05, world);
   });
   expect(await page.evaluate(() => window.__hollow.game.phase)).toBe('lantern');
   await expect(page.locator('#ending')).toBeHidden();
   await page.evaluate(async () => {
-    const { BEACON } = await import('/src/core.js');
+    const { BEACON } = await import('/levels/1/src/core.js');
     Object.assign(window.__hollow.game.player, { x: BEACON.x, z: BEACON.z + 4, yaw: Math.PI, pitch: -0.5 });
   });
   await page.waitForTimeout(500);
-  await page.screenshot({ path: 'test-results/lighthouse-overlook.png' });
+  await page.screenshot({ path: 'test-results/level-1/lighthouse-overlook.png' });
   await page.keyboard.press('KeyE');
   expect(await page.evaluate(() => window.__hollow.game.phase)).toBe('lantern');
   const before = await page.evaluate(() => ({ ...window.__hollow.game.player }));
@@ -149,14 +149,14 @@ test('render, controls, stealth, shelters, persistence, full relic quest and lig
   const after = await page.evaluate(() => ({ ...window.__hollow.game.player }));
   expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThan(0.1);
   await page.evaluate(async () => {
-    const { BEACON } = await import('/src/core.js');
+    const { BEACON } = await import('/levels/1/src/core.js');
     Object.assign(window.__hollow.game.player, { x: BEACON.x, z: BEACON.z + 2.7, yaw: 0, pitch: 0.2 });
   });
   await expect(page.locator('#interaction')).toContainText('finish your escape');
   await page.keyboard.press('KeyE');
   await expect(page.locator('#ending-title')).toHaveText('You became the light.', { timeout: 15000 });
-  await page.screenshot({ path: 'test-results/ending.png' });
-  expect(await page.evaluate(() => localStorage.getItem('hollow-signal-save-v1'))).toBeNull();
+  await page.screenshot({ path: 'test-results/level-1/ending.png' });
+  expect(await page.evaluate(() => localStorage.getItem('hollow-signal-level-1-save-v1'))).toBeNull();
   expect(errors).toEqual([]);
 });
 
@@ -164,12 +164,12 @@ test('river reflections, traversable bridge, sweep echo and ghost audio are conn
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
-  await page.goto('/?test=1');
+  await page.goto('/levels/1/?test=1');
   await expect(page.locator('#start')).toBeEnabled({ timeout: 90000 });
   await page.click('#start');
   await page.waitForFunction(() => document.pointerLockElement !== null);
   const shelterGround = await page.evaluate(async () => {
-    const { HUTS, heightAt } = await import('/src/core.js');
+    const { HUTS, heightAt } = await import('/levels/1/src/core.js');
     const { Raycaster, Vector3 } = await import('/node_modules/three/build/three.module.js');
     const { game, view } = window.__hollow, hut = HUTS[0], base = heightAt(hut.x, hut.z);
     const ground = view.scene.children.find((o) => o.geometry?.parameters?.width === 560);
@@ -184,31 +184,31 @@ test('river reflections, traversable bridge, sweep echo and ghost audio are conn
   });
   expect(shelterGround, 'rendered terrain must also stay below the flat wooden floor').toBeLessThan(0.08);
   await page.waitForTimeout(300);
-  await page.screenshot({ path: 'test-results/level-riverside-shelter.png' });
+  await page.screenshot({ path: 'test-results/level-1/level-riverside-shelter.png' });
   await page.evaluate(async () => {
-    const { BRIDGES } = await import('/src/core.js');
+    const { BRIDGES } = await import('/levels/1/src/core.js');
     const { game } = window.__hollow, b = BRIDGES[1];
     Object.assign(game.player, { x: b.x + 23, z: b.z, yaw: Math.PI / 2, pitch: -0.08 });
     game.grace = 200; document.getElementById('chapter').style.display = 'none';
   });
   await page.waitForTimeout(500);
-  await page.screenshot({ path: 'test-results/old-bridge.png' });
+  await page.screenshot({ path: 'test-results/level-1/old-bridge.png' });
   await page.keyboard.down('KeyW'); await page.waitForTimeout(1300); await page.keyboard.up('KeyW');
   expect(await page.evaluate(async () => {
-    const { BRIDGES, heightAt, WATER_LEVEL } = await import('/src/core.js');
+    const { BRIDGES, heightAt, WATER_LEVEL } = await import('/levels/1/src/core.js');
     const p = window.__hollow.game.player;
     return p.x < BRIDGES[1].x + 22 && heightAt(p.x, p.z) > WATER_LEVEL + 1;
   })).toBe(true);
   await page.evaluate(async () => {
-    const { BRIDGES } = await import('/src/core.js');
+    const { BRIDGES } = await import('/levels/1/src/core.js');
     const b = BRIDGES[1];
     Object.assign(window.__hollow.game.player, { x: b.x + 13, z: b.z - 7, yaw: 0.6, pitch: -0.28 });
   });
   await page.waitForTimeout(500);
-  await page.screenshot({ path: 'test-results/moonlit-river.png' });
+  await page.screenshot({ path: 'test-results/level-1/moonlit-river.png' });
   expect(await page.evaluate(() => window.__hollow.view.river.material.uniforms.mirrorSampler.value.isRenderTargetTexture)).toBe(true);
   const sheltered = await page.evaluate(async () => {
-    const { BEACON, BEACON_PERIOD, HUTS, updateBeacon } = await import('/src/core.js');
+    const { BEACON, BEACON_PERIOD, HUTS, updateBeacon } = await import('/levels/1/src/core.js');
     const { game, audio } = window.__hollow, hut = HUTS[0];
     Object.assign(game.player, hut);
     game.shelter = 0; game.safe = true;
@@ -227,11 +227,11 @@ test('river reflections, traversable bridge, sweep echo and ghost audio are conn
   expect(await page.evaluate(() => window.__hollow.audio.voiceCount)).toBe(sheltered.voices);
   expect(await page.evaluate(() => window.__hollow.game.ghostEcho)).toEqual(sheltered.echo);
   expect(await page.evaluate(async () => {
-    const { beaconAngle } = await import('/src/core.js');
+    const { beaconAngle } = await import('/levels/1/src/core.js');
     return Math.abs(window.__hollow.view.beamPivot.rotation.y - beaconAngle(window.__hollow.game.elapsed));
   })).toBeLessThan(0.001);
   const samples = await page.evaluate(async () => {
-    const { BEACON, BEACON_PERIOD, updateBeacon } = await import('/src/core.js');
+    const { BEACON, BEACON_PERIOD, updateBeacon } = await import('/levels/1/src/core.js');
     const { game } = window.__hollow;
     Object.assign(game.player, { x: 220, z: BEACON.z });
     Object.assign(game.enemy, { x: -180, z: 150, route: [] });
@@ -243,7 +243,7 @@ test('river reflections, traversable bridge, sweep echo and ghost audio are conn
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => window.__hollow.game.ghostEcho)).toEqual(samples);
   await page.keyboard.press('KeyM');
-  await page.screenshot({ path: 'test-results/sweep-map.png' });
+  await page.screenshot({ path: 'test-results/level-1/sweep-map.png' });
   await page.keyboard.press('KeyM');
   expect(await page.evaluate(() => window.__hollow.audio.voiceCount)).toBeGreaterThan(0);
   await page.evaluate(() => { window.__hollow.game.endgame = true; });
@@ -255,14 +255,14 @@ test('river reflections, traversable bridge, sweep echo and ghost audio are conn
 test('settings apply, the face renders, capture ends the run, and retry remains playable', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/?test=1');
+  await page.goto('/levels/1/?test=1');
   await expect(page.locator('#start')).toBeEnabled({ timeout: 90000 });
   await page.click('#settings-toggle');
   await page.selectOption('#quality', 'low');
   await page.locator('#motion').uncheck();
   await page.locator('#volume').fill('40');
   await page.locator('#settings .close-modal').click();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hollow-signal-settings-v1')).volume)).toBe(40);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hollow-signal-level-1-settings-v1')).volume)).toBe(40);
   expect(await page.evaluate(() => window.__hollow.view.renderer.getPixelRatio())).toBe(0.75);
   await page.click('#start');
   await page.waitForFunction(() => document.pointerLockElement !== null);
@@ -274,7 +274,7 @@ test('settings apply, the face renders, capture ends the run, and retry remains 
     document.getElementById('chapter').style.display = 'none';
   });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: 'test-results/the-face.png' });
+  await page.screenshot({ path: 'test-results/level-1/the-face.png' });
   const performance = await page.evaluate(() => ({ frames: window.__hollow.frames, now: window.performance.now() }));
   await page.waitForTimeout(1800);
   const result = await page.evaluate(() => ({ frames: window.__hollow.frames, now: window.performance.now() }));
@@ -296,7 +296,7 @@ test('settings apply, the face renders, capture ends the run, and retry remains 
 test('looking toward the moon never exposes a clipped black disk in the sky', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/?test=1');
+  await page.goto('/levels/1/?test=1');
   await expect(page.locator('#start')).toBeEnabled({ timeout: 90000 });
   await page.click('#start');
   await page.waitForFunction(() => document.pointerLockElement !== null);
@@ -307,7 +307,7 @@ test('looking toward the moon never exposes a clipped black disk in the sky', as
     document.getElementById('chapter').style.display = 'none';
   });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: 'test-results/moon-sky.png' });
+  await page.screenshot({ path: 'test-results/level-1/moon-sky.png' });
   const views = await page.evaluate(async () => {
     const { view } = window.__hollow;
     const sky = view.scene.children.find((o) => o.geometry?.parameters?.radius === 620);
@@ -348,7 +348,7 @@ test('looking toward the moon never exposes a clipped black disk in the sky', as
 test('actual forest logs conceal the player only while crouching and update the stealth HUD', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/?test=1');
+  await page.goto('/levels/1/?test=1');
   await expect(page.locator('#start')).toBeEnabled({ timeout: 90000 });
   await page.click('#start');
   await page.waitForFunction(() => document.pointerLockElement !== null);
@@ -361,12 +361,12 @@ test('actual forest logs conceal the player only while crouching and update the 
     document.getElementById('chapter').style.display = 'none';
   });
   await expect(page.locator('#stealth')).toHaveText('LIGHT EXPOSED');
-  await page.screenshot({ path: 'test-results/log-standing-exposed.png' });
+  await page.screenshot({ path: 'test-results/level-1/log-standing-exposed.png' });
   await page.keyboard.down('ControlLeft');
   await expect(page.locator('#stance')).toHaveText('CROUCHED');
   await expect(page.locator('#stealth')).toHaveText('CONCEALED');
   expect(await page.evaluate(() => window.__hollow.game.enemy.visible)).toBe(false);
-  await page.screenshot({ path: 'test-results/log-crouching-hidden.png' });
+  await page.screenshot({ path: 'test-results/level-1/log-crouching-hidden.png' });
   await page.keyboard.up('ControlLeft');
   await expect(page.locator('#stance')).toHaveText('STANDING');
   await expect(page.locator('#stealth')).toHaveText('LIGHT EXPOSED');
@@ -377,12 +377,12 @@ test('actual forest logs conceal the player only while crouching and update the 
 test('roofed shrines are visibly open on four sides and every entrance reaches sanctuary', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/?test=1');
+  await page.goto('/levels/1/?test=1');
   await expect(page.locator('#start')).toBeEnabled({ timeout: 90000 });
   await page.click('#start');
   await page.waitForFunction(() => document.pointerLockElement !== null);
   const openings = await page.evaluate(async () => {
-    const { HUTS, heightAt } = await import('/src/core.js');
+    const { HUTS, heightAt } = await import('/levels/1/src/core.js');
     const { Raycaster, Vector3 } = await import('/node_modules/three/build/three.module.js');
     const { game, view } = window.__hollow;
     game.grace = 200; game.flashlight = false;
@@ -407,14 +407,14 @@ test('roofed shrines are visibly open on four sides and every entrance reaches s
     expect(shrine.roof).toBeGreaterThan(5);
   }
   await page.evaluate(async () => {
-    const { HUTS } = await import('/src/core.js'), hut = HUTS[0];
+    const { HUTS } = await import('/levels/1/src/core.js'), hut = HUTS[0];
     Object.assign(window.__hollow.game.player, { x: hut.x + 7, z: hut.z + 8, yaw: Math.atan2(7, 8), pitch: 0.14 });
   });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: 'test-results/open-shrine-exterior.png' });
+  await page.screenshot({ path: 'test-results/level-1/open-shrine-exterior.png' });
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     await page.evaluate(async ([dx, dz]) => {
-      const { HUTS } = await import('/src/core.js'), hut = HUTS[0];
+      const { HUTS } = await import('/levels/1/src/core.js'), hut = HUTS[0];
       Object.assign(window.__hollow.game.player, { x: hut.x + dx * 8, z: hut.z + dz * 8, yaw: Math.atan2(dx, dz), pitch: 0 });
     }, [dx, dz]);
     await page.waitForFunction(() => !window.__hollow.game.safe);
@@ -425,10 +425,10 @@ test('roofed shrines are visibly open on four sides and every entrance reaches s
     expect(await page.evaluate(() => window.__hollow.game.shelter)).toBe(0);
     expect(await page.evaluate(() => window.__hollow.game.enemy.visible)).toBe(false);
   }
-  await page.screenshot({ path: 'test-results/open-shrine-sanctuary.png' });
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hollow-signal-save-v1')).shelter)).toBe(0);
+  await page.screenshot({ path: 'test-results/level-1/open-shrine-sanctuary.png' });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hollow-signal-level-1-save-v1')).shelter)).toBe(0);
   const patrol = await page.evaluate(async () => {
-    const { RELICS, BEACON, distance, updateGame } = await import('/src/core.js');
+    const { RELICS, BEACON, distance, updateGame } = await import('/levels/1/src/core.js');
     const { game, world } = window.__hollow, before = { ...game.enemy };
     game.elapsed = game.enemy.patrolUntil;
     updateGame(game, {}, 0.025, world);
@@ -444,25 +444,25 @@ test('roofed shrines are visibly open on four sides and every entrance reaches s
 test('flare pickup, aimed launch, paused fuse, saved countdown, burst visuals and growling work together', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/?test=1');
+  await page.goto('/levels/1/?test=1');
   await expect(page.locator('#start')).toBeEnabled({ timeout: 90000 });
   await page.click('#start');
   await page.waitForFunction(() => document.pointerLockElement !== null);
   await page.evaluate(async () => {
-    const { FLARE } = await import('/src/core.js');
+    const { FLARE } = await import('/levels/1/src/core.js');
     const { game } = window.__hollow;
     Object.assign(game.player, { x: FLARE.x, z: FLARE.z + 2, yaw: 0, pitch: -0.32 });
     Object.assign(game.enemy, { x: 200, z: 150, route: [] });
     game.grace = 200; document.getElementById('chapter').style.display = 'none';
   });
   await expect(page.locator('#interaction')).toContainText('Take flare popper');
-  await page.screenshot({ path: 'test-results/flare-pickup.png' });
+  await page.screenshot({ path: 'test-results/level-1/flare-pickup.png' });
   await page.keyboard.press('KeyE');
   expect(await page.evaluate(() => window.__hollow.game.flare.state)).toBe('held');
   await page.evaluate(() => Object.assign(window.__hollow.game.player, { yaw: Math.PI, pitch: -0.4 }));
   await expect(page.locator('#flare-status')).toContainText('FLARE READY');
   await page.waitForFunction(() => window.__hollow.view.scene.getObjectByName('flare-aim').visible);
-  await page.screenshot({ path: 'test-results/flare-aim.png' });
+  await page.screenshot({ path: 'test-results/level-1/flare-aim.png' });
   await page.keyboard.press('KeyG');
   await page.waitForFunction(() => window.__hollow.game.flare.state === 'armed');
   await expect(page.locator('#flare-status')).toContainText('DETONATES IN');
@@ -470,7 +470,7 @@ test('flare pickup, aimed launch, paused fuse, saved countdown, burst visuals an
   await page.keyboard.press('Escape');
   await expect(page.locator('#pause')).toBeVisible();
   const paused = await page.evaluate(() => ({ time: window.__hollow.game.elapsed,
-    deadline: window.__hollow.game.flare.detonatesAt, saved: JSON.parse(localStorage.getItem('hollow-signal-save-v1')).flare }));
+    deadline: window.__hollow.game.flare.detonatesAt, saved: JSON.parse(localStorage.getItem('hollow-signal-level-1-save-v1')).flare }));
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => window.__hollow.game.elapsed)).toBe(paused.time);
   expect(await page.evaluate(() => window.__hollow.game.flare.detonatesAt)).toBe(paused.deadline);
@@ -483,16 +483,16 @@ test('flare pickup, aimed launch, paused fuse, saved countdown, burst visuals an
   expect(remaining).toBeLessThanOrEqual(paused.saved.remaining);
   expect(remaining).toBeGreaterThan(paused.saved.remaining - 1);
   await page.evaluate(async () => {
-    const { FLARE } = await import('/src/core.js');
+    const { FLARE } = await import('/levels/1/src/core.js');
     const { game } = window.__hollow;
     Object.assign(game.player, { x: FLARE.x, z: FLARE.z + 2, yaw: Math.PI, pitch: -0.4 });
     Object.assign(game.enemy, { x: 200, z: 150, mode: 'roam', lastSeen: { x: 180, z: 60 }, route: [] });
     game.grace = 200; game.flashlight = false;
     document.getElementById('chapter').style.display = 'none';
   });
-  await page.screenshot({ path: 'test-results/flare-armed.png' });
+  await page.screenshot({ path: 'test-results/level-1/flare-armed.png' });
   const detonation = await page.evaluate(async () => {
-    const { updateGame } = await import('/src/core.js'), { game, world } = window.__hollow;
+    const { updateGame } = await import('/levels/1/src/core.js'), { game, world } = window.__hollow;
     game.elapsed = game.flare.detonatesAt - 0.001;
     updateGame(game, {}, 0, world);
     const before = game.flare.state;
@@ -508,9 +508,9 @@ test('flare pickup, aimed launch, paused fuse, saved countdown, burst visuals an
   await page.waitForFunction(() => window.__hollow.audio.flarePopCount === 1);
   expect(await page.evaluate(() => window.__hollow.view.scene.getObjectByName('flare-burst').visible)).toBe(true);
   expect(await page.evaluate(() => window.__hollow.view.scene.getObjectByName('flare-burst').children.find((o) => o.isPointLight).intensity)).toBeGreaterThan(0);
-  await page.screenshot({ path: 'test-results/flare-burst.png' });
+  await page.screenshot({ path: 'test-results/level-1/flare-burst.png' });
   await page.waitForTimeout(600);
-  await page.screenshot({ path: 'test-results/flare-smoke.png' });
+  await page.screenshot({ path: 'test-results/level-1/flare-smoke.png' });
   const growls = await page.evaluate(() => {
     const { game, audio } = window.__hollow;
     Object.assign(game.enemy, { x: game.player.x + 14, z: game.player.z - 5, route: [] });
@@ -520,12 +520,12 @@ test('flare pickup, aimed launch, paused fuse, saved countdown, burst visuals an
   await expect.poll(() => page.evaluate(() => window.__hollow.audio.growlCount)).toBeGreaterThan(growls);
   expect(await page.evaluate(() => window.__hollow.audio.ctx.state)).toBe('running');
   await page.evaluate(async () => {
-    const { FLARE, updateGame } = await import('/src/core.js'), { game, world } = window.__hollow;
+    const { FLARE, updateGame } = await import('/levels/1/src/core.js'), { game, world } = window.__hollow;
     game.elapsed = game.flare.burstAt + FLARE.burn;
     updateGame(game, {}, 0, world);
   });
   await expect(page.locator('#flare-status')).toBeHidden();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hollow-signal-save-v1')).flare.state)).toBe('spent');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hollow-signal-level-1-save-v1')).flare.state)).toBe('spent');
   expect(await page.evaluate(() => window.__hollow.audio.flarePopCount)).toBe(1);
   expect(errors).toEqual([]);
 });

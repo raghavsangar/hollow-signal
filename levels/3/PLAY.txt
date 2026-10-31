@@ -1,0 +1,198 @@
+HOLLOW SIGNAL / LEVEL 03
+THE DARK SHORE
+
+Start from the root level selector or /levels/3/ on the local game server.
+Run npm run dev from the project root. See readme.MD for full setup.
+
+STILLWATER / 02:17
+Begin on Marine Drive, overlooking the illuminated town and lake.
+After a brief quiet opening, the power fails and smoke rises from the forest.
+The map labels South Quay Watchtower; the current objective also appears
+at the upper left. You do not carry binoculars yet.
+The square watchtower stands clear of the streets. Follow the front approach
+from South Quay to the exterior staircase at its lake-facing corner.
+Walk upstairs using ordinary movement and steer around each landing.
+No interaction key or automatic camera turn is used to climb or descend.
+The top-floor gallery overlooks the lake. Its open doorway leads into a
+separate keeper's room, with a bed, wardrobe, books and candlelit desk.
+Collect the binoculars from that desk using E / A.
+
+FIELD GLASS
+Once collected, B / right mouse / RT raises the binoculars. Wheel or + / - changes zoom;
+controller D-pad up / down also adjusts it. Magnification ranges from 2x
+to 20x. From the gallery, find the figure beside the forest fire.
+Hold her in view at 20x for five uninterrupted seconds. Looking away,
+lowering the optics or reducing magnification restarts the observation.
+Optics remain available during pursuit, on stairs and while concealed.
+The lighthouse flashes for one second, illuminating the city and revealing
+your location. This is the beacon, not your torch. Hide beneath the
+bed in the upstairs watch room, or step into its wardrobe.
+
+STEALTH
+WASD / left stick moves. Mouse / right stick looks.
+Shift / LB sprints. Ctrl or C crouches; controller B toggles crouch.
+E / A interacts. F / X toggles the torch. M / Y enlarges the survey map.
+Escape / Menu pauses the entire simulation. Loss of focus or controller
+disconnection also pauses.
+
+During ordinary pursuit, she travels around the lake rather than crossing it.
+She climbs the tower, searches upstairs for thirty seconds, then walks down.
+Approach any unobstructed side of a bed or wardrobe and
+press E / A to hide. Press again to return through the side you entered.
+Controller B also leaves cover. Your torch turns off while hidden;
+the binoculars stay under your control.
+Every open house has a road-facing door and a straight walkway or railed
+stairway connecting it to the street. Public stair turns have flat landings.
+Interiors have varied desks, tables, couches, kitchens,
+mirrors, portraits and lamps; furniture leaves the hiding routes clear.
+Oil lamps remain lit during the outage. Electric lamps return with power.
+Buildings are not magical sanctuaries: she can follow you inside.
+
+Exposed players are visible up to 50 metres, even while stationary.
+Walls, trees and vehicles block sight. Crouch in foliage with the torch off.
+Walking is 3.2m/s, sprinting 6.4m/s, crouching 1.65m/s. Stamina recovers
+while walking or crouching. Binoculars slow movement and prevent sprinting.
+The geisha patrols lower, middle and upper roads, using hairpins between them.
+She patrols and searches at 6m/s, 2.5 times Level 2's normal pace.
+Pursuit never drops below 6m/s. The first beacon reveal causes an unnatural
+rush that reaches the keeper gallery in about 12 seconds, using the land
+route and exterior stairs. A "HIDE QUICKLY!" alert stays visible until you
+hide or she arrives; it does not pause the game. The feeder ambush and all
+firecracker distractions use that same unnatural rush speed. Ordinary
+patrol, pursuit and the thirty-second search keep their normal pace.
+A fresh sighting immediately overrides a stale target.
+After losing sight, she searches random places within 10m of the last known
+position for thirty seconds at her normal pace. She does not track a
+new hidden position through walls.
+
+SHORE TRANSPORT
+Blue squares on the map mark cars, including one near South Quay.
+E / A enters or leaves. Stop before leaving; interacting while moving
+first brakes the car. W / S accelerates, brakes and reverses; A / D steers.
+The controller left stick drives and steers. Space / LB applies the brake.
+Cars reach 50km/h (13.89m/s); reverse remains capped at 4m/s.
+V / right-stick click switches between first-person and third-person views.
+Mouse / right stick looks around. F / X operates the headlights.
+Binoculars remain available: raising them brakes and uses the driver's
+eye position; lowering them restores your chosen driving view.
+Cars stay on roads and cannot cross water, enter buildings or climb stairs.
+They are transport, not hiding places; the geisha can catch an exposed driver.
+
+THE NORTH FEEDER
+After the watch-room search, climb through town to the northern forest trail.
+The maintenance crate beside the fire holds the utility key. Collect it,
+follow the ridge trail east to the fenced substation, roughly 260m away
+at the clearing's elevation. It stands in its own forest plot, not in a street.
+Stone stairs also connect the upper town road directly to its front gate,
+with level resting landings; this access is marked on the map.
+Unlock its gate and interact with the feeder cabinet. The service hut is
+locked initially; resetting the feeder automatically opens its door.
+Its workshop key can then be collected immediately, before the next outage.
+Street lights, house lamps and the keeper's electric ceiling lamps return;
+the lighthouse shines again. Ten seconds later, a fuse burns out and the
+city falls dark. The ghost investigates the facility, but emergency flares
+from the road in front of the lighthouse draw her away just before she
+reaches you. She investigates the ground-level launch point, not the gallery.
+This scripted ambush places her near the facility once; the approach and flare chase are
+physical. Her ordinary patrols do not teleport.
+
+A SIGNAL ACROSS THE WATER
+Use the binoculars to inspect the upper watchtower gallery. A waving figure
+sets the objective to return. The small service hut inside the feeder fence
+holds a separate electrical workshop key if you have not already taken it.
+The hut stays unlocked after the outage. Taking the key adds an unlocated side
+task: its address is not revealed automatically.
+In the keeper's room, read the unusually long letter and collect the two
+signal flares individually from the small case beside the desk. Examine the
+existing wall survey to mark Kasai Electrical on your map. Its road-connected
+door can be unlocked with the workshop key. The key and survey may be found
+in either order.
+
+G / LT throws a flare at clear ground within 35 horizontal metres. Aim down,
+lower the optics, and leave the car or hiding place first. The fuse begins
+on landing: fifteen seconds, followed by twelve seconds of aerial fireworks.
+The ghost rushes to the light and searches there, not at your new hiding spot.
+The workshop contains a replacement fuse and three more individually
+collectible flares. Supplies are finite; rereading or resuming never refills
+them. One workshop signal remains sealed for the later cage trap.
+Even a distant ghost rushes toward the fireworks and continues to their
+location after the last burst fades.
+RT remains the binocular control.
+
+THE WESTERN SHRINE
+Follow the letter's suggestion to the shrine high above the western road.
+A long railed staircase with resting landings passes through torii archways.
+Read the guardian scroll to learn about the town's buried history, the
+entities' hatred of light, and the moonstone's ability to send them back.
+The new objective is "Locate the moonstone."
+Two rolled scrolls rest on velvet: one beside the decorated guardian, the
+other between candles beside the natural rock-bordered pond.
+Read the separate pond scroll. Carry the letter to the moon's reflection
+and interact. Moonlight reveals concealed writing and marks a house.
+Documents pause the simulation while open. E / Escape or the return button
+closes them; controller A / B also returns. J reopens the carried letter.
+The pause menu also lets you reread recovered documents.
+
+THE REST OF THE NIGHT / STORY SPOILERS
+The revealed dwelling belongs to a priest. Its holy water can cleanse the
+feeder gate. Its dark seal appears only after you collect the workshop key
+and leave the compound; the key cannot be locked behind the smoke.
+Approaching the sealed gate reveals
+"Get Rid of the Dark Magic." Do not keep pushing into the lethal smoke.
+The priest's cryptic note concerns the three Marine Drive gargoyles.
+E / A rotates a guardian. Their alignment reveals the moonstone on the
+lighthouse waterfront.
+
+After collecting the stone, prepare the cage at the original fire clearing.
+At its winch, E / A raises the cage and sends a delayed signal beneath it.
+A manually aimed G / LT flare works too. Wait until she enters, then press
+E / A at the rope to drop the cage. The last sealed workshop flare cannot
+be spent elsewhere, so the required trap remains possible.
+Only after capture, cleansing the gate and finding the replacement fuse can
+the feeder be repaired permanently.
+
+Return to the front keeper gallery. Open the upper access gate and take the
+straight staircase rising away from the gallery to the main lantern room.
+Place the moonstone before the lens and use the brass wheel.
+A / D adjusts bearing; W / S adjusts elevation. The controller left stick
+does both. Shift / LB or raised binoculars provides fine adjustment.
+E / A leaves the controls; controller B also releases them.
+Hold the lunar beam on the captive for five uninterrupted seconds.
+Losing contact restarts the count.
+
+Return to the keeper's room after the banishment. When the lights fail
+again, step onto the balcony. Paired firework displays repeat across all
+three Marine Drives: East Marine Drive, South Quay and West Esplanade.
+There is no time limit. E / A at the keeper bed ends this level.
+
+The 1200 x 1200m valley holds a roughly 690m-wide lake. Colorful urban
+streets follow natural slopes; hairpin roads and stone stairs connect them.
+Brick waterfront promenades have white railings, benches and planters.
+Black smoky flames coil around the geisha without obscuring her face.
+The upper forest surrounds an open fire clearing. The lake is impassable.
+The map shows your position,
+open houses and the current objective. Watching the roaming geisha through
+binoculars records a visible position and timestamp. Looking away leaves an
+old fix; the map does not reveal her through buildings or terrain.
+
+PROGRESS
+Checkpoints are saved after the first search, after recovering the utility
+key, after unlocking the gate, after the flare rescue and at subsequent clue
+discoveries. Letter, workshop access, revealed locations and flare inventory
+persist, including the remaining timers on all five deployed devices.
+The priest clues, guardian positions, cage, permanent repair and lantern
+progress also persist. Older checkpoints remain compatible.
+Retry and RESUME THE NIGHT restore the latest
+checkpoint at a safe restart position with a brief grace period.
+Cars return to their marked parking spots when a checkpoint is reloaded.
+Starting a new night replaces only this level's checkpoint.
+Level 1 and Level 2 progress and settings remain separate.
+
+SETTINGS AND MATERIALS
+Settings include volume, rendering quality, visibility, camera motion,
+mouse/controller sensitivity, inverted controller Y, and sudden audio effects.
+Low quality reduces rendering resolution, shadows, bloom and shore mist.
+All materials and recordings are local. New town textures and source/license
+notes are in public\town. Shared forest and face credits are in public\assets;
+the supplied alert recording retains the caveats in public\audio\CREDITS.txt.
+The face and supplied recording do not have verified redistribution licenses.

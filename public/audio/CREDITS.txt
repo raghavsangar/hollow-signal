@@ -1,0 +1,20 @@
+HOLLOW SIGNAL - Level 2 supplied audio
+
+ghost-alert.mp3
+Original supplied filename:
+alesiadavina-female-vampire-attack-hiss-sound-effect-dark-sfx-552131.mp3
+Used for ghost sightings and actual lighthouse/flare alerts.
+
+shadow-pass.mp3
+Original supplied filename:
+freesound_community-cathedral_reverb_jumpscare-83337.mp3
+Used once when an upright shadow glides through the woods.
+
+Both files were supplied locally by the user and copied without alteration.
+No license documents or source-page links were supplied with these files.
+Do not assume the filenames establish authorship or redistribution rights;
+verify the applicable licenses before publishing or distributing the game.
+
+Level 1 does not load these recordings. The remaining ambience, creature
+growls, movement sounds and firework launch/burst sounds are synthesized.
+The original texture and face credits remain in public/assets/CREDITS.txt.

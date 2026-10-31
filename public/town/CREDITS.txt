@@ -1,0 +1,34 @@
+HOLLOW SIGNAL - Level 3 town materials
+
+Powered by Poly Haven. Downloaded through its public API for local bundling.
+All six texture sets below are published by Poly Haven under CC0:
+https://polyhaven.com/license
+https://creativecommons.org/publicdomain/zero/1.0/
+
+asphalt-*.jpg: Asphalt 02
+https://polyhaven.com/a/asphalt_02
+brick-*.jpg: Brick Wall 001
+https://polyhaven.com/a/brick_wall_001
+plaster-*.jpg: Blue Plaster Weathered
+https://polyhaven.com/a/blue_plaster_weathered
+roof-*.jpg: Clay Roof Tiles 02
+https://polyhaven.com/a/clay_roof_tiles_02
+paving-*.jpg: Brick Floor - Rob Tuytel
+https://polyhaven.com/a/brick_floor
+stone-*.jpg: Stone Wall 02 - Charlotte Baglioni / Dario Barresi
+https://polyhaven.com/a/stone_wall_02
+
+Each set includes its 2K color, OpenGL normal and roughness JPG maps.
+scripts/download-town-assets.mjs restores missing maps and verifies the API's
+checksums. No assets are downloaded from external services during play.
+
+Town geometry, signs, furniture, electrical equipment, binocular overlay,
+mission, flame particles and procedural soundtrack are original game content.
+The supplied map is used only as geographic inspiration: a lake encircled by
+lower streets and buildings, backed by forested valley slopes. It is not
+reproduced as a bundled image.
+
+Shared forest textures and the isolated geisha face keep the original credits
+and restrictions in public/assets/CREDITS.txt. The face is NOT covered by CC0.
+The shared alert recording keeps its provenance and unverified redistribution
+status in public/audio/CREDITS.txt.

@@ -1,0 +1,93 @@
+{
+  "baselineCommit": "62d407f79ee1e35c7e9dd0d00ecd64c061e87cb9",
+  "levels": {
+    "1": {
+      "source": "62d407f79ee1e35c7e9dd0d00ecd64c061e87cb9",
+      "files": {
+        "PLAY.txt": "d288278baac0da8e7a5850a01d6d38d5a4b71a4bef063a9ad545bd5fe841b988",
+        "index.html": "40d8554d0ec8371e4dff2a22a3830c11368975f6d9bacf1305be9517b97242aa",
+        "readme.MD": "aae5e76c10293e0b00d7d0a9e2456cfeec064bbe85706539e0ec97e8d5897f81",
+        "src/audio.js": "bde354d114cadea5231850ed885f8d7beaf879a0e40ef99e2bcdf843fd22f6ff",
+        "src/controller.js": "32f3bed031e35d63312ec62cc6753d4e46e8f258b89e6b4892a3b08b954a01b4",
+        "src/core.js": "29a215c0843b9b740d7449b91571fa2c5a84f09b3232f1c2761aacfdecd1005b",
+        "src/main.js": "94e2d11457df29047d53d8573880c0d21405bd5d589f63fc2c7bb597ba0fe695",
+        "src/navigation.js": "e44f304457c2f1a047b91f93697efe2e96f8ea6a1d4fc3f3aadd6432c3a847b1",
+        "src/style.css": "42c430e80b5e50c754ec8f0d8b2ab5cb370874f574cbca1829a330fb428a7278",
+        "src/world.js": "0f526cdfd9242f5d2830b9150135e49cc9feba379d0db687100cf693448e2fae"
+      }
+    },
+    "2": {
+      "source": "working-tree-before-level-split",
+      "files": {
+        "PLAY.txt": "9d8f5f0118af2b85454751414fec92c1be2fa5810d480041dcbc3f1efba162d9",
+        "index.html": "78e9919d070bbae322511991a2188193c4a858f68a2169620c3e8e3ed918b225",
+        "readme.MD": "549d9efa985dc9a5566b14b3de6f2b6286bca5053e07711d76c1515f5fa6cac4",
+        "src/atmosphere.js": "b0dc17dd8669e3c272dc68972667aae4079d2dbf2ad82b795346b0c2cd7a4e1c",
+        "src/audio.js": "e348dce95e9148656ef2e2397d52f0fdbe0963e10328612cbc1f4893f61513f4",
+        "src/controller.js": "ef3eb0b6c74efedf9695db94dc8b794a7300ddf80366a22d2544777795459d97",
+        "src/core.js": "4110b70a2c9720a99499c7e5c04bd119f1d4b13845e601fd94ae5d155fa4931f",
+        "src/main.js": "a0296ae1996d993246289607183f1a5a1c5b55dd1792c24737ac96812357b57b",
+        "src/navigation.js": "4bc753bae93657b156f104afd62bcdc93a3cbe86d086540acc5720a442c34c49",
+        "src/style.css": "d0087196722237bea5fdb7c7e8ef7f68d95d4f84ebed72d6f14a3ff9d8aac511",
+        "src/world.js": "2b14667edf59a6ef9a6403c9d1e27f58b288a0b441b90750ee4174c4701bd103"
+      },
+      "revisions": [
+        {
+          "name": "supplied-sounds-fireworks-slope-grounding",
+          "description": "Requested Level 2 audio clips, aerial flare show and terrain-fitted supports. Original map coordinates, generation, AI and Level 1 remain unchanged.",
+          "files": {
+            "PLAY.txt": "55f463d9c85311f7064a1547b6e95618d99425037f1ec5e7eb7daa8bee8e9d34",
+            "index.html": "b79ba90c3581a99346c50ecaa01a6d7b821e47cd0c3c3316a00c020dabf80577",
+            "src/audio.js": "3d52dc314abe7781051700ab75146bf7d23047263674109fa6ce1b2f2f4d5daf",
+            "src/fireworks.js": "7a054617a73638e7eaf0345bd55f40eeddb14d5df78747e5140fd88028f923e0",
+            "src/main.js": "f6409977bd75be61b1c2dd6aa847e1547fa7669c5b1e89096444ab50546f7d1a",
+            "src/world.js": "9f3d39d4746e99921bab73ffbccabb1710b3e04e0b4ba64a9348eee9cecc5b7f"
+          }
+        },
+        {
+          "name": "individual-rooftop-flare-reserve",
+          "description": "Five rooftop flares picked up individually, with persistent crate stock and carried inventory, concurrent map-targeted lures, lookout-only live ghost tracking and shared firework lighting. Original hut flare and Level 1 are preserved.",
+          "files": {
+            "PLAY.txt": "5966127fec6b26525cbededc7401cfc710e15e65465c515da58f1aea0e2142d2",
+            "index.html": "d8c09f129b350fc7384d292f49f61d4a9c5f0bfbb0cdcabe6ea4754fcd8a2c5a",
+            "src/audio.js": "8675001b16e49326e331cd9af7367d54997f5ebc19677dd07b6faaf515197025",
+            "src/core.js": "da55a9d2dd07dece875a1140b8c179ab0c7517005b776e3ffadc1adca94b21ed",
+            "src/fireworks.js": "1d90e406642e75181e918fffff44a25265832eeed0c211965891dcb12090c21c",
+            "src/main.js": "18b4355bddf506d31602a8d26ec8c0f7b2cec875fa6e473833a853ec75289937",
+            "src/style.css": "92f6dfede7a80a7cd700901994660207ace36a2369c58f9a5556334fddf060f2",
+            "src/world.js": "d25222280c40b05a24a897b88a7adffe01e3685f419b74fa475ebba1e63c1f82"
+          }
+        }
+      ]
+    }
+  },
+  "assets": {
+    "CREDITS.txt": "ff9ff968b45b35b8471c9251deaf4b5b82b300e0c658e000df9c2f300bd87880",
+    "apparition-original.jpg": "8aa1696aea98a552d6221e3531393729786d47421887f934c3ca624433f3b593",
+    "apparition-reference.jpg": "bd44a3420ebc562e674a7b92fec1fd5b0da45935bf203492b02ac32a567d86f6",
+    "bark-color.jpg": "0cdd066f34d357fdbf7eb99159e668a6dc346bb7fd093a9e27058eb827d09b9a",
+    "bark-normal.jpg": "971289c90963ef6a3eaf988662f2bce71dbb1024f5382a7dfe9e51e3cd127030",
+    "bark-rough.jpg": "8ce13f1be85940fcb9a3dc78afd1529755c6aec6b52e683656bffa92820887d8",
+    "concrete-color.jpg": "daee26f5b5dae37e3fb2947c64f4045fd4e6d3b89884eb0d878ba6414746e8e8",
+    "concrete-normal.jpg": "22bd9c17a6dfe3441f671cba1b40e2329767c79b6472004d1633aeac368d5210",
+    "concrete-rough.jpg": "4c463e871c50def9252c38a81e06624ff2fcd8c9ffcdd54534524efacba286ed",
+    "face-original.jpg": "efb73af19afdf010317ab31cd5ed3dfe42d1a8d84bf6562a629018b400551a9d",
+    "ground-color.jpg": "e4d557ff61a0b42712a58e8a2e91c6010738977d4e172b7af47abd7d406ae735",
+    "ground-normal.jpg": "aa23fa930c6303490f842f7c016c19d838263e8e4538d42508a9332e3fd76b69",
+    "ground-rough.jpg": "e09258c7f055156a7607f1b21dccf38c7efd847e7d030271d5ffcc4a722df37d",
+    "pine-alpha.jpg": "f5ed442eb05363114c79901136feddbf500b7c089ae991e7e4b9ff250ea47195",
+    "pine-color.jpg": "288f8752514dfcfb78e5d6bc927b585605a13b050a1a79de78044f7c0574c0fc",
+    "pine-normal.jpg": "d1275b97c77199d22aa523bb408389d1c661517fee1a73961b2f64d0697819c2",
+    "rock-color.jpg": "c66de7f7b48ef1ba542c17af780787ca6d43da2160a46ff3544dd9fcdf65ca30",
+    "rock-normal.jpg": "72a3c96d563fc17ac36c568802e106222e6480512d98e07318e1f431cea33dd6",
+    "rock-rough.jpg": "63bb4105e6f60b5968da785afc292b94026a5afa6f18388e98b00232e9e2c433",
+    "wood-color.jpg": "070ebc4c56a6729ca73a791f7cd3bab7670eb03bfa9ac0218864a554228bcc30",
+    "wood-normal.jpg": "1c4882afd62de8da66b6e0730894e1a08db1e0cdd2370bd8bce77a6935d8812b",
+    "wood-rough.jpg": "6897855d0e2758b612fd8cf478aed01b4992d856987a8b4951e5758a48003df2"
+  },
+  "level2Audio": {
+    "ghost-alert.mp3": "2e48dcef1f1e20ecdf61db3b47f9309d443bcecc3b3af31d355c9a689186a960",
+    "shadow-pass.mp3": "8848bb6b672f59f7b456ca5ae4c736e54293237473479adbe21bc35055cf80e3"
+  },
+  "lockfileSha256": "d3215312295181c71b5c6197a34409e10b925ad9f034183885261c155963dfae"
+}

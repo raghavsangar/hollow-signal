@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#091116" />
+    <meta name="description" content="Hollow Signal: The Dark Shore. A lakeside town has fallen silent. Find what the blackout is hiding." />
+    <title>HOLLOW SIGNAL - The Dark Shore</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23091116'/%3E%3Cpath d='M25 51h14l-3-29h-8zM23 18h18M29 12h6M10 15l9 2m26 0 9-2' stroke='%23d0c7a6' fill='none' stroke-width='3'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <canvas id="scene" aria-label="First-person lakeside town"></canvas>
+    <div id="vignette"></div><div id="grain"></div><div id="danger"></div>
+    <section id="menu" class="screen">
+      <header class="masthead"><span class="brand">DEAD AIR / INTERACTIVE</span><span class="edition">THE DARK SHORE</span><span class="live">GRID STATUS / OFFLINE</span></header>
+      <div class="title-block">
+        <div class="eyebrow">STILLWATER / 02:17 AM</div>
+        <h1>HOLLOW<br><span>SIGNAL.</span></h1>
+        <p class="tagline">Every window went dark at once.</p>
+        <p class="synopsis">The lake is still. The town is not.<br>Climb above the rooftops.<br>Find what the dark is keeping.</p>
+        <div class="menu-actions">
+          <button id="start" class="primary" disabled><span id="start-label">RECEIVING THE SHORE</span><span>&rarr;</span></button>
+          <button id="continue" class="text-button" hidden>RESUME THE NIGHT &rarr;</button>
+          <button id="guide-toggle" class="text-button">FIELD NOTES +</button>
+          <button id="settings-toggle" class="text-button">SETTINGS</button>
+        </div>
+        <div id="loading"><span id="load-text">Preparing the town</span><div class="load-track"><i id="load-bar"></i></div></div>
+        <p id="controller-status">Keyboard / mouse and standard controllers supported.</p>
+        <p id="menu-error" role="alert" hidden></p>
+      </div>
+      <aside class="transmission"><span>NIGHT WATCH / 03</span><p>&ldquo;The feeder is down.<br>There is a light on the ridge.<br>It is not one of ours.&rdquo;</p><span>NO FURTHER TRANSMISSION</span></aside>
+      <footer>HEADPHONES RECOMMENDED / OBJECTIVE-BASED STORY / 1200 x 1200 M</footer>
+    </section>
+    <section id="guide" class="modal" hidden aria-labelledby="guide-title"><div class="modal-panel">
+      <span class="eyebrow">NIGHT WATCH / FIELD NOTES</span><h2 id="guide-title">Read the shore.</h2>
+      <div class="guide-grid">
+        <div><h3>THE BLACKOUT</h3><p>Begin on Marine Drive overlooking the illuminated lake. When the shore loses power, smoke rises from the northern forest. Follow the labelled map objective to South Quay Watchtower and climb its exterior stairs. The keeper's binoculars are on the desk in the room off the gallery.</p></div>
+        <div><h3>BINOCULARS</h3><p>After collecting them, press B, right mouse, or RT / R2 to raise the binoculars, including during pursuit or from cover. Use the wheel or + / - to adjust 2x to 20x magnification; controller D-pad up / down does the same. From the gallery, study the figure near the smoke at 20x for five uninterrupted seconds. Raising the optics covers your torch.</p></div>
+        <div><h3>BREAK THE SIGHTLINE</h3><p>An exposed figure can be seen within 50 metres, even while walking. Trees, buildings and parked vehicles interrupt the view. Crouch in foliage with the torch off. The pursuer moves at 6 m/s and searches within 10 metres of your last sighting for 30 seconds.</p></div>
+        <div><h3>SHORE TRANSPORT</h3><p>Blue squares mark parked cars. E / A enters or leaves. W / S or the left stick accelerates, brakes and reverses; A / D steers. Space / LB brakes. Cars reach 50 km/h on the road. V / right-stick click switches first-person and third-person views. Mouse or right stick looks around; F / X controls the headlights. Stop before leaving. A car is transport, not cover.</p></div>
+        <div><h3>INDOOR COVER</h3><p>Walkways and railed stairs connect open houses to the street. Inside, desks, kitchens and lamplit sitting areas surround the hiding places. Approach any unobstructed side of a bed or wardrobe and press E / A to hide. Press again to leave through the same side. Your torch goes dark while concealed; elevation alone is not protection.</p></div>
+        <div><h3>THE LONG WAY ROUND</h3><p>The lake cannot be crossed on foot. Waterfront promenades follow the lower shore; hairpin roads and stone stairways climb the natural hillsides. A trail leads into the northern forest. The map marks open houses and objectives. Binocular sightings record a last-known position, not permanent tracking.</p></div>
+        <div><h3>SIGNAL FLARES</h3><p>Recovered flares are finite. On foot and out of cover, lower the binoculars, aim down at clear ground within 35 metres and press G / LT. The fifteen-second fuse begins on landing, followed by twelve seconds of fireworks. Move away before they ignite. RT remains binoculars.</p></div>
+        <div><h3>LETTERS AND OLD MAPS</h3><p>Keep recovered documents. J reopens the letter; the pause menu holds all recovered records. Reading freezes the simulation. A key need not tell you an address: examine the keeper's wall survey. Moonlight may expose what ordinary light cannot.</p></div>
+        <div><h3>THE LAST SIGNAL</h3><p>The workshop has a replacement fuse and three more flares. Its final sealed signal is reserved for the prepared cage. At the cage winch, E / A raises the cage, throws a signal underneath it, and cuts the rope when the Geisha enters. Wait for her arrival: she rushes to a signal even after its fireworks fade.</p></div>
+        <div><h3>THE MAIN LANTERN</h3><p>Cleanse the feeder gate with holy water, trap the Geisha, and replace the fuse before entering the upper lighthouse room. Install the moonstone and use the brass wheel. A / D turns the beam, W / S tilts it; the left stick does both. Hold Shift / LB for fine adjustments, or raise the binoculars. E / A leaves the wheel. Hold the light on the captive for five uninterrupted seconds.</p></div>
+        <div><h3>A QUIET ENDING</h3><p>After the curse is broken, return to the keeper's room and investigate the balcony. The final celebration has no time limit. Rest at the keeper-room bed with E / A only when you want to end the level.</p></div>
+        <div><h3>KEEP YOUR PLACE</h3><p>Progress is saved at story checkpoints, including the flare rescue and later clue discoveries. Documents, discovered locations and remaining flares persist without refilling. A failed escape resumes from the latest checkpoint. Pause stops the entire simulation.</p></div>
+      </div>
+      <div class="key-guide">WASD: move &nbsp; Mouse: look &nbsp; Shift: sprint &nbsp; Ctrl / C: crouch<br>E: interact &nbsp; F: torch &nbsp; B / RMB: binoculars &nbsp; G: flare &nbsp; J: journal &nbsp; M: map &nbsp; Esc: pause<br>Controller: left / right sticks, LB sprint, B crouch, A interact, X torch, RT optics, LT flare, Y map, Menu pause</div>
+      <p class="content-note">Darkness, pursuit, a sudden light reveal and startling sounds. No gore. Reduce camera motion and sudden audio in Settings.</p>
+      <button class="primary close-modal">UNDERSTOOD &rarr;</button>
+    </div></section>
+    <section id="settings" class="modal" hidden><div class="modal-panel settings-panel">
+      <span class="eyebrow">RECEIVER CONFIGURATION</span><h2>Tune the night.</h2>
+      <label>Master volume <output id="volume-value">65%</output><input id="volume" type="range" min="0" max="100" value="65" /></label>
+      <label>Mouse sensitivity <output id="sensitivity-value">50%</output><input id="sensitivity" type="range" min="10" max="100" value="50" /></label>
+      <label>Controller sensitivity <output id="controllerSensitivity-value">50%</output><input id="controllerSensitivity" type="range" min="10" max="100" value="50" /></label>
+      <label>Visibility <output id="brightness-value">100%</output><input id="brightness" type="range" min="65" max="160" value="100" /></label>
+      <label>Rendering quality<select id="quality"><option value="high">High</option><option value="balanced" selected>Balanced</option><option value="low">Low</option></select></label>
+      <label class="check"><input id="invertControllerY" type="checkbox" /> Invert controller look</label>
+      <label class="check"><input id="motion" type="checkbox" checked /> Camera motion and film grain</label>
+      <label class="check"><input id="scares" type="checkbox" checked /> Sudden audio and capture close-up</label>
+      <button class="primary close-modal">SAVE & RETURN &rarr;</button>
+    </div></section>
+    <section id="hud" hidden>
+      <div class="objective"><div class="eyebrow">NIGHT WATCH / STILLWATER</div><h2 id="objective-text"></h2><p id="objective-detail"></p><p id="side-objective" hidden></p><span id="inventory"></span><p id="flare-timer" hidden></p><p id="lens-status" hidden></p></div>
+      <div id="compass"><strong id="heading">N 000</strong></div>
+      <div class="coordinates">SHORE DISTRICT<strong id="position"></strong></div>
+      <div id="crosshair"></div>
+      <div id="interaction" hidden><kbd data-keyboard="E" data-controller="A / CROSS">E</kbd><span></span></div>
+      <div id="subtitle" role="status"></div>
+      <div class="survival"><div id="stealth"></div><div class="stamina-track"><i id="stamina"></i></div><span id="stance"></span></div>
+      <div id="map-panel"><div class="map-heading"><span>STILLWATER / SURVEY</span><kbd>M</kbd></div><canvas id="map" width="420" height="420" aria-label="Town survey with roads, lake, houses and current objective"></canvas><div class="map-legend">HOUSE / COVER &nbsp; GOLD / OBJECTIVE &nbsp; RED / LAST SIGHTING</div><p id="map-caption"></p></div>
+      <div class="bottom-controls"><span><kbd data-keyboard="SHIFT" data-controller="LB / L1">SHIFT</kbd> SPRINT</span><span><kbd data-keyboard="CTRL" data-controller="B">CTRL</kbd> CROUCH</span><span><kbd data-keyboard="F" data-controller="X">F</kbd> TORCH <b id="light-status">OFF</b></span><span id="optics-control" hidden><kbd data-keyboard="B / RMB" data-controller="RT / R2">B / RMB</kbd> BINOCULARS</span><span id="flare-control" hidden><kbd data-keyboard="G" data-controller="LT / L2">G</kbd> FLARE</span><span><kbd data-keyboard="ESC" data-controller="MENU">ESC</kbd> PAUSE</span></div>
+    </section>
+    <div id="rush-warning" role="alert" hidden><strong>HIDE QUICKLY!</strong><span>She is coming! Hide under the keeper's bed or inside the wardrobe.</span></div>
+    <div id="binocular-view" hidden aria-label="Binocular view">
+      <svg viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true"><defs><mask id="optics-mask"><rect width="1440" height="900" fill="white"/><ellipse cx="550" cy="450" rx="430" ry="355" fill="black"/><ellipse cx="890" cy="450" rx="430" ry="355" fill="black"/></mask></defs><rect width="1440" height="900" fill="#020606" mask="url(#optics-mask)"/></svg>
+      <div class="optics-cross"></div><span class="optics-brand">STILLWATER OPTICS / FIELD GLASS</span><div class="optics-readout"><strong id="zoom-readout">4x</strong><span id="optics-target">SURVEY THE RIDGE</span><span>WHEEL / + - / D-PAD: MAGNIFY</span></div>
+    </div>
+    <div id="hide-view" hidden><div id="hide-slat"></div><span id="hide-label"></span></div>
+    <section id="pause" class="modal" hidden><div class="modal-panel small-panel"><span class="eyebrow">SIGNAL HELD</span><h2>Hold your breath.</h2><p>The town waits while you are paused.</p><button id="resume" class="primary">RETURN TO THE SHORE &rarr;</button><button id="read-note" class="text-button" hidden>READ THE LETTER</button><button id="read-scroll" class="text-button" hidden>READ THE GUARDIAN RECORD</button><button id="read-paper-scroll" class="text-button" hidden>READ THE POND SCROLL</button><button id="read-priest-note" class="text-button" hidden>READ THE PRIEST'S NOTE</button><button id="pause-settings" class="text-button">SETTINGS</button><button id="quit" class="text-button">RETURN TO TITLE</button><p class="content-note">Story checkpoints are saved in this browser.</p></div></section>
+    <section id="reading" class="modal" role="dialog" aria-modal="true" aria-labelledby="document-title" hidden><div class="modal-panel document-panel">
+      <span class="eyebrow">FIELD JOURNAL / THE DARK SHORE</span><h2 id="document-title"></h2>
+      <article id="document-sheet"><p id="document-body"></p><blockquote id="document-inscription" hidden></blockquote><p id="document-hidden" hidden></p></article>
+      <p id="document-thought"></p><button id="close-reading" class="primary">KEEP THE RECORD & RETURN &rarr;</button>
+    </div></section>
+    <section id="ending" class="screen" hidden><div class="ending-content"><span class="eyebrow" id="ending-eyebrow"></span><h2 id="ending-title"></h2><p id="ending-description"></p><div id="ending-stats"></div><button id="retry" class="primary">RETURN TO CHECKPOINT &rarr;</button><button id="ending-menu" class="text-button">RETURN TO TITLE</button></div></section>
+    <div id="capture" hidden><img id="capture-face" alt="" /></div>
+    <button id="enable-audio" hidden>Enable sound</button>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

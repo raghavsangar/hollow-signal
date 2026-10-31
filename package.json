@@ -7,9 +7,11 @@
     "dev": "vite --host 127.0.0.1 --port 4173 --strictPort",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
-    "test": "node --test tests/*.test.js",
+    "test": "node --test tests/*.test.js levels/1/tests/*.test.js levels/2/tests/*.test.js levels/3/tests/*.test.js",
     "test:browser": "playwright test",
-    "assets": "node scripts/download-assets.mjs"
+    "test:production": "npm run build && playwright test --config playwright.production.config.js",
+    "assets": "node scripts/download-assets.mjs",
+    "assets:town": "node scripts/download-town-assets.mjs"
   },
   "dependencies": {
     "three": "0.186.1"

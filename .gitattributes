@@ -1,1 +1,8 @@
 * text=auto
+# Preserve snapshot bytes, including their original line endings.
+levels/*/src/** -text
+levels/*/index.html -text
+levels/*/PLAY.txt -text
+levels/*/readme.MD -text
+public/assets/CREDITS.txt text eol=crlf
+package-lock.json text eol=crlf

@@ -1,13 +1,76 @@
 HOLLOW SIGNAL
-A first-person forest stealth horror game for desktop browsers.
+A first-person stealth horror game for desktop browsers.
 
 START
 Open PowerShell:
   cd "$HOME\hollow-signal"
   npm run dev
 Open http://127.0.0.1:4173 in Edge, Chrome, or Firefox with WebGL 2 enabled.
-Click ENTER THE WOODS, or use A / Cross on a detected controller.
+Choose LEVEL 1 / LEVEL 2 and ENTER THE WOODS, or LEVEL 3 and ENTER STILLWATER.
+Mouse, Tab / Enter, or A / Cross on a detected controller selects a level.
 Headphones are strongly recommended.
+
+LEVELS
+Level 1 preserves committed version 62d407f (Game - First Draft) exactly.
+Level 2 starts from the pre-split working game, with requested sound clips,
+aerial fireworks, grounded slope props and five map-targeted rooftop flares.
+Level 3 is The Dark Shore: an objective-based blackout mission around
+Stillwater Lake, with binocular scouting and bed/wardrobe hiding.
+All three are available immediately, with independent saves and settings.
+Existing progress/settings continue in Level 2.
+CHOOSE LEVEL is available on each title, pause and ending screen.
+The gameplay notes below describe Level 2. Level 1's original map, three
+timber bridges, lighthouse flare and rules remain unchanged; its complete
+original notes are in levels\1\PLAY.txt and its own in-game field guide.
+Per-level field guides are under levels\1, levels\2 and levels\3.
+
+LEVEL 3 QUICK GUIDE
+Begin on Marine Drive with the town lit across the lake. When power fails,
+smoke rises from the northern forest. Follow the labelled watchtower objective.
+Follow the watchtower's front street approach and walk up its exterior stairs without E.
+The top gallery opens into a furnished keeper's room. Collect its desk binoculars.
+B / right mouse /
+RT raises binoculars; wheel or + / - (controller D-pad up/down) zooms from 2x to 20x.
+Observe the figure beside the fire at 20x for five uninterrupted seconds.
+The lighthouse flashes across the city for one second. She reaches the
+gallery in about 12 seconds; a "HIDE QUICKLY!" alert warns you immediately.
+Use E / A at a free side of the bed or wardrobe
+to hide until she leaves.
+Binoculars remain available during encounters and while concealed.
+Every open house connects to the street by a walkway or stairs and has a
+furnished interior; keep its bed and wardrobe in mind when planning cover.
+The lake has brick promenades, natural hillsides, hairpin roads and stone stairs.
+Blue map squares mark cars. E / A enters or exits; WASD / left stick drives.
+Space / LB brakes. V / right-stick click toggles first/third-person driving.
+Cars reach 50km/h; the ghost patrols and searches at 6m/s in this level.
+Climb to the forest fire and recover the utility key. Follow the ridge trail
+to the forest substation about 260m east, unlock its gate and reset the feeder.
+The reset opens the locked service hut, allowing you to collect its workshop
+key immediately. The feeder ambush and firecracker chases use the same
+supernatural rush speed as the opening encounter.
+Electric lamps return for ten seconds, then a fuse burns out. A flare signal
+from the road in front of the lighthouse distracts the approaching ghost,
+who investigates the road rather than climbing upstairs. Inspect the waving
+figure through binoculars, recover the workshop key from the feeder hut,
+and return to the keeper's room for a letter and two individually collected
+flares. Examine its wall map to locate the electrical workshop.
+G / LT deploys a delayed flare; RT remains binoculars. Follow the letter to
+the western shrine. Read the guardian scroll and the separate pond scroll,
+then place the letter over the rock pond's reflection to reveal a house.
+The workshop supplies a fuse and three additional flares. Follow the priest's
+clue through the rest of the night: the stone guardians, cage and upper
+lighthouse room. Its straight stair starts at the front keeper gallery.
+At the lens wheel, A/D turns, W/S tilts, and Shift/LB gives fine adjustment.
+The ending fireworks repeat across all three Marine Drives until you choose
+E/A at the keeper bed.
+E / A also leaves cover; B / Circle can leave cover on a controller.
+The ghost patrols all three road elevations, sees exposed players within 50m and searches for
+30 seconds within 10m of the last sighting. Binocular observations give a
+timestamped map fix, not permanent tracking.
+Story checkpoints preserve discovered clues, workshop access and remaining
+flares, the cage and lantern progress as well as the earlier checkpoints.
+There are no forest-style relic pickups.
+See levels\3\PLAY.txt for the full guide. The remaining notes describe Level 2.
 
 CONTROLS
 WASD: move. Mouse: look. Shift: hold to sprint.
@@ -51,8 +114,16 @@ Then enter the lighthouse through its south-facing door and climb 42 metres
 to the rotating lantern. You can look over the forest for as long as you like:
 the ending requires E or A / Cross in front of the light. The reserve is
 500 by 500 metres.
-The river runs through a valley. Use any of the three old timber bridges;
-deep water cannot be crossed on foot. Some relics and shelters are on its banks.
+The river runs in broad zigzags through the eastern and western woods.
+The gold bridge trail
+crosses it twice between the entrance and lighthouse. A third old timber bridge
+serves the western woods and store hut. Four smaller stone arch bridges cross
+narrow channels farther south, east, west and north: seven crossings in total.
+Curved pale marks on the map identify the stone arches.
+The longer green ridge trail reaches
+the lighthouse without crossing the river. Follow the signs or enlarge the map.
+Deep water cannot be crossed on foot. Relics and shrines stand on dry banks.
+You still need all six relics whichever route you take.
 
 STEALTH
 The face can see walking, stationary, and crouching players in the open.
@@ -69,6 +140,8 @@ On losing sight it walks at its normal 2.4 m/s roaming speed between random
 spots within 10 metres of your last seen location for 30 seconds. It does not
 track you through cover. Seeing you again resumes the faster chase.
 Lighthouse broadcasts and detonating flare poppers trigger extraordinary-speed rushes.
+The supplied vampire hiss plays on sightings and actual lighthouse/flare alerts,
+not on a lighthouse sweep that leaves you protected inside a shrine.
 Four lantern-lit shrines are open on all four sides, with roofs, pillars,
 protective ropes and hanging wards. Enter from any direction. The marked floor
 is a sanctuary the face cannot enter, even though it can look through the shrine.
@@ -92,13 +165,20 @@ unpaused play. Outside a safehouse, the sweep reveals both locations, even
 beyond 50 metres. Inside any safehouse your position is NOT broadcast, and
 the sweep does not redirect the ghost toward you. You still receive its map fix.
 The red map marker is a timestamped snapshot, not live ghost tracking.
-The ghost rushes to your recorded position at 18 m/s, then searches. It cannot
-read your new hidden location. Safehouse wards also prevent it from entering.
+The ghost rushes to your recorded position at 18 m/s, then searches. A clear
+sighting within 50 metres immediately cancels the rush and starts a normal
+5.8 m/s chase. It cannot read your new hidden location. Safehouse wards also
+prevent it from entering.
 Beyond 50 metres only the lighthouse can give it a new fix on you.
 
 FLARE POPPER
-There is one single-use popper on a crate beside the lighthouse entrance.
-You can collect it before unlocking the lighthouse, using E or A / Cross.
+There is one single-use popper on a crate inside the old store hut in the
+western woods, marked in amber on your map. Its inner wall reads:
+  The Geisha likes Fireworks
+Enter through the open south doorway and collect it using E or A / Cross.
+The hut provides solid cover, but it is NOT a sanctuary or checkpoint:
+the ghost can enter its doorway. Only the four shrines have protective wards.
+Leave the hut before aiming and firing so the walls do not obstruct your shot.
 Aim down at clear ground 3-35 metres away. An amber ring previews its landing
 spot. Press G or RT / R2 to fire. Obstructed shots, deep water and shrine wards
 are rejected without using the popper.
@@ -106,10 +186,15 @@ The visible projectile lands, then starts a 15-second fuse. Watch the HUD
 countdown, blinking fuse and accelerating ticks. The red burst, sparks, smoke
 and directional pop/hiss draw the ghost into a fast rush to that spot, even
 from far away. The flare burns for 12 seconds; move away before she arrives.
+Six shells whistle upward and burst into red/gold stars 32-46 metres above the
+flare, with bright trails, flashes, smoke, booms and crackles. The show ends
+within the same burn period; its lure remains on the ground, not in the sky.
 She searches within 10 metres of the lure at normal speed for 30 seconds if
 she cannot see you. The flare never broadcasts your current position.
+If she sees you on the way, she abandons the flare rush and chases you instead.
 A later lighthouse sweep can redirect her again; close contact is still fatal.
-Pausing freezes the fuse. Carried/used state and the remaining fuse are saved;
+Pausing freezes the fuse and fireworks and stops their current sounds.
+Carried/used state and the remaining fuse are saved;
 continuing an in-flight shot places it at its chosen landing spot with its
 full 15-second fuse. A used popper does not respawn until a new game.
 
@@ -121,6 +206,57 @@ It can still chase, search, or follow a sweep's snapshot.
 You cannot open the door with the ghost immediately beside you: draw it away,
 then get close to the south door and press E or A / Cross. The lantern room is safe.
 
+ROOFTOP FLARES
+Five bonus flares wait on the keeper's crate beside the lantern-room railing.
+Approach, face the crate and press E / A / Cross to pick up ONE flare.
+The others remain on the crate. Pick one, fire it, and return for the next,
+or repeat pickup to carry several. There are five total per run, separate
+from the original single-use hut popper.
+From upstairs, G / RT / R2 opens the targeting map. Click a spot to place a
+flare, or aim using WASD / arrows / left stick and confirm with Enter / E / A.
+Choose clear ground or bridges anywhere on the map, without a 35m range limit.
+Water, walls, shrine wards and unreachable spots do not consume ammunition;
+small obstructions may snap to clear ground within 3m.
+Each flare has its own 15-second fuse and 12-second aerial firework show.
+You can arm all five at once; each detonation redirects the ghost to that
+ground location. Long bridge detours get sufficient time for the rush.
+Only the lantern-room map shows the ghost live after picking up a bonus flare;
+the normal forest map still shows old sweep snapshots.
+Esc / B / Circle or RETURN TO THE LOOKOUT closes targeting. The forest keeps
+moving while you aim, but normal pause, Menu / Options and loss of focus stop it.
+Carried flares, stock left on the crate and armed fuses survive saving without
+refilling the crate.
+The lantern ward always protects you. Enjoy the show; face the central light
+and interact only when ready to end the run.
+
+THE WOODS REMEMBER
+Ritual sites contain cracked stone witnesses, old offerings, red threads and
+weathered masks. Wet barefoot tracks lead toward trees and continue up the bark.
+Low mist hugs the river and roots; damp pillars, peeling lighthouse paint and
+small glossy puddles add age to the forest. The keeper's table, cold meal,
+muddy boots and scratched portraits remain inside the lighthouse.
+Each recovered relic extinguishes another site's candles and adds paper
+offerings. Stone witnesses turn toward nearby routes only while unobserved.
+These cosmetic changes follow saved relic progress; no routes or cover move.
+The floating face has subtle jaw tremors, eye movement and slow head tilts.
+The lighthouse beam occasionally reveals distant, noninteractive silhouettes.
+A separate upright shadow occasionally darts between trees without moving its
+arms or legs. The supplied cathedral-reverb clip pans across each glide. Its entire
+appearance stays at least 25 metres from you; approaching too closely ends it.
+It follows a clear, dry route, does not pursue you, and never appears on the map.
+Looking into open river water can reveal a brief false face in the reflection
+only. Looking away ends it; there is a long cooldown between appearances.
+Shrine lanterns dim, paper charms pull outward and bells tremble and ring as
+the ghost approaches. THE WARD STILL HOLDS: protection and checkpoints never
+fail. These effects do not reveal you, attract the ghost or change its AI.
+New animated disturbances freeze with the simulation while paused.
+Disable apparition effects in Settings to remove false reflections, gliding
+shadows and their sound, and sweep silhouettes along with the capture close-up
+and new alert hiss. Environmental props and flare fireworks remain.
+Sloping tree bases extend into the visible terrain without moving their crowns.
+Artifact stands have flat tops and buried foundations; each offering stone
+follows its own ground height. Landmark positions and forest generation are unchanged.
+
 SAVING
 Relics and the last visited shelter are saved in this browser's local storage.
 CONTINUE LAST SIGNAL resumes those relics at that shelter (or at the entrance
@@ -129,9 +265,10 @@ The location inside the lighthouse is not saved. Victory clears the run.
 
 SETTINGS
 Master volume, mouse/controller sensitivity, controller Y inversion, visibility,
-graphics quality, camera motion, film grain, and capture-scare intensity can be
+graphics quality, camera motion, film grain, and apparition/capture effects can be
 adjusted from title or pause.
-Low quality disables flashlight shadows and bloom and lowers render resolution.
+Low quality disables flashlight shadows and bloom, lowers render resolution,
+and reduces ground-mist density and river-reflection update frequency.
 Actual performance depends on your graphics hardware. This is a desktop game,
 not a mobile/touch game. Keyboard/mouse and standard controller input are
 supported; touch controls are not included. No external runtime asset requests
@@ -143,6 +280,7 @@ npm run preview        Serve the production build
 npm test               Deterministic gameplay tests
 npm run test:browser   Browser playthrough (uses installed Microsoft Edge)
 npm run assets         Restore missing source images and texture files
+npm run assets:town    Restore missing Level 3 town materials
 Node.js and npm are required for these commands. On a fresh machine run npm ci.
 
 ASSETS
@@ -151,7 +289,9 @@ The face is isolated directly from the CharlieIntel screenshot supplied by
 the user, with no hair, torso, clothes, neck or background. This source is not
 CC0; obtain appropriate rights or replace it before redistributing the game.
 See public\assets\CREDITS.txt for original sources and licenses.
-All audio is original procedural Web Audio: drones, detuned tones, wind,
+Level 2's two supplied recordings are bundled in public\audio. Their original
+filenames and unverified licensing status are listed in public\audio\CREDITS.txt.
+The remaining audio is procedural Web Audio: drones, detuned tones, wind,
 spatial rustles, footsteps, heartbeat, pursuit stingers, relic chimes,
 formant-shaped ghost wails, frequent directional growls, continuous endgame
-growling, riverside water, and flare launch, fuse, detonation and burning sounds.
+growling, riverside water, flare launch/fuse/burning, and aerial firework sounds.

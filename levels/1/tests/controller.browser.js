@@ -31,7 +31,7 @@ test('controller plays the full quest, navigates settings, recovers from disconn
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await installController(page);
-  await page.goto('/?test=1');
+  await page.goto('/levels/1/?test=1');
   await expect(page.locator('#start')).toBeEnabled({ timeout: 90000 });
   await expect(page.locator('#controller-status')).toContainText('CONNECTED');
   await frames(page);
@@ -90,12 +90,12 @@ test('controller plays the full quest, navigates settings, recovers from disconn
   await page.mouse.move(900, 400);
   expect(await page.evaluate(() => window.__hollow.game.player.yaw)).not.toBe(heading);
   await page.evaluate(async () => {
-    const { RELICS } = await import('/src/core.js');
+    const { RELICS } = await import('/levels/1/src/core.js');
     Object.assign(window.__hollow.game.player, RELICS[0]);
   });
   await button(page, 0);
   expect(await page.evaluate(() => window.__hollow.game.found.size)).toBe(1);
-  await page.screenshot({ path: 'test-results/controller-gameplay.png' });
+  await page.screenshot({ path: 'test-results/level-1/controller-gameplay.png' });
 
   await button(page, 9);
   await expect(page.locator('#pause')).toBeVisible();
@@ -113,7 +113,7 @@ test('controller plays the full quest, navigates settings, recovers from disconn
   await expect(page.locator('#controllerSensitivity')).toHaveValue('55');
   await button(page, 13); await button(page, 0);
   await expect(page.locator('#invertControllerY')).toBeChecked();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hollow-signal-settings-v1')).controllerSensitivity)).toBe(55);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hollow-signal-level-1-settings-v1')).controllerSensitivity)).toBe(55);
   await button(page, 1);
   await expect(page.locator('#pause')).toBeVisible();
   await button(page, 9);
@@ -148,14 +148,14 @@ test('controller plays the full quest, navigates settings, recovers from disconn
 
   for (let id = 1; id < 6; id++) {
     await page.evaluate(async (id) => {
-      const { RELICS } = await import('/src/core.js');
+      const { RELICS } = await import('/levels/1/src/core.js');
       Object.assign(window.__hollow.game.player, RELICS[id]);
     }, id);
     await button(page, 0);
     expect(await page.evaluate(() => window.__hollow.game.found.size)).toBe(id + 1);
   }
   await page.evaluate(async () => {
-    const { BEACON } = await import('/src/core.js');
+    const { BEACON } = await import('/levels/1/src/core.js');
     Object.assign(window.__hollow.game.player, { x: BEACON.x, z: BEACON.z + 7, yaw: 0, pitch: 0 });
     Object.assign(window.__hollow.game.enemy, { x: -180, z: 180, route: [] });
   });
@@ -170,7 +170,7 @@ test('controller plays the full quest, navigates settings, recovers from disconn
   expect(await page.evaluate(() => window.__hollow.game.climb)).toBeLessThan(climb);
   await page.evaluate(async () => {
     window.testPad.axes[1] = 0;
-    const { updateGame } = await import('/src/core.js');
+    const { updateGame } = await import('/levels/1/src/core.js');
     const { game, world } = window.__hollow;
     for (let i = 0; i < 650; i++) updateGame(game, { forward: 1 }, 0.05, world);
   });
@@ -178,7 +178,7 @@ test('controller plays the full quest, navigates settings, recovers from disconn
   await button(page, 0);
   expect(await page.evaluate(() => window.__hollow.game.phase)).toBe('lantern');
   await page.evaluate(async () => {
-    const { BEACON } = await import('/src/core.js');
+    const { BEACON } = await import('/levels/1/src/core.js');
     Object.assign(window.__hollow.game.player, { x: BEACON.x, z: BEACON.z + 2.7, yaw: 0, pitch: 0.18 });
   });
   await expect(page.locator('#interaction kbd')).toHaveText('A / CROSS');
@@ -196,7 +196,7 @@ for (const mapping of ['', 'unavailable']) {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await installController(page, mapping);
-    await page.goto('/?test=1');
+    await page.goto('/levels/1/?test=1');
     await expect(page.locator('#start')).toBeEnabled({ timeout: 90000 });
     await expect(page.locator('#controller-status')).toContainText(mapping ? 'unavailable' : 'without a standard layout');
     await button(page, 0);
@@ -213,12 +213,12 @@ test('controller collects the flare with A and fires it once with RT', async ({ 
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await installController(page);
-  await page.goto('/?test=1');
+  await page.goto('/levels/1/?test=1');
   await expect(page.locator('#start')).toBeEnabled({ timeout: 90000 });
   await frames(page);
   await button(page, 0);
   await page.evaluate(async () => {
-    const { FLARE } = await import('/src/core.js');
+    const { FLARE } = await import('/levels/1/src/core.js');
     const { game } = window.__hollow;
     Object.assign(game.player, { x: FLARE.x, z: FLARE.z + 2, yaw: Math.PI, pitch: -0.4 });
     game.grace = 200;

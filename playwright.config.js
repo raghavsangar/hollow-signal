@@ -1,7 +1,12 @@
 import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
-  testDir: './tests',
+  projects: [
+    { name: 'level-1', testDir: './levels/1/tests' },
+    { name: 'level-2', testDir: './levels/2/tests' },
+    { name: 'level-3', testDir: './levels/3/tests' },
+    { name: 'level-selection', testDir: './tests' },
+  ],
   testMatch: '**/*.browser.js',
   timeout: 180000,
   workers: 1,
@@ -15,7 +20,7 @@ export default defineConfig({
   webServer: {
     command: 'npm run dev -- --port 4174',
     url: 'http://127.0.0.1:4174',
-    reuseExistingServer: true,
+    reuseExistingServer: false,
     timeout: 30000,
   },
 });
