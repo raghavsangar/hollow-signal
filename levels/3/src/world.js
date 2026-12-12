@@ -22,6 +22,7 @@ import { buildTownAtmosphere } from './town-atmosphere.js';
 import { buildResidents } from './residents-world.js';
 import { buildTownWorld } from './town-world.js';
 import { buildRuralWorld } from './rural-world.js';
+import { buildEastCampusWorld } from './east-campus-world.js';
 import { townNow } from './town-life.js';
 import { batch } from './landmark-mesh.js';
 
@@ -498,6 +499,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   const market=buildMarket(scene,materials,whitePaint,data.streetLamps);
   const animateRidge=buildRidge(scene,materials,whitePaint,warmWindows,data.trees.filter(t=>t.autumn),ribbon);
   const ruralWorld=buildRuralWorld(scene,materials);
+  const eastCampusWorld=buildEastCampusWorld(scene,materials,whitePaint,ribbon);
   const {streetLights,lampGroup,animateStreetLighting}=buildStreetLighting(scene,data.streetLamps,materials,glowMap,[...market.emitters,...ruralWorld.emitters]);
   const polesMesh=ruralWorld.root.getObjectByName('rural-utility-poles');
   const forestBranches=[],forestShrubs=[];
@@ -937,6 +939,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
     animateResidents(t,game,now);
     townWorld.animate(t,game,now);
     ruralWorld.animate(t,power,game);
+    eastCampusWorld.animate(t,power,game);
     composer.render();
   }
   return {scene,camera,renderer,composer,configure,animate,faceURL:face.url,monster,ghostSmoke,lake,ground,fireGroup,tower,gatePivot,materials,streetLights,carGroups,headlights,storyWorld,townWorld};

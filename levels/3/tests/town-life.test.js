@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ALL_DOCKS, BOAT_DOCKS, ISLAND, ISLAND_DOCK, PINE_SHRINE, YOKOCHO_MARKET, CHAPEL_STAIRS, RURAL_SITES,
+  HIGH_SCHOOL, EAST_STREAM, SAKURA_HOUSE, PROMENADE,
   aboard, blocked, boatBlocked, boatPoint, clamp, createTownGame, createWorldData, distance, drivingCamera,
   floorHeight, interact, interaction, isValidSave, lakeBlocked, mooringFor, playerEye, saveGame,
   toggleBinoculars, toggleDrivingView, updateGame, walkHeightAt,
@@ -184,8 +185,8 @@ test('six boat docks, Komorebi Yokocho market alley, Torii stall steps, and rura
     assert.equal(blocked(boatPoint(dock, 0, 2.2), world), false, `${dock.id} shore exit blocked`);
   }
 
-  // Walk Komorebi Yokocho alley -> Torii stalls -> Temple crest & Pine Cove -> Pine Cedar Shrine
-  for (const path of [YOKOCHO_MARKET.paths.flat(), PINE_SHRINE.paths.flat(), CHAPEL_STAIRS]) {
+  // Walk Komorebi Yokocho alley -> Torii stalls -> Temple crest & Pine Cove -> Pine Cedar Shrine (including top-road descent)
+  for (const path of [YOKOCHO_MARKET.paths.flat(), PINE_SHRINE.paths.flat(), PINE_SHRINE.topPath, CHAPEL_STAIRS]) {
     const walker = createTownGame();
     Object.assign(walker.player, path[0]);
     for (const p of path.slice(1)) {
@@ -202,4 +203,55 @@ test('six boat docks, Komorebi Yokocho market alley, Torii stall steps, and rura
   assert.ok(walkHeightAt(YOKOCHO_MARKET.templeTop.x, YOKOCHO_MARKET.templeTop.z) > 50);
   assert.ok(walkHeightAt(PINE_SHRINE.sanctuary.x, PINE_SHRINE.sanctuary.z) > 30);
   assert.ok(RURAL_SITES.length >= 25);
+});
+
+test('High School, East Waterfall, Sakura House, and lakeside promenade are traversable without glitches', () => {
+  const walkSeg = (walker, pts) => {
+    for (const p of pts) {
+      let n = 0;
+      while (distance(walker.player, p) > 0.08 && n++ < 2200) {
+        walker.player.yaw = Math.atan2(walker.player.x - p.x, walker.player.z - p.z);
+        tick(walker, 0.05, { forward: Math.min(1, distance(walker.player, p) / 0.16) });
+      }
+      assert.ok(n < 2200, `walk blocked near (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
+    }
+  };
+  // 1) Stillwater High School: road steps -> diamond courtyard -> 1F hall & classrooms -> exterior stair -> rooftop terrace -> gymnasium
+  const walker = createTownGame();
+  const hs = HIGH_SCHOOL;
+  Object.assign(walker.player, hs.entryPath[0]);
+  walkSeg(walker, [
+    hs.entryPath[1], hs.entryPath[2], hs.entryPath[3],
+    hs.world(-12, -4.5), hs.world(-12, -8.5), hs.world(-12, -13.0), hs.world(-12, -8.5),
+    hs.world(1, -8.5), hs.world(1, -13.0), hs.world(1, -8.5), hs.world(1, -2.5),
+    hs.world(10.6, -2.5), hs.world(10.6, -4.2), hs.stair.b, hs.world(10.6, -18.5), hs.world(6, -19.0),
+  ]);
+  assert.ok(Math.abs(floorHeight(walker) - hs.rooftopDeck.y) < 0.05, 'school rooftop height mismatch');
+  walkSeg(walker, [hs.world(10.6, -18.5), hs.stair.b, hs.stair.a, hs.world(10.6, -2.5), hs.world(15.5, -4.0), hs.world(18.5, -6.5)]);
+  // 2) East Stream + 2-tier stepped waterfall + Sakura House + curved stream bridge
+  assert.ok(EAST_STREAM.points.every((p, i) => !i || p.y < EAST_STREAM.points[i - 1].y), 'east stream must fall monotonically');
+  const wWalker = createTownGame();
+  const fl = EAST_STREAM.waterfall.flights;
+  Object.assign(wWalker.player, fl[0].a);
+  walkSeg(wWalker, [fl[0].b, fl[1].b]);
+  assert.ok(walkHeightAt(fl[1].b.x, fl[1].b.z) > 55);
+  const sWalker = createTownGame();
+  const sh = SAKURA_HOUSE;
+  const eb = sh.bridge, ebc = Math.cos(eb.yaw), ebs = Math.sin(eb.yaw);
+  Object.assign(sWalker.player, sh.stepPath[0]);
+  walkSeg(sWalker, [
+    sh.stepPath[1], sh.stepPath[2], sh.world(0, 3.6), sh.world(0, 0),
+    sh.world(0, 3.6), sh.world(0, 6.2), sh.world(0, 3.6), sh.stepPath[3],
+    { x: eb.x + ebs * 5.2, z: eb.z + ebc * 5.2 },
+    { x: eb.x, z: eb.z },
+    { x: eb.x - ebs * 5.2, z: eb.z - ebc * 5.2 },
+    sh.stepPath[5],
+  ]);
+  // 3) Promenade remains level around Stillwater Lake (outside Lantern Quay dock basin)
+  for (let i = 0; i < PROMENADE.length; i++) {
+    const p = PROMENADE[i], a = Math.atan2(p.z / 0.95, p.x);
+    if (a >= 1.44 && a <= 1.74) continue;
+    const h = walkHeightAt(p.x, p.z);
+    assert.ok(h > 7.4 && h < 8.4, `unexpected promenade drop/slant at idx ${i} (a=${a.toFixed(2)}): ${h}`);
+  }
 });

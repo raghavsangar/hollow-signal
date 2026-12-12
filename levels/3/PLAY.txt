@@ -18,15 +18,20 @@ separate keeper's room, with a bed, wardrobe, books and candlelit desk.
 Collect the binoculars from that desk using E / A.
 
 AROUND STILLWATER
-Follow Marine Drive east from the starting point to Lantern Quay Market.
-Walk west through the stalls with the shophouses on your left and boats on
-your right. The lanterns go dark with the town and relight with its power.
-The northwest upper road has a signed footpath to Highmere Castle. Cross
-Maple Bridge, follow the switchback, then cross Crown Bridge into the gate.
-The great hall is ahead. Take the east courtyard stair to the lake gallery,
-then follow the wall stair to the round lookout turret above the valley.
-A spring spills below the west wall and runs under the bridges to the lake.
-These are optional landmarks, not mission objectives.
+Follow Marine Drive east from the starting point to Lantern Quay Market,
+now strung with festooned golden lantern garlands along the waterfront and
+through Komorebi Yokocho's wet cobble alley. The northwest upper road leads
+to Highmere Castle, a Japanese fortress with curved kawara roofs, enterable
+west-wing rooms, a grand red-carpeted interior staircase, castle rooftop deck,
+and a courtyard pond beneath a red Torii bridge feeding a wavy mountain
+stream spanned by an arched wooden footbridge. On the northeast terrace road,
+Stillwater High School features enterable 1F classrooms, a rooftop terrace,
+a curved-roof basketball gym and a fenced dirt baseball ground. Along the
+eastern hillside, a second stream drops down a two-tier stepped waterfall
+with bamboo-railed stairs past a two-story Sakura Villa and koi pond.
+Western Shrine, Pine Cedar Shrine (also linked to the top road) and
+Komorebi Temple feature bamboo-lantern entrances. These are optional
+landmarks, not mission objectives.
 
 FIELD GLASS
 Once collected, B / right mouse / RT raises the binoculars. Wheel or + / - changes zoom;

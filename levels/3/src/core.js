@@ -1,7 +1,7 @@
 import { NavigationGrid, SpatialIndex } from '../../2/src/navigation.js';
 import { BOAT_DECK, aboard, boatAction, createBoat, dockFloor, dockWalkBlocked, driveBoat, useBoat } from './boat.js';
 import { MAP_SIZE, BOUNDARY, WATER_LEVEL, LIGHTHOUSE, KEEPER, BINOCULAR_PICKUP, SPAWN, FIRE, FIRST_SIGHTING, GRID, GRID_GATE, SWITCH, KEY, ISLAND,
-  BUILDINGS, WATERFRONT_PROPS, LANTERN_MARKET, RIDGE_CASTLE, YOKOCHO_MARKET, PINE_SHRINE, CHAPEL_STAIRS, RURAL_SITES,
+  BUILDINGS, WATERFRONT_PROPS, LANTERN_MARKET, RIDGE_CASTLE, EAST_CAMPUS, HIGH_SCHOOL, EAST_STREAM, SAKURA_HOUSE, YOKOCHO_MARKET, PINE_SHRINE, CHAPEL_STAIRS, RURAL_SITES,
   CAR_SPAWNS, ENTRANCE_PATHS, streetLampSites, roadGrade, RING_ROAD, TERRACE_ROADS, HILL_ROADS, FOREST_PATH, GRID_ROAD, TOWER_APPROACH, ROADS, TRAILS, heightAt, rawHeight, walkHeightAt as terrainWalkHeight, shoreDistance,
   shorePoint, localPoint, randomGenerator, clamp, distance, segmentDistance, pathDistance } from './geography.js';
 import { TOWER_PATH, TOWER_TRAVEL, TOWER_DECK, ROOM_WALLS, ROOM_DOOR, LOOKOUT,
@@ -169,6 +169,16 @@ export function createWorldData() {
   for(const p of CAGE_POSTS)obstacles.push({...p,radius:.23,type:'circle',height:10.4,y:heightAt(FIRE.x,FIRE.z),solid:true,kind:'cage-post'});
   obstacles.push(box(CAGE_ROPE.x-1.6,CAGE_ROPE.z-.3,1.2,1.4,.84,heightAt(FIRE.x,FIRE.z),'winch'));
   obstacles.push(box(SHRINE.x-9,SHRINE.z+8,3.4,3.4,4.2,heightAt(SHRINE.x,SHRINE.z),'statue'));
+  const sy=heightAt(SHRINE.x,SHRINE.z);
+  obstacles.push(
+    box(SHRINE.x-21.0,SHRINE.z,.9,44.0,3.2,sy,'shrine-wall'),
+    box(SHRINE.x,SHRINE.z-22.0,42.8,.9,2.4,sy,'shrine-wall'),
+    box(SHRINE.x+21.0,SHRINE.z-5.5,.9,33.0,3.2,sy,'shrine-wall'),
+    box(SHRINE.x-4.0,SHRINE.z+22.0,34.8,.9,3.2,sy,'shrine-wall'),
+    box(SHRINE.x+14.8,SHRINE.z+3.5,5.0,6.0,3.8,sy,'shrine-gazebo'),
+    {x:SHRINE.x+13.0,z:SHRINE.z-5.5,radius:.9,height:1.1,y:sy,type:'circle',solid:true,kind:'shrine-basin'},
+    {x:SHRINE.x-6.8,z:SHRINE.z-14.5,radius:.55,height:6.5,y:sy,type:'circle',solid:true,kind:'shrine-tree'}
+  );
   for(const p of SHRINE_LANTERNS)obstacles.push({...p,radius:.58,height:2.6,y:heightAt(SHRINE.x,SHRINE.z),
     type:'circle',solid:true,kind:'stone-lantern'});
   for(const x of [-3.2,3.2])for(const z of [-5.2,5.2])obstacles.push({x:SHRINE.x-9+x,z:SHRINE.z+8+z,radius:.5,
@@ -182,7 +192,7 @@ export function createWorldData() {
   for(const [x,z,w,d]of[[-5.5,0,.4,14],[5.5,0,.4,14],[0,-7,11,.4],[-3.4,7,4.2,.4],[3.4,7,4.2,.4]])
     obstacles.push(box(church.x+x,church.z+z,w,d,7,cy,'chapel-wall'));
   for(const x of [-5.9,5.9])obstacles.push({x:church.x+x,z:church.z+3,radius:2.05,height:14,y:cy,type:'circle',solid:true,kind:'chapel-tower'});
-  obstacles.push(...RIDGE_CASTLE.solids);
+  obstacles.push(...RIDGE_CASTLE.solids,...EAST_CAMPUS.solids);
   const hall=RIDGE_CASTLE.hall;
   visibilityObstacles.push(box(hall.x,hall.z,hall.w,hall.d,hall.h-5,RIDGE_CASTLE.level+5,'upper-building'));
   for (let i = 0,grown=0; i < 48000 && grown < 7600; i++) {
@@ -197,13 +207,13 @@ export function createWorldData() {
       || (distance(p,GRID)<130&&segmentDistance(p,GRID_GATE,FRIEND)<8)
       || distance(p,SHRINE)<35 || distance(p,WORKSHOP)<13
       || distance(p,YOKOCHO_MARKET.templeTop)<16 || distance(p,YOKOCHO_MARKET.center)<20
-      || distance(p,PINE_SHRINE.sanctuary)<14 || pathDistance(p, PINE_SHRINE.paths)<5.5
+      || distance(p,PINE_SHRINE.sanctuary)<14 || pathDistance(p, [...PINE_SHRINE.paths, PINE_SHRINE.topPath, SAKURA_HOUSE.stepPath])<5.5
       ||moonLane
       || BUILDINGS.some((b) => distance(p, b) < 15)) continue;
     const tree = { ...p, y:heightAt(p.x,p.z), radius: .38 + random() * .43,
       height: 21 + random() * 13, angle: random() * 6.28, dead: random() < .035 };
     grown++;
-    if(RIDGE_CASTLE.reserved(p.x,p.z))continue;
+    if(RIDGE_CASTLE.reserved(p.x,p.z)||EAST_CAMPUS.reserved(p.x,p.z))continue;
     if(RIDGE_CASTLE.autumn(p.x,p.z)&&tree.angle<5.4){tree.autumn=true;tree.height*=.47;}
     trees.push(tree);
     obstacles.push({ ...p, radius: tree.radius, height: tree.height, y: heightAt(p.x, p.z), type: 'circle', solid: true, kind: 'tree' });
@@ -255,7 +265,7 @@ export function createWorldData() {
     const sW=YOKOCHO_MARKET.at(YOKOCHO_MARKET.topD+1.5,side*5.5);
     obstacles.push({...sW,radius:1.4,height:6,y:YOKOCHO_MARKET.templeTop.y,type:'circle',solid:true,kind:'temple-wall'});
   }
-  for(const g of PINE_SHRINE.torii)for(const side of [-1,1]){
+  for(const g of [...PINE_SHRINE.torii,PINE_SHRINE.topTorii])for(const side of [-1,1]){
     const p={x:g.x+Math.cos(g.yaw)*side*2.6,z:g.z-Math.sin(g.yaw)*side*2.6};
     obstacles.push({...p,radius:.34,height:5.8,y:heightAt(p.x,p.z),type:'circle',solid:true,kind:'torii'});
   }

@@ -7,7 +7,7 @@ import { createWorldData, createGame, createTownGame, saveGame, updateGame, inte
   toggleBinoculars, changeZoom, toggleDrivingView, drivingCamera, clamp, shorePoint, LIGHTHOUSE, FIRE, ISLAND,
   GRID, BUILDINGS, ROADS, FOREST_PATH, GRID_ROAD, GRID_APPROACH, PROMENADE, MAP_SIZE, STAIR_PATHS, heightAt, ghostCanSee, aimsAt, lineOfSight } from './core.js';
 import { isValidSave,sideObjectives,throwFlare,documentText,POOL_INSCRIPTION,SHRINE_APPROACH,WORKSHOP_APPROACH,
-  GARGOYLES,MOON_YAW,WORKSHOP,LANTERN_MARKET,PINE_SHRINE,RIDGE_CASTLE,YOKOCHO_MARKET,trapReserve } from './core.js';
+  GARGOYLES,MOON_YAW,WORKSHOP,LANTERN_MARKET,PINE_SHRINE,RIDGE_CASTLE,HIGH_SCHOOL,EAST_STREAM,SAKURA_HOUSE,YOKOCHO_MARKET,trapReserve } from './core.js';
 import { SEASONS, TOWN_SAVE_KEY, WEATHERS, formatClock, isValidTownSave, setTownPreset, townNow, townPeriodLabel } from './town-life.js';
 import { DISCOVERIES, PHOTO_SUBJECTS, ensureTownBikes, snapPhoto } from './town-activities.js';
 import { TOWN_PLACES } from './residents.js';
@@ -495,11 +495,19 @@ function createMap(){
   drawPath(ctx,SHRINE_APPROACH,'#bba67c99',1.5);
   for(const path of YOKOCHO_MARKET.paths)drawPath(ctx,path,'#e7ab77cc',2);
   for(const path of PINE_SHRINE.paths)drawPath(ctx,path,'#c2b68fcc',1.8);
+  drawPath(ctx,PINE_SHRINE.topPath,'#c2b68fcc',1.8);
   for(const trail of [FOREST_PATH,GRID_ROAD])drawPath(ctx,trail,'#bba67c99',1.5);
   drawPath(ctx,RIDGE_CASTLE.stream,'#74acb9',1.7);
   drawPath(ctx,RIDGE_CASTLE.trail,'#ceb38d',2);
+  drawPath(ctx,EAST_STREAM.points,'#74acb9',1.8);
+  drawPath(ctx,SAKURA_HOUSE.stepPath,'#e6b6c2cc',1.5);
+  drawPath(ctx,HIGH_SCHOOL.entryPath,'#d4ccb8cc',1.8);
   const crag=mapPoint(RIDGE_CASTLE);ctx.fillStyle='#eee2bb';ctx.font='bold 10px monospace';ctx.textAlign='left';
   ctx.fillRect(crag.x-2,crag.y-2,5,5);ctx.fillText(RIDGE_CASTLE.name.toUpperCase(),crag.x+5,crag.y-4);
+  const hsp=mapPoint(HIGH_SCHOOL);ctx.fillStyle='#d4ccb8';
+  ctx.fillRect(hsp.x-6,hsp.y-5,12,10);ctx.fillText('HIGH SCHOOL',hsp.x+8,hsp.y+3);
+  const shp=mapPoint(SAKURA_HOUSE);ctx.fillStyle='#f5b8c8';
+  ctx.fillRect(shp.x-2,shp.y-2,5,5);ctx.fillText('SAKURA VILLA & WATERFALL',shp.x+6,shp.y+3);
   ctx.textAlign='center';
   drawPath(ctx,PROMENADE,'#789b9160');
   ctx.save();

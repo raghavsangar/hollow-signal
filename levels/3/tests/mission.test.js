@@ -109,8 +109,23 @@ test('the ridge road reaches both bridges, the great hall and the lake gallery o
     assert.ok(Math.abs(h-(b.a.y+b.b.y)/2)<.05&&h>c.terrainHeight(x,z)+3,b.name);
     assert.ok(c.blocked({x:x+b.width/2-.14,z},world),'cannot step through the bridge rail');
   }
-  walk(g,[r.stair.b,r.stair.a,approach,court,...r.trail.toReversed().slice(1)]);
+  // Walk back to courtyard, inspect Japanese Castle West Wing rooms, Main Hall -> Grand Staircase -> Gallery -> Castle Rooftop
+  walk(g,[r.stair.b,r.stair.a,approach,court]);
+  const samuraiRoom={x:r.x-23.5,z:r.z-10.5},meetingRoom={x:r.x-23.5,z:r.z-.75},guestRoom={x:r.x-23.5,z:r.z+8.75};
+  const porch={x:r.x-17.1,z:r.z+13.8};
+  walk(g,[porch]);
+  for(const room of [guestRoom,meetingRoom,samuraiRoom]){
+    const entry={x:r.x-17.1,z:room.z};
+    walk(g,[entry,room,entry]);
+  }
+  walk(g,[porch,court,door,r.hall,r.grandStair.a,r.grandStair.b,r.gallery,r.rooftopStair.a,r.rooftopStair.b,{x:r.x+21.5,z:r.z-22.5},{x:r.x+8,z:r.z-22.5}]);
+  assert.ok(Math.abs(c.floorHeight(g)-r.rooftopDeck.y)<.03);
+  walk(g,[{x:r.x+21.5,z:r.z-22.5},r.rooftopStair.b,r.rooftopStair.a,r.gallery,r.stair.b,r.stair.a,approach,court,...r.trail.toReversed().slice(1)]);
   assert.ok(c.distance(g.player,r.trail[0])<.03);
+  // Also verify Sakura Stream Bridge is walkable across the wavy stream
+  const sb=r.streamBridge,sc=Math.cos(sb.yaw),ss=Math.sin(sb.yaw);
+  Object.assign(g.player,{x:sb.x-ss*(sb.len/2-.3),z:sb.z-sc*(sb.len/2-.3)});
+  walk(g,[{x:sb.x,z:sb.z},{x:sb.x+ss*(sb.len/2-.3),z:sb.z+sc*(sb.len/2-.3)}]);
   assert.ok(r.stream.every((p,i)=>!i||p.y<r.stream[i-1].y));
   assert.ok(c.shoreDistance(r.stream.at(-1).x,r.stream.at(-1).z)<0&&r.stream.at(-1).y<.1);
 });

@@ -1,4 +1,5 @@
 import { createRidge } from './ridge.js';
+import { createEastCampus } from './east-campus.js';
 
 export const MAP_SIZE = 1200, BOUNDARY = 598, WATER_LEVEL = 0, TERRAIN_SIZE = 1240, TERRAIN_STEP = 2;
 export const LAKE_STRETCH = .95;
@@ -269,8 +270,8 @@ export const BUILDINGS = (() => {
     const choice=choices[0];
     Object.assign(b,{turn:choice.turn,w:choice.w,d:choice.d,frontRoad:choice.p});
   }
-  // Closed infill lots cleared for the western shrine stair and the Komorebi temple ascent.
-  return buildings.filter(b=>b.id!=='block-2-57'&&b.id!=='block-1-43'&&b.id!=='block-2-43');
+  // Closed infill lots cleared for the western shrine stair, Komorebi temple ascent and east cascade stream.
+  return buildings.filter(b=>!['block-2-57','block-1-43','block-2-43','block-0-7','block-1-7','block-2-7'].includes(b.id));
 })();
 export const HIDDEN_HOUSE={...BUILDINGS.find(b=>b.open&&!b.shop&&b.tier===1&&b.x<0&&b.z>0),address:'17 WILLOW LANE'};
 export const HOLY_WATER=localPoint(HIDDEN_HOUSE,1.5,-1.8);
@@ -283,12 +284,7 @@ export function rawHeight(x,z) {
   }
   const s=shoreDistance(x,z);
   if(s<0)return lerp(-24,.5,smooth((s+22)/22));
-  if(s<12){
-    const a=Math.atan2(z/LAKE_STRETCH,x);
-    const waterfront=MARINE_STRETCHES.reduce((weight,[from,to])=>
-      Math.max(weight,smooth((a-from)/.035)*smooth((to-a)/.035)),0);
-    return lerp(lerp(.5,8,smooth(s/12)),lerp(.5,8,smooth(s/6)),waterfront);
-  }
+  if(s<12)return lerp(.5,8,smooth(s/6));
   const h=Math.max(0,s-32),a=Math.atan2(z/LAKE_STRETCH,x);
   const rise=h<=185?h:185+70*(1-Math.exp(-(h-185)/70));
   return 8+rise*.15+rise*rise*.0012+
@@ -296,6 +292,10 @@ export function rawHeight(x,z) {
 }
 const gradeCells=new Map();
 export const RIDGE_CASTLE=createRidge(shorePoint,rawHeight);
+export const EAST_CAMPUS=createEastCampus(shorePoint,rawHeight);
+export const HIGH_SCHOOL=EAST_CAMPUS.school;
+export const EAST_STREAM=EAST_CAMPUS.eastStream;
+export const SAKURA_HOUSE=EAST_CAMPUS.sakuraHouse;
 export const LAKE_CHAPEL={...shorePoint(-2.24,51),w:11,d:14,turn:0,name:'Lakeshore Chapel'};
 function rayRoadHit(base,u,road,minD=4){
   const far={x:base.x+u.x*220,z:base.z+u.z*220};
@@ -359,16 +359,21 @@ export const PINE_SHRINE=(()=>{
   const at=(d,s=0)=>({x:base.x+u.x*d+u.z*s,z:base.z+u.z*d-u.x*s});
   const d0=rayRoadHit(base,u,TERRACE_ROADS[0],6)??24.0;
   const d1=rayRoadHit(base,u,TERRACE_ROADS[1],d0+20)??82.0;
+  const d2=rayRoadHit(base,u,TERRACE_ROADS[2],d1+20)??142.0;
   const mid=(d0+7.2+d1-7.2)/2;
-  const p0=at(0),pR0=at(d0),pR1=at(d1),pTop=at(len);
-  const y0=rawHeight(p0.x,p0.z),yR0=rawHeight(pR0.x,pR0.z),yR1=rawHeight(pR1.x,pR1.z),yMid=lerp(yR0,yR1,.5),yTop=rawHeight(pTop.x,pTop.z);
+  const p0=at(0),pR0=at(d0),pR1=at(d1),pR2=at(d2,5.2),pTop=at(len);
+  const y0=rawHeight(p0.x,p0.z),yR0=rawHeight(pR0.x,pR0.z),yR1=rawHeight(pR1.x,pR1.z),yR2=rawHeight(pR2.x,pR2.z),yMid=lerp(yR0,yR1,.5),yTop=rawHeight(pTop.x,pTop.z);
   const paths=[
     [{...p0,y:y0},{...at(d0-6.8),y:yR0},{...pR0,y:yR0}],
     [{...pR0,y:yR0},{...at(d0+7.2),y:yR0},{...at(mid-1.5),y:yMid},{...at(mid+1.5),y:yMid},{...at(d1-7.2),y:yR1},{...pR1,y:yR1}],
     [{...pR1,y:yR1},{...at(d1+7.2),y:yR1},{...at(len-5.5),y:yTop},{...pTop,y:yTop}],
   ];
+  const topPath=[
+    {...pR2,y:yR2},{...at(d2-6.8,5.2),y:yR2},{...at(len+3.0,5.2),y:yTop},{...at(len,5.2),y:yTop},{...pTop,y:yTop},
+  ];
   const torii=[d0+10,mid,d1+11,len-7].map(d=>({...at(d),y:rawHeight(at(d).x,at(d).z),yaw}));
-  return {name:'Pine Cedar Shrine',base,u,yaw,at,d0,d1,len,sanctuary:{...pTop,y:yTop},torii,paths};
+  const topTorii={...at(d2-8.2,5.2),y:rawHeight(at(d2-8.2,5.2).x,at(d2-8.2,5.2).z),yaw:yaw+Math.PI};
+  return {name:'Pine Cedar Shrine',base,u,yaw,at,d0,d1,d2,len,sanctuary:{...pTop,y:yTop},torii,topTorii,paths,topPath};
 })();
 export const CHAPEL_STAIRS=(()=>{
   const end={x:LAKE_CHAPEL.x,z:LAKE_CHAPEL.z+7.8};
@@ -500,7 +505,7 @@ function baseHeight(x,z) {
   if(topDist<15)value=lerp(value,yk.templeTop.y,(1-smooth(Math.max(0,topDist-9)/6))*smooth((grade.distance-5.4)/1.6));
   const pineDist=distance({x,z},PINE_SHRINE.sanctuary);
   if(pineDist<14)value=lerp(value,PINE_SHRINE.sanctuary.y,(1-smooth(Math.max(0,pineDist-8)/6))*smooth((grade.distance-5.4)/1.6));
-  return RIDGE_CASTLE.terrain(x,z,value,grade.distance);
+  return EAST_CAMPUS.terrain(x,z,RIDGE_CASTLE.terrain(x,z,value,grade.distance),grade.distance);
 }
 export const CAR_SPAWNS=[
   [1.84,93],[1.35,35],[.75,35],[.15,35],[-.25,93],[-.9,93],[-1.3,147],
@@ -554,14 +559,16 @@ export const WORKSHOP_APPROACH=(()=>{
   return [{...start,y:baseHeight(start.x,z)},{...curb,y:baseHeight(curb.x,z)},
     {...porch,y:rawHeight(WORKSHOP.x,WORKSHOP.z)},{...WORKSHOP_DOOR,y:rawHeight(WORKSHOP.x,WORKSHOP.z)}];
 })();
-TRAILS.push(SHRINE_APPROACH,WORKSHOP_APPROACH,...YOKOCHO_MARKET.paths,...PINE_SHRINE.paths,CHAPEL_STAIRS);
+TRAILS.push(SHRINE_APPROACH,WORKSHOP_APPROACH,...YOKOCHO_MARKET.paths,...PINE_SHRINE.paths,PINE_SHRINE.topPath,CHAPEL_STAIRS,HIGH_SCHOOL.entryPath,SAKURA_HOUSE.stepPath);
 export const ENTRANCE_PATHS=[...HOUSE_ACCESS,{id:'watchtower-front-approach',width:3.2,path:TOWER_APPROACH},
   {id:'feeder-road-approach',width:3.2,path:GRID_APPROACH,landings:true},
   {id:'shrine-approach',width:4.4,path:SHRINE_APPROACH,landings:true,rural:true},
   {id:'workshop-approach',width:2.6,path:WORKSHOP_APPROACH},
   ...YOKOCHO_MARKET.paths.map((path,i)=>({id:`yokocho-temple-${i}`,width:i===0?5.6:5.0,path,landings:i===1,rural:true})),
   ...PINE_SHRINE.paths.map((path,i)=>({id:`pine-shrine-${i}`,width:4.2,path,landings:i===1,rural:true})),
-  {id:'chapel-approach',width:4.0,path:CHAPEL_STAIRS,rural:true}];
+  {id:'pine-shrine-top',width:4.0,path:PINE_SHRINE.topPath,rural:true},
+  {id:'chapel-approach',width:4.0,path:CHAPEL_STAIRS,rural:true},
+  {id:'high-school-entry',width:5.4,path:HIGH_SCHOOL.entryPath}];
 const entranceCells=new Map();
 for(const access of ENTRANCE_PATHS)for(let i=1;i<access.path.length;i++){
   const a=access.path[i-1],b=access.path[i],pad=access.width/2+3.4;
@@ -659,7 +666,7 @@ export function walkHeightAt(x,z){
   }
   if(Math.abs(x-RIDGE_CASTLE.x)<68&&Math.abs(z-RIDGE_CASTLE.z)<85)
     y=Math.max(y,RIDGE_CASTLE.deckHeight(x,z));
-  return y;
+  return Math.max(y,EAST_CAMPUS.deckHeight(x,z));
 }
 export const SHRINE_TORII=[SHRINE_APPROACH[2],SHRINE_APPROACH[6],SHRINE_APPROACH[10],SHRINE_ENTRY]
   .map(p=>({...p,y:walkHeightAt(p.x,p.z),yaw:Math.atan2(SHRINE_ENTRY.x-SHRINE_APPROACH[0].x,SHRINE_ENTRY.z-SHRINE_APPROACH[0].z)}));
@@ -676,8 +683,10 @@ export function streetLampSites(){
     return distance(p,LIGHTHOUSE)>26&&distance(p,SPAWN)>3&&
       pathDistance(p,ROADS)>5.8&&pathDistance(p,[FOREST_PATH,GRID_ROAD])>4&&
       ENTRANCE_PATHS.every(a=>pathDistance(p,[a.path])>a.width/2+1.4)&&
+      pathDistance(p,[SAKURA_HOUSE.stepPath])>2.6&&
       VALLEY_STAIRS.every(s=>pathDistance(p,[s.path])>s.width/2+1.5)&&
       VALLEY_LANDINGS.every(l=>distance(p,l)>Math.max(...l.outline.map(q=>distance(q,l)))+1)&&
+      (Math.abs(HIGH_SCHOOL.local(p.x,p.z)[0])>=26||Math.abs(HIGH_SCHOOL.local(p.x,p.z)[1])>=24)&&
       BUILDINGS.every(b=>Math.abs(p.x-b.x)>(b.turn%2?b.d:b.w)/2+2||
         Math.abs(p.z-b.z)>(b.turn%2?b.w:b.d)/2+2)&&
       CAR_SPAWNS.every(c=>distance(p,c)>4)&&sites.every(l=>distance(p,l)>12);

@@ -340,14 +340,52 @@ export function buildRuralWorld(scene, materials) {
     card(tg, 'KOMOREBI TEMPLE', 'SUMMIT LOOKOUT', 0, 6.1, 2.55, 3.8, 0.85, 0, '#261e19', '#f6e1ad');
   }
 
-  // ── 4. PINE CEDAR FOREST SHRINE STAIRWAY (copilot-image-4b955b.png) ──
+  // Add inviting forest-shrine entrance ensemble (copilot-image-b7642d.png: bamboo candles, wood post lanterns, overhanging foliage & garlands)
+  function entranceEnsemble(parent, p, yaw, span = 3.6) {
+    const g = frame(parent, p.x, walkHeightAt(p.x, p.z), p.z, yaw);
+    for (const s of [-1, 1]) {
+      // Vermilion wooden post lantern (tōrō) flanking entrance
+      const lx = s * span;
+      piece(g, cyl, vermilion, lx, 0.9, 0.4, 0.08, 1.8, 0.08);
+      block(g, vermilion, lx, 1.82, 0.4, 0.46, 0.06, 0.46);
+      block(g, shojiMat, lx, 2.08, 0.4, 0.36, 0.44, 0.36);
+      for (const sx of [-0.18, 0.18]) for (const sz of [-0.18, 0.18]) block(g, vermilion, lx + sx, 2.08, 0.4 + sz, 0.04, 0.46, 0.04);
+      piece(g, new THREE.ConeGeometry(0.42, 0.28, 4), darkIron, lx, 2.44, 0.4).rotation.y = pi / 4;
+      // Take-akari bamboo candle tube cluster beside mossy boulders
+      oval(g, mossyStone, s * (span - 0.55), 0.25, -0.35, 0.65, 0.42, 0.55);
+      for (let b = 0; b < 7; b++) {
+        const bx = s * (span - 0.8 + (b % 3) * 0.34), bz = -0.15 + Math.floor(b / 3) * 0.32;
+        const bh = 0.32 + ((b * 37) % 10) * 0.085;
+        piece(g, cyl, solid, bx, bh / 2, bz, 0.042, bh, 0.042, 0x6f7c4c);
+        piece(g, cyl, warmBulb, bx, bh + 0.02, bz, 0.036, 0.05, 0.036);
+      }
+      // Overhanging leafy maple/cedar bough canopy high above the Torii
+      piece(g, cyl, materials.bark, s * (span + 1.4), 3.4, -0.4, 0.32, 6.8, 0.32);
+      for (let k = 0; k < 3; k++) {
+        oval(g, foliage, s * (span - 0.3 - k * 1.1), 5.8 + (k % 2) * 0.5, -0.2 + k * 0.3, 2.1, 1.1, 1.9);
+      }
+    }
+    // Warm string of hanging lanterns curving gently above the steps
+    for (let j = -4; j <= 4; j++) {
+      const u = j / 4, y = 4.3 - 0.38 * (1 - u * u);
+      chochin(g, u * (span * 0.85), y, 0.45, 0.46, Math.abs(j));
+    }
+  }
+
+  // ── 4. PINE CEDAR FOREST SHRINE STAIRWAY & TOP-ROAD CONNECTION ──
   const ps = PINE_SHRINE;
   const cedarGroup = frame(staticGroup);
   cedarGroup.name = 'pine-cedar-shrine';
   for (let i = 0; i < ps.torii.length; i++) {
     const t = ps.torii[i];
-    torii(cedarGroup, t.x, walkHeightAt(t.x, t.z), t.z, t.yaw, 5.2, 5.0, i < 2 ? mossyStone : vermilion, mossyStone);
+    torii(cedarGroup, t.x, walkHeightAt(t.x, t.z), t.z, t.yaw, 5.2, 5.0, i === 0 ? vermilion : i < 2 ? mossyStone : vermilion, darkIron);
   }
+  if (ps.topTorii) {
+    torii(cedarGroup, ps.topTorii.x, walkHeightAt(ps.topTorii.x, ps.topTorii.z), ps.topTorii.z, ps.topTorii.yaw, 5.2, 5.0, vermilion, darkIron);
+    entranceEnsemble(cedarGroup, ps.topTorii, ps.topTorii.yaw, 3.2);
+  }
+  entranceEnsemble(cedarGroup, ps.torii[0], ps.torii[0].yaw, 3.2);
+  entranceEnsemble(cedarGroup, yk.torii[1], yk.torii[1].yaw, 3.6);
   // Glowing red-amber mossy stone lanterns + weathered stone curbstones flanking the steps
   for (const [d0, d1, step] of [[ps.d0 + 8, ps.d1 - 8, 11], [ps.d1 + 8, ps.len - 9, 10]]) {
     for (let d = d0; d <= d1; d += step) for (const s of [-1, 1]) {
@@ -365,6 +403,11 @@ export function buildRuralWorld(scene, materials) {
       curb.rotation.y = ps.yaw;
       curb.rotation.x = Math.atan2(y1 - y0, distance(cp, np));
     }
+  }
+  for (let d = ps.len + 4; d <= ps.d2 - 10; d += 9) for (const s of [-1, 1]) {
+    const lp = ps.at(d, 5.2 + s * 2.45);
+    if (roadGrade(lp.x, lp.z).distance < 5.8) continue;
+    stoneLantern(cedarGroup, lp.x, walkHeightAt(lp.x, lp.z), lp.z, shrineCrimson, 0.95);
   }
   // Sacred ancient cedar trunks with braided white shimenawa ropes & hanging crimson prayer tags + flanking cedar grove
   for (let d = ps.d0 + 9; d <= ps.len - 8; d += 9.5) for (const s of [-1, 1]) {
@@ -408,7 +451,8 @@ export function buildRuralWorld(scene, materials) {
     block(sg, darkIron, 0, 5.55, -1.8, 8.8, 0.22, 0.28);
     card(sg, 'PINE CEDAR SHRINE', 'STILLWATER FOREST', 0, 3.7, 0.65, 3.2, 0.62, 0, '#28211b', '#f2dcb1');
   }
-  // Add warm red-amber lanterns & cedar shimenawa rope to Western Shrine & Lakeshore Chapel steps
+  // Add warm red-amber lanterns & inviting entrance ensemble to Western Shrine & Lakeshore Chapel steps
+  entranceEnsemble(cedarGroup, SHRINE_APPROACH[2], Math.atan2(SHRINE_APPROACH[1].x - SHRINE_APPROACH[3].x, SHRINE_APPROACH[1].z - SHRINE_APPROACH[3].z), 3.6);
   for (const gate of [SHRINE_APPROACH[2], SHRINE_APPROACH[6], SHRINE_APPROACH[10]]) {
     stoneLantern(cedarGroup, gate.x - 3.9, walkHeightAt(gate.x - 3.9, gate.z), gate.z, shrineCrimson, 0.95);
     stoneLantern(cedarGroup, gate.x + 3.9, walkHeightAt(gate.x + 3.9, gate.z), gate.z, shrineCrimson, 0.95);
