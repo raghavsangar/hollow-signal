@@ -157,7 +157,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
     const distant=(180+(122-180)*ez)+Math.sin(a*5+t*3)*(1-ez*.5)*35+Math.cos(a*9-t*5)*(1-ez*.5)*22;
     const lift=Math.max(0,...peaks.map(([cx,cz,h,w])=>{
       const d=clamp(1-Math.hypot((x-cx)*(ez?.95:1.13),z-cz)/w,0,1);
-      return ez?h*d*d*(3-2*d):h*d;
+      return h*d*d*(3-2*d);
     }));
     const strata=Math.sin(x*.028+z*.016)*Math.cos(z*.035)+(ez?.12:.45)*Math.sin(x*.075-z*.043);
     const ramp=Math.min(1,t*(ez?4.5:3));

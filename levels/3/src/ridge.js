@@ -4,8 +4,8 @@ export function createRidge(shorePoint,rawHeight){
   const clamp=t=>Math.max(0,Math.min(1,t)),ease=t=>{t=clamp(t);return t*t*(3-2*t);};
   const mix=(a,b,t)=>a+(b-a)*t,dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
   const road={...shorePoint(-2.30,150)};road.y=rawHeight(road.x,road.z);
-  const trail=[road,...[[119,69],[104,39],[81,33],[62,43],[62,82],[34,92],[5,108],
-    [-28,94],[-40,75],[-24,77],[0,66],[0,27],[0,13]].map(([u,v])=>point(u,v))];
+  const trail=[road,...[[119,69],[104,39],[81,33],[62,43],[62,82],[38,98],[10,112],
+    [-18,108],[-32,90],[-16,74],[0,66],[0,27],[0,13]].map(([u,v])=>point(u,v))];
   const lengths=[0];for(let i=1;i<trail.length;i++)lengths.push(lengths[i-1]+dist(trail[i-1],trail[i]));
   const end=lengths.at(-2);
   trail.forEach((p,i)=>{p.y=mix(road.y,level,Math.min(1,lengths[i]/end));});
@@ -49,8 +49,13 @@ export function createRidge(shorePoint,rawHeight){
   box(9.5,-14.8,.7,7.6,19,'hall-wall');box(9.5,-6.3,.7,1.8,19,'hall-wall');
   for(const u of [-10.75,4.75])box(u,-5.5,9.5,.7,19,'hall-wall');
   for(const u of [-5,5])box(u,24,3.1,5,7,'gatehouse');
-  // Courtyard canal curbs (leaves Torii bridge u=-11.5, v=-3.0..+11.2 and central u>=-6 and v>=12.8 open)
-  for(const u of [-14.6,-8.4])box(u,4.0,.8,14.2,1.2,'pond-curb');
+  // Courtyard water-garden pond (u = -14.8..-8.2, v = -3.2..+11.2) with open E-W arched bridge span at v = +2.4..+5.6
+  for(const u of [-14.8,-8.2]){
+    box(u,-.4,.7,5.2,1.2,'pond-curb');
+    box(u,8.4,.7,5.2,1.2,'pond-curb');
+  }
+  for(const v of [-3.2,11.2])box(-11.5,v,6.8,.7,1.2,'pond-curb');
+  for(const s of [-1,1])box(-11.5,4.0+s*1.5,8.2,.24,1.05,'pond-bridge-rail',level+.1);
   function parapets(a,b,width){
     const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1,nx=dz/len,nz=-dx/len;
     const w=Math.abs(dx)>.5?Math.abs(dx):.28,d=Math.abs(dz)>.5?Math.abs(dz):.28;
@@ -66,8 +71,8 @@ export function createRidge(shorePoint,rawHeight){
   for(const [u,v,w,d]of[[-14,-22,.34,5.5],[5,-24.75,38,.34],[24,-22,.34,5.5],[2.75,-19.25,33.5,.34],[23.65,-19.25,.7,.34]])
     box(u,v,w,d,1.05,'gallery-rail',rooftopDeck.y);
 
-  const stream=[point(-25,1,level+.21),point(-26,12,level+.15),point(-26,25,level+.08),
-    point(-25,29.3,level-.3),point(-24,32,level-14),point(-20,37,level-21),
+  const stream=[point(-35.2,1,level+.21),point(-35.4,12,level+.15),point(-35.0,24,level+.08),
+    point(-31.5,29.5,level-.3),point(-24,32,level-14),point(-20,37,level-21),
     ...[[-9,43],[0,47],[23,51],[46,58],[67,66],[87,78]].map(([u,v])=>point(u,v,rawHeight(x+u,z+v)-8.8)),
     ...[[-2.35,167],[-2.353,158.5],[-2.355,150],[-2.348,141],[-2.27,126],[-2.41,111],[-2.357,98.5],[-2.36,90],
       [-2.368,81],[-2.42,73],[-2.31,64],[-2.39,47],[-2.375,32],[-2.365,23],[-2.358,17.5],
@@ -98,7 +103,7 @@ export function createRidge(shorePoint,rawHeight){
         const key=i+','+j;if(!cells.has(key))cells.set(key,[]);cells.get(key).push(s);
       }
   }
-  for(let i=0;i<trail.length-1;i++)index(trail[i],trail[i+1],bridges.some(b=>b.index===i)?'span':'trail',2.9,6.6);
+  for(let i=0;i<trail.length-1;i++)index(trail[i],trail[i+1],bridges.some(b=>b.index===i)?'span':'trail',3.2,8.5);
   for(let i=0;i<stream.length-1;i++)index(stream[i],stream[i+1],'water',i<3?1.55:2.08,4.6);
   const near=(px,pz)=>cells.get(Math.floor(px/cell)+','+Math.floor(pz/cell));
   function sample(s,px,pz){
@@ -110,16 +115,19 @@ export function createRidge(shorePoint,rawHeight){
     if(px>x+250||px<x-66||pz>z+245||pz<z-53)return y;
     const bluff=edge(px,pz);
     if(bluff<19)y=mix(y,level,1-ease(bluff/19));
-    let path,water,span;
+    let pathSum=0,pathWeight=0,pathMax=0,water,span;
     for(const s of near(px,pz)||[]){
       const {d,t,y:grade}=sample(s,px,pz);
       if(d>=s.width+s.blend)continue;
       const weight=1-ease((d-s.width)/s.blend);
-      if(s.kind==='trail'){if(!path||d<path.d)path={d,y:grade,weight};}
+      if(s.kind==='trail'){
+        const w2=weight*weight;
+        pathSum+=grade*w2;pathWeight+=w2;pathMax=Math.max(pathMax,weight);
+      }
       else if(s.kind==='span'){const endEase=ease(Math.min(t,1-t)/.09);span={y:grade-.26-12*endEase*Math.sin(t*Math.PI),weight};}
       else if(!water||d<water.d)water={d,y:grade-.66,weight};
     }
-    if(path)y=mix(y,path.y,path.weight*ease((roadDistance-5.3)/3.3));
+    if(pathWeight>0)y=mix(y,pathSum/pathWeight,pathMax*ease((roadDistance-5.3)/3.3));
     if(span)y=Math.min(y,mix(y,span.y,span.weight));
     // Keep the town streets and promenade as dry crossings above the stream.
     if(water){
@@ -140,8 +148,8 @@ export function createRidge(shorePoint,rawHeight){
       if(Math.abs(across)<=b.width/2&&t>=0&&t<=1)
         return mix(b.a.y,b.b.y,b.steps?Math.ceil(t*b.steps)/b.steps:t);
     }
-    if(Math.abs(px-pond.x)<=1.8&&Math.abs(pz-pond.z)<=6.8){
-      const u=(pz-pond.z)/6.8;return level+.14+.52*(1-u*u);
+    if(Math.abs(px-pond.x)<=4.1&&Math.abs(pz-pond.z)<=1.5){
+      const u=(px-pond.x)/4.1;return level+.14+.72*(1-u*u);
     }
     const sdx=px-streamBridge.x,sdz=pz-streamBridge.z,sc=Math.cos(streamBridge.yaw),ss=Math.sin(streamBridge.yaw);
     const slx=sdx*sc-sdz*ss,slz=sdx*ss+sdz*sc;

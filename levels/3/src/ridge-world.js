@@ -80,117 +80,202 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
     }
   });
   const shojiTex=canvasTexture(256,(ctx,s)=>{
-    ctx.fillStyle='#ffe2a8';ctx.fillRect(0,0,s,s);
-    ctx.fillStyle='#3a2618';
-    for(let i=0;i<=6;i++)ctx.fillRect(i*(s/6)-2,0,4,s);
-    for(let j=0;j<=8;j++)ctx.fillRect(0,j*(s/8)-2,s,4);
+    ctx.fillStyle='#ffdf9e';ctx.fillRect(0,0,s,s);
+    ctx.fillStyle='#5c3b24';
+    for(let i=0;i<=8;i++)ctx.fillRect(i*(s/8)-2,0,4,s);
+    for(let j=0;j<=10;j++)ctx.fillRect(0,j*(s/10)-2,s,4);
   });
+  const blossomSprayTex=(c1,c2,c3)=>canvasTexture(128,(ctx,s)=>{
+    for(let i=0;i<280;i++){
+      const a=random()*2*pi,r=Math.sqrt(random())*s*.44;
+      const px=s/2+Math.cos(a)*r,py=s/2+Math.sin(a)*r;
+      ctx.fillStyle=i%7===0?c3:(i%3?c1:c2);
+      ctx.beginPath();
+      ctx.ellipse(px,py,2.6+random()*4.8,2.1+random()*3.6,a,0,2*pi);
+      ctx.fill();
+    }
+  });
+  const sakuraSprayTex=blossomSprayTex('#f7bfd0','#e88ca9','#fff2f6');
+  const mapleSprayTex=blossomSprayTex('#b8281c','#8f1912','#e2542b');
+
+  function batteredBox(topW,topD,botW,botD,h,tile=2.8){
+    const hwT=topW/2,hdT=topD/2,hwB=botW/2,hdB=botD/2;
+    const p=[];const uv=[];
+    const quad=(a,b,c,d,uScale,isSide)=>{
+      const pts=[a,b,c,a,c,d];
+      for(const pt of pts){
+        p.push(...pt);
+        uv.push((isSide?pt[2]:pt[0])/uScale,pt[1]/uScale);
+      }
+    };
+    quad([-hwB,0,hdB],[hwB,0,hdB],[hwT,h,hdT],[-hwT,h,hdT],tile,false);
+    quad([hwB,0,-hdB],[-hwB,0,-hdB],[-hwT,h,-hdT],[hwT,h,-hdT],tile,false);
+    quad([hwB,0,hdB],[hwB,0,-hdB],[hwT,h,-hdT],[hwT,h,hdT],tile,true);
+    quad([-hwB,0,-hdB],[-hwB,0,hdB],[-hwT,h,hdT],[-hwT,h,-hdT],tile,true);
+    quad([-hwT,h,hdT],[hwT,h,hdT],[hwT,h,-hdT],[-hwT,h,-hdT],tile,false);
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    g.computeVertexNormals();
+    return g;
+  }
 
   const cone=new THREE.ConeGeometry(1,1,16),stone=new THREE.MeshStandardMaterial({map:ashlar,roughness:.92});
-  const slate=new THREE.MeshStandardMaterial({map:kawaraTex,roughness:.62,metalness:.14});
-  const ivory=plaster.clone();ivory.color.set(0xf0eadc);
-  const trim=new THREE.MeshStandardMaterial({color:0x432b1c,roughness:.76});
-  const cedar=new THREE.MeshStandardMaterial({color:0x6e482c,roughness:.78});
-  const wood=materials.wood,iron=new THREE.MeshStandardMaterial({color:0x232629,roughness:.65});
+  const slate=new THREE.MeshStandardMaterial({map:kawaraTex,roughness:.60,metalness:.14});
+  const ivory=plaster.clone();ivory.color.set(0xf3eee2);
+  const trim=new THREE.MeshStandardMaterial({color:0x362216,roughness:.76});
+  const cedar=new THREE.MeshStandardMaterial({color:0x6b4528,roughness:.78});
+  const wood=materials.wood,iron=new THREE.MeshStandardMaterial({color:0x212529,roughness:.62});
   const copper=new THREE.MeshStandardMaterial({color:0xad503d,emissive:0x391710,emissiveIntensity:.3,metalness:.16,roughness:.55});
-  const gold=new THREE.MeshStandardMaterial({color:0xd9af54,emissive:0x54380c,emissiveIntensity:.28,metalness:.75,roughness:.28});
+  const gold=new THREE.MeshStandardMaterial({color:0xdcb257,emissive:0x63430e,emissiveIntensity:.32,metalness:.75,roughness:.26});
   const flag=new THREE.MeshStandardMaterial({color:0x962426,roughness:.78,side:THREE.DoubleSide});
   const bannerMat=new THREE.MeshStandardMaterial({map:bannerTex,roughness:.82,side:THREE.DoubleSide});
-  const shojiMat=new THREE.MeshStandardMaterial({map:shojiTex,emissive:0xffb250,emissiveMap:shojiTex,emissiveIntensity:.65,roughness:.68});
-  const lampGlow=new THREE.MeshStandardMaterial({color:0xffdf9e,emissive:0xffad45,emissiveIntensity:.95,roughness:.45});
-  const sakuraMat=new THREE.MeshStandardMaterial({color:0xf3a5bd,emissive:0x4b1d2b,emissiveIntensity:.14,roughness:.85});
+  const shojiMat=new THREE.MeshStandardMaterial({map:shojiTex,emissive:0xffb85c,emissiveMap:shojiTex,emissiveIntensity:.85,roughness:.62});
+  const lampGlow=new THREE.MeshStandardMaterial({color:0xffe4a8,emissive:0xffb14a,emissiveIntensity:1.05,roughness:.40});
+  const sakuraCardMat=new THREE.MeshStandardMaterial({map:sakuraSprayTex,side:THREE.DoubleSide,alphaTest:.34,roughness:.88});
+  const mapleCardMat=new THREE.MeshStandardMaterial({map:mapleSprayTex,side:THREE.DoubleSide,alphaTest:.34,roughness:.88});
+  const mossStoneTex=canvasTexture(128,(ctx,s)=>{
+    ctx.fillStyle='#5c6159';ctx.fillRect(0,0,s,s);
+    for(let i=0;i<700;i++){
+      ctx.fillStyle=i%3?'#3b592c88':(i%2?'#76787170':'#2b3d2270');
+      ctx.beginPath();ctx.arc(random()*s,random()*s,1+random()*4,0,pi*2);ctx.fill();
+    }
+  });
+  const mossMat=new THREE.MeshStandardMaterial({map:mossStoneTex,roughness:.94});
+  const lilyMat=new THREE.MeshStandardMaterial({color:0x36642e,roughness:.85});
+  const bambooMat=new THREE.MeshStandardMaterial({color:0x58763a,roughness:.62});
   const tatamiMat=new THREE.MeshStandardMaterial({map:tatamiTex,roughness:.9});
   const pineMural=new THREE.MeshStandardMaterial({map:screenTex,roughness:.52});
   const dark=new THREE.MeshStandardMaterial({color:0x252b30,roughness:.45});
+  const rockBlob=new THREE.DodecahedronGeometry(1,0);
   const block=(p,m,x,y,z,w,h,d)=>piece(p,box,m,x,y,z,w,h,d);
   const drum=(p,m,x,y,z,r,h)=>piece(p,cyl,m,x,y,z,r,h,r);
   const gable=new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-.5,0),new THREE.Vector2(.5,0),new THREE.Vector2(0,1)]),
-    {depth:1,bevelEnabled:false}).translate(0,0,-.5).rotateY(pi/2);
-  const sakuraBlob=new THREE.IcosahedronGeometry(1,1);
+    {depth:1,bevelEnabled:false}).translate(0,0,-.5);
+  const karaCurve=new THREE.Shape();
+  karaCurve.moveTo(-.5,0);karaCurve.lineTo(.5,0);
+  karaCurve.bezierCurveTo(.32,.14,.22,1.0,0,1.0);
+  karaCurve.bezierCurveTo(-.22,1.0,-.32,.14,-.5,0);
+  const karahafuGable=new THREE.ExtrudeGeometry(karaCurve,{depth:1,bevelEnabled:false,curveSegments:14}).translate(0,0,-.5);
+  const toroCap=batteredBox(.22,.22,1,1,1,1.5);
+  const sprayCard=new THREE.PlaneGeometry(1,1);
+  // Watertight concave Japanese flared Kawara roof unit [w=1, h=1, d=1] with upturned corner eaves (sori)
+  const curvedRoofGeo=(()=>{
+    const N=6,pos=[],uv=[],p=(ix,iz)=>{
+      const nx=ix/N*2-1,nz=iz/N*2-1,r=Math.min(1,Math.max(Math.abs(nx),Math.abs(nz)));
+      const corner=Math.max(0,Math.abs(nx)*Math.abs(nz)-.36)/.64;
+      const y=Math.pow(1-r,1.52)+corner*.14*(1-Math.abs(r-.85));
+      return [nx*.5,y,nz*.5,nx*2.4,r*2.4];
+    };
+    const push=(a,b,c)=>{
+      for(const v of[a,b,c]){pos.push(v[0],v[1],v[2]);uv.push(v[3],v[4]);}
+    };
+    for(let iz=0;iz<N;iz++)for(let ix=0;ix<N;ix++){
+      const a=p(ix,iz),b=p(ix+1,iz),c=p(ix+1,iz+1),d=p(ix,iz+1);
+      push(a,d,c);push(a,c,b);
+    }
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    g.computeVertexNormals();
+    return g;
+  })();
 
   function jpWindow(p,x,y,z,w,h,yaw=0,lit=true){
     const g=frame(p,x,y,z,yaw);
-    block(g,trim,0,0,0,w+.22,h+.22,.16);
-    block(g,lit?shojiMat:dark,0,0,.04,w,h,.06);
+    block(g,trim,0,0,0,w+.12,h+.12,.12);
+    block(g,lit?shojiMat:dark,0,0,.04,w,h,.05);
+    const bars=Math.max(2,Math.round(w*3.2));
+    for(let i=1;i<bars;i++)block(g,trim,(i/bars-.5)*w,0,.07,.045,h,.04);
+    block(g,trim,0,-h/2-.07,.05,w+.20,.08,.18);
   }
   function sakuraBanner(p,x,y,z,w=.75,h=2.2,yaw=0){
     const g=frame(p,x,y,z,yaw);
     block(g,trim,0,h/2+.04,0,w+.16,.08,.08);
     piece(g,new THREE.PlaneGeometry(w,h),bannerMat,0,0,0);
   }
-  function jpRoof(p,x,y,z,w,d,rise,finials=false){
+  function jpRoof(p,x,y,z,w,d,rise,finials=false,karahafu=false){
     const g=frame(p,x,y,z);
-    // Sweeping four-sided kawara roof + upturned flared eaves + gable accents
-    const ew=w+.9,ed=d+.9;
-    const runZ=ed/2+.4,lenZ=Math.hypot(runZ,rise);
-    for(const side of [-1,1]){
-      const r=block(g,slate,0,rise/2,side*runZ/2,ew,.18,lenZ);
-      r.rotation.x=side*Math.atan2(rise,runZ);
-      // Lower upturned eave lip
-      const lip=block(g,slate,0,.06,side*(ed/2+.45),ew+.65,.12,.95);
-      lip.rotation.x=side*.12;
-      // White triangular gable ornament (chidori-hafu)
-      const gb=piece(g,gable,ivory,side*(w*.18),rise*.52,0,w*.34,rise*.58,ed*.55);
-      gb.rotation.y=pi/2;
+    const eave=Math.min(3.2,Math.max(1.8,Math.min(w,d)*.24+1.3));
+    const ew=w+eave,ed=d+eave;
+    // White shikkui soffit frieze + exposed dark cedar rafters underneath overhanging eaves
+    block(g,ivory,0,-.06,0,w+.55,.22,d+.55);
+    for(let rx=-w/2-.2;rx<=w/2+.2;rx+=.85)for(const sz of [-1,1])block(g,cedar,rx,-.02,sz*(d/2+.42),.10,.10,.85);
+    for(let rz=-d/2-.2;rz<=d/2+.2;rz+=.85)for(const sx of [-1,1])block(g,cedar,sx*(w/2+.42),-.02,rz,.85,.10,.10);
+    // Seamless curved Kawara hipped roof shell + thick lower eave fascia rim
+    piece(g,curvedRoofGeo,slate,0,0,0,ew,rise,ed);
+    block(g,slate,0,.06,0,ew+.14,.12,ed+.14);
+    // Crisp triangular chidori-hafu gable dormers seated cleanly on upper roof face
+    if(w>4.4){
+      piece(g,gable,ivory,0,rise*.24,0,w*.34,rise*.60,ed*.62);
+      piece(g,gable,slate,0,rise*.32,0,w*.37,rise*.60,ed*.65);
     }
-    const runX=ew/2+.3,lenX=Math.hypot(runX,rise);
-    for(const side of [-1,1]){
-      const r=block(g,slate,side*runX/2,rise/2,0,lenX,.16,ed*.86);
-      r.rotation.z=-side*Math.atan2(rise,runX);
+    if(karahafu){
+      for(const side of [-1,1]){
+        piece(g,karahafuGable,ivory,0,.06,side*(ed*.28),w*.34,rise*.52,ed*.24);
+        piece(g,karahafuGable,slate,0,.13,side*(ed*.28),w*.37,rise*.52,ed*.27);
+        block(g,gold,0,rise*.39,side*(ed*.40),.18,.18,.08);
+      }
     }
-    block(g,iron,0,rise+.12,0,w*.68,.26,.34);
+    block(g,iron,0,rise+.06,0,Math.max(1.4,w*.48),.22,.28);
     if(finials){
       for(const s of [-1,1]){
-        const fin=block(g,gold,s*(w*.34),rise+.52,0,.22,.74,.38);
-        fin.rotation.z=-s*.22;
-        block(g,gold,s*(w*.37),rise+.86,0,.32,.26,.22);
+        const fin=block(g,gold,s*Math.max(.72,w*.24),rise+.44,0,.20,.68,.30);
+        fin.rotation.z=-s*.24;
+        block(g,gold,s*Math.max(.82,w*.27),rise+.76,0,.30,.24,.18);
       }
     }
   }
   function lanternPost(p,x,y,z,h=.55){
-    block(p,trim,x,y+h/2,z,.24,h,.24);
-    block(p,lampGlow,x,y+h+.18,z,.32,.34,.32);
-    block(p,trim,x,y+h+.40,z,.44,.08,.44);
+    // Traditional carved Japanese granite Tōrō lantern
+    block(p,stone,x,y+.12,z,.52,.24,.52);
+    drum(p,stone,x,y+.24+h/2,z,.14,h);
+    block(p,stone,x,y+h+.26,z,.46,.12,.46);
+    block(p,lampGlow,x,y+h+.46,z,.28,.30,.28);
+    block(p,trim,x,y+h+.46,z,.32,.04,.32);
+    piece(p,toroCap,slate,x,y+h+.62,z,.62,.28,.62);
+    block(p,gold,x,y+h+.94,z,.10,.12,.10);
   }
-  function sakuraTree(p,x,y,z,s=1){
+  function sakuraTree(p,x,y,z,s=1,isMaple=false){
     const g=frame(p,x,y,z);g.scale.setScalar(s);
-    const trunk=piece(g,cyl,trim,0,1.7,0,.24,3.4,.24);trunk.rotation.z=.10;
-    for(const [bx,by,bz,rx,rz] of [[.9,3.3,.4,.28,-.45],[-.85,3.5,-.3,-.22,.42],[.1,3.7,-.8,-.45,-.12],[-.3,3.2,.8,.35,.22]]){
-      const br=piece(g,cyl,trim,bx,by,bz,.11,2.3,.11);br.rotation.set(rx,0,rz);
-    }
-    const puff=new THREE.IcosahedronGeometry(1,0);
-    for(let k=0;k<12;k++){
-      const a=k*2.39,r=1.1+(k%3)*.85;
-      piece(g,puff,sakuraMat,Math.cos(a)*r*.95,4.1+(k%4)*.45,Math.sin(a)*r*.95,1.45+(k%3)*.35,.78+(k%2)*.25,1.45+(k%2)*.35);
+    const trunk=piece(g,cyl,trim,0,1.65,0,.24,3.3,.24);trunk.rotation.z=.11;
+    const mat=isMaple?mapleCardMat:sakuraCardMat;
+    for(const [bx,by,bz,rx,rz,cr] of [
+      [.95,3.2,.35,.28,-.48,2.6],[-.90,3.4,-.30,-.24,.44,2.5],
+      [.15,3.7,-.85,-.46,-.12,2.7],[-.35,3.1,.85,.38,.24,2.4],
+      [0,4.1,0,.05,-.06,2.8]]){
+      if(bx||bz){const br=piece(g,cyl,trim,bx*.55,by-.8,bz*.55,.10,2.2,.10);br.rotation.set(rx,0,rz);}
+      for(let j=0;j<4;j++){
+        const c=piece(g,sprayCard,mat,bx+(j-1.5)*.18,by+.45+(j%2)*.22,bz+(j%3-1)*.16,cr,cr*.86,1);
+        c.rotation.set(-.34+(j%2)*.18,j*pi/4+bx,.14);
+      }
     }
   }
 
-  // 1. Perimeter Tsukijibei Walls, South Ōtemon Gatehouse, & 5 Tiered Yagura Towers
+  // 1. Perimeter Tsukijibei Walls, South Ōtemon Gatehouse, & 5 Tiered Yagura Towers on Battered Ishigaki Stone Plinths
   for(const s of ridge.solids){
     const x=s.x-ridge.x,z=s.z-ridge.z,h=s.height;
     if(s.kind==='castle-curtain'){
-      block(castle,stone,x,.45,z,s.w+.1,.9,s.d+.1);
-      block(castle,ivory,x,1.65,z,s.w,1.6,s.d);
+      block(castle,stone,x,.48,z,s.w+.18,.96,s.d+.18);
+      block(castle,ivory,x,1.72,z,s.w,1.6,s.d);
       const along=s.w>s.d,n=Math.ceil(Math.max(s.w,s.d)/4.5);
       for(let i=0;i<=n;i++){
         const d=(i/n-.5)*Math.max(s.w,s.d);
-        block(castle,trim,along?x+d:x,1.65,along?z:z+d,along?.16:s.d+.06,1.6,along?s.d+.06:.16);
+        block(castle,trim,along?x+d:x,1.72,along?z:z+d,along?.14:s.w+.05,1.6,along?s.d+.05:.14);
       }
-      block(castle,slate,x,2.58,z,s.w+(along?.35:.65),.26,s.d+(along?.65:.35));
+      block(castle,slate,x,2.64,z,s.w+(along?.45:.85),.28,s.d+(along?.85:.45));
     }else if(s.kind==='gatehouse'){
-      block(castle,stone,x,1.4,z,s.w+.4,2.8,s.d+.4);
-      block(castle,ivory,x,4.6,z,s.w,3.8,s.d);
-      jpWindow(castle,x,4.7,z+s.d/2+.05,1.6,1.3,0,true);
+      piece(castle,batteredBox(s.w+.2,s.d+.2,s.w+1.2,s.d+1.2,2.8,2.6),stone,x,0,z);
+      block(castle,ivory,x,4.6,z,s.w,3.6,s.d);
+      jpWindow(castle,x,4.7,z+s.d/2+.05,1.15,1.05,0,true);
       sakuraBanner(castle,x,3.2,z+s.d/2+.16,.85,2.4,0);
-      jpRoof(castle,x,6.5,z,s.w+1.2,s.d+1.2,2.1,false);
     }else if(s.kind==='hall-wall'){
-      // Keep 1F hall walls crisp white shikkui plaster over an ishigaki stone plinth up to ceiling y=6.3m
       block(castle,stone,x,.55,z,s.w+.16,1.1,s.d+.16);
       block(castle,ivory,x,3.65,z,s.w,5.2,s.d);
-      for(const py of [1.15,3.7,6.15])block(castle,trim,x,py,z,s.w+.12,.18,s.d+.12);
+      for(const py of [1.15,3.7,6.15])block(castle,trim,x,py,z,s.w+.12,.16,s.d+.12);
       if(s.w>5&&z>-7){
-        jpWindow(castle,x-2.2,3.7,z+s.d/2+.05,1.8,1.7,0,true);
-        jpWindow(castle,x+2.2,3.7,z+s.d/2+.05,1.8,1.7,0,true);
+        jpWindow(castle,x-2.3,3.7,z+s.d/2+.05,1.5,1.6,0,true);
+        jpWindow(castle,x+2.3,3.7,z+s.d/2+.05,1.5,1.6,0,true);
       }
     }else if(s.kind==='room-wall'){
       const rh=Math.min(5.8,h);
@@ -213,54 +298,57 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
     }
   }
   // Ōtemon South Gatehouse span over entrance road
-  block(castle,trim,0,7.2,24,13.6,2.2,4.4);
-  block(castle,ivory,0,7.2,24,13.0,1.9,4.0);
-  jpRoof(castle,0,8.3,24,14.6,5.8,3.2,true);
-  for(const sx of [-4.2,0,4.2])jpWindow(castle,sx,7.2,26.05,1.5,1.2,0,true);
+  block(castle,trim,0,6.8,24,13.6,2.2,4.6);
+  block(castle,ivory,0,6.8,24,13.0,1.9,4.2);
+  jpRoof(castle,0,7.9,24,14.2,5.6,3.4,true,true);
+  for(const sx of [-4.2,0,4.2])jpWindow(castle,sx,6.8,26.15,1.2,1.05,0,true);
   for(const sx of [-2.4,2.4]){
     sakuraBanner(castle,sx,4.4,26.15,.95,2.6,0);
-    lanternPost(castle,sx*1.5,0,26.5,.45);
+    lanternPost(castle,sx*1.5,0,26.5,.55);
   }
 
-  // Japanese Yagura corner watchtowers + East Lookout Rooftop Pavilion (copilot-image-c4a596.png)
+  // Japanese Yagura corner watchtowers with sloped Ishigaki stone bases & graceful tiered Kawara roofs
   for(const [i,t]of ridge.towers.entries()){
     const g=frame(castle,t.x-ridge.x,0,t.z-ridge.z),{r,h}=t;
     if(t.x===ridge.lookout.x&&t.z===ridge.lookout.z){
       const top=ridge.lookout.y-ridge.level;
-      block(g,stone,0,top/2,0,r*1.85,top,r*1.85);
+      piece(g,batteredBox(r*1.82,r*1.82,r*2.28,r*2.28,top,3.0),stone,0,0,0);
       block(g,cedar,0,top-.12,0,r*1.95,.28,r*1.95);
       for(let j=0;j<16;j++){
         const a=j*pi/8,px=Math.sin(a)*(r-.18),pz=Math.cos(a)*(r-.18);
         if(pz<0&&Math.abs(px)<ridge.wallStair.width/2+.15)continue;
-        block(g,trim,px,top+.55,pz,.22,1.1,.22);
+        block(g,trim,px,top+.55,pz,.20,1.1,.20);
         if(j%2===0)block(g,cedar,px,top+.95,pz,.75,.14,.20).rotation.y=a;
       }
-      // Rooftop lookout pavilion canopy overhead (open walkways)
       for(const sx of [-1.7,1.7])for(const sz of [-1.7,1.7])block(g,trim,sx,top+1.7,sz,.24,3.4,.24);
-      jpRoof(g,0,top+3.4,0,4.6,4.6,1.9,true);
+      jpRoof(g,0,top+3.4,0,4.4,4.4,2.1,true,false);
       lanternPost(g,-2.2,top,2.2,.35);lanternPost(g,2.2,top,2.2,.35);
       continue;
     }
-    const baseW=r*1.95,baseH=Math.min(5.2,h*.35);
-    block(g,stone,0,baseH/2-.2,0,baseW,baseH+.4,baseW);
+    const baseW=r*1.82,baseH=Math.min(5.6,h*.34);
+    piece(g,batteredBox(baseW,baseW,baseW*1.32,baseW*1.32,baseH+.4,2.8),stone,0,-.3,0);
     let cy=baseH;
     const tiers=h>22?3:2;
     for(let tier=0;tier<tiers;tier++){
       const tw=baseW*(1-tier*.18),th=(h-baseH)/tiers;
       block(g,ivory,0,cy+th/2,0,tw,th,tw);
-      for(const sx of [-tw/2,tw/2])for(const sz of [-tw/2,tw/2])block(g,trim,sx,cy+th/2,sz,.26,th,.26);
+      for(const py of [cy+.1,cy+th-.08])block(g,trim,0,py,0,tw+.12,.14,tw+.12);
+      for(const sx of [-tw/2,tw/2])for(const sz of [-tw/2,tw/2])block(g,trim,sx,cy+th/2,sz,.16,th,.16);
       for(let side=0;side<4;side++){
-        const a=side*pi/2;
-        jpWindow(g,Math.sin(a)*(tw/2+.04),cy+th*.5,Math.cos(a)*(tw/2+.04),tw*.45,th*.48,a,true);
+        const a=side*pi/2,wins=tw>5.4?2:1;
+        for(let wi=0;wi<wins;wi++){
+          const off=wins===1?0:(wi-.5)*(tw*.38);
+          const wx=Math.sin(a)*(tw/2+.04)+Math.cos(a)*off,wz=Math.cos(a)*(tw/2+.04)-Math.sin(a)*off;
+          jpWindow(g,wx,cy+th*.50,wz,tw*.22,th*.42,a,true);
+        }
       }
-      jpRoof(g,0,cy+th-.1,0,tw+.9,tw+.9,tier===tiers-1?2.6:1.4,tier===tiers-1);
-      cy+=th+.6;
+      jpRoof(g,0,cy+th-.1,0,tw+.35,tw+.35,tier===tiers-1?2.8:1.55,tier===tiers-1,tier===0&&h>22);
+      cy+=th+.55;
     }
   }
 
   // 2. Main Hall (Ōhiroma) + Multi-Tiered Japanese Tenshu Keep + Interior + Dais + Grand Red-Carpeted Staircase
   const {w,d,h}=ridge.hall;
-  // Main Hall 1F polished timber floor, crimson carpet runner, Shogunate Dais & Golden Pine Folding Screen
   block(castle,cedar,-3,.06,-12,w,.14,d);
   block(castle,flag,-3,.15,-11.2,4.2,.04,10.8);
   block(castle,trim,-3,.32,-16.4,8.6,.38,3.6);
@@ -277,22 +365,38 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
   }
   // 2F Ceiling beams inside Main Hall + Grand 3-Tiered Tenshu Superstructure soaring cleanly clear of rooftopDeck
   block(castle,trim,-3,6.3,-12,w+.6,.4,d+.6);
-  jpRoof(castle,-3,6.4,-11.5,w+1.0,d*.88,1.5,false);
-  for(const [ty,tw,td,th,trise,top] of [
-    [7.4,22.5,11.0,4.6,2.2,false],
-    [12.4,16.5,8.8,4.6,2.1,false],
-    [17.4,11.4,7.0,4.3,2.7,true],
+  jpRoof(castle,-3,6.4,-11.5,w+.8,d*.88,2.0,false,true);
+  for(const [tier,ty,tw,td,th,trise,top] of [
+    [0,7.4,22.8,11.0,5.2,2.7,false],
+    [1,13.0,16.8,8.8,5.2,2.5,false],
+    [2,18.6,11.4,7.0,5.0,3.4,true],
   ]){
     block(castle,ivory,-3,ty+th/2,-11.5,tw,th,td);
-    for(const sx of [-tw/2,tw/2])for(const sz of [-td/2,td/2])block(castle,trim,-3+sx,ty+th/2,-11.5+sz,.32,th,.32);
-    for(let i=-2;i<=2;i++){
-      if(Math.abs(i)*3.2>tw*.38)continue;
-      jpWindow(castle,-3+i*3.2,ty+th*.48,-11.5+td/2+.04,1.6,1.6,0,true);
-      jpWindow(castle,-3+i*3.2,ty+th*.48,-11.5-td/2-.04,1.6,1.6,pi,true);
+    for(const py of [ty+.12,ty+th-.1])block(castle,trim,-3,py,-11.5,tw+.14,.16,td+.14);
+    for(const sx of [-tw/2,tw/2])for(const sz of [-td/2,td/2])block(castle,trim,-3+sx,ty+th/2,-11.5+sz,.18,th,.18);
+    for(let i=-3;i<=3;i++){
+      if(Math.abs(i)*2.7>tw*.38)continue;
+      jpWindow(castle,-3+i*2.7,ty+th*.50,-11.5+td/2+.04,1.05,1.25,0,true);
+      jpWindow(castle,-3+i*2.7,ty+th*.50,-11.5-td/2-.04,1.05,1.25,pi,true);
     }
-    sakuraBanner(castle,-3-tw*.28,ty+1.8,-11.5+td/2+.22,.9,2.4,0);
-    sakuraBanner(castle,-3+tw*.28,ty+1.8,-11.5+td/2+.22,.9,2.4,0);
-    jpRoof(castle,-3,ty+th-.1,-11.5,tw+1.2,td+1.2,trise,top);
+    for(const sz of [-td*.22,td*.22])for(const sx of [-1,1]){
+      jpWindow(castle,-3+sx*(tw/2+.04),ty+th*.50,-11.5+sz,1.0,1.20,sx*pi/2,true);
+    }
+    if(top){
+      // Ornate Kōran red-lacquered observation gallery balcony wrapping top Tenshu story
+      const bm=new THREE.MeshStandardMaterial({color:0xb52922,roughness:.65});
+      for(const sz of [-1,1]){
+        block(castle,bm,-3,ty+.9, -11.5+sz*(td/2+.42),tw+1.1,.14,.14);
+        block(castle,cedar,-3,ty+.14,-11.5+sz*(td/2+.35),tw+1.0,.16,.75);
+      }
+      for(const sx of [-1,1]){
+        block(castle,bm,-3+sx*(tw/2+.42),ty+.9,-11.5,.14,.14,td+1.1);
+        block(castle,cedar,-3+sx*(tw/2+.35),ty+.14,-11.5,.75,.16,td+1.0);
+      }
+    }
+    sakuraBanner(castle,-3-tw*.30,ty+1.8,-11.5+td/2+.22,.9,2.4,0);
+    sakuraBanner(castle,-3+tw*.30,ty+1.8,-11.5+td/2+.22,.9,2.4,0);
+    jpRoof(castle,-3,ty+th-.1,-11.5,tw+.6,td+.6,trise,top,tier===0||top);
   }
 
   // 3. Enterable West Palace Wing (Samurai Quarters, Meeting Room, Guest Room + Courtyard Engawa Porch)
@@ -300,9 +404,15 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
     const wr=ridge.wingRooms,wx=wr.x-ridge.x,wz=wr.z-ridge.z;
     block(castle,tatamiMat,wx,.09,wz,wr.w-.4,.14,wr.d-.4);
     block(castle,cedar,wx+wr.w/2+.9,.08,wz,2.0,.14,wr.d); // Engawa porch
-    for(let z=wz-13;z<=wz+13;z+=3.2)drum(castle,trim,wx+wr.w/2+1.6,2.1,z,.14,4.2);
-    const roofEave=block(castle,slate,wx+wr.w/2+1.0,4.4,wz,3.2,.18,wr.d+1.2);roofEave.rotation.z=-.32;
-    jpRoof(castle,wx,5.8,wz,wr.w+1.2,wr.d+1.0,2.5,true);
+    for(let z=wz-13;z<=wz+13;z+=3.2){
+      drum(castle,trim,wx+wr.w/2+1.6,2.1,z,.14,4.2);
+      if(Math.abs(z-wz)<10&&Math.round(z)%6===0){
+        sakuraBanner(castle,wx+wr.w/2+1.65,3.2,z,.72,1.8,pi/2);
+        block(castle,lampGlow,wx+wr.w/2+1.65,3.8,z+1.2,.30,.36,.30);
+      }
+    }
+    const roofEave=block(castle,slate,wx+wr.w/2+.85,4.62,wz,2.8,.18,wr.d+1.2);roofEave.rotation.z=-.24;
+    jpRoof(castle,wx,5.8,wz,wr.w+1.2,wr.d+1.0,2.5,true,false);
     // Samurai Quarters (v=-15..-5.5 -> z=wz-9.5)
     block(castle,trim,wx-.5,.42,wz-9.5,2.2,.32,1.6);
     for(const [cx,cz] of [[-1.6,0],[1.6,0],[0,-1.2],[0,1.2]])block(castle,flag,wx-.5+cx,.22,wz-9.5+cz,.6,.1,.6);
@@ -323,37 +433,129 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
     lanternPost(castle,wx-3.4,0,wz+6.2,.45);
   }
 
-  // 4. Courtyard Flagstone Walkways, Courtyard Flowing Canal & Red Torii Bridge (copilot-image-7c2401.png), Stone Lanterns & Sakura Trees
+  // 4. Courtyard Flagstone Walkways + Cascading Rock Waterfall + Bamboo Tsukubai + Arched Red Bridge + Koi & Lotus Pond (copilot-image-1de2a0.png)
   block(castle,materials.paving,-1,.055,8,44,.11,28);
+  const flowMap=canvasTexture(256,(ctx,s)=>{
+    ctx.fillStyle='#779eaa';ctx.fillRect(0,0,s,s);
+    for(let i=0;i<1150;i++){
+      ctx.fillStyle=i%5?'#cfddd932':'#edf4ed9e';
+      const x=random()*s,y=random()*s,h=2+random()**3*34,w=.6+random()*1.8;
+      ctx.fillRect(x,y,w,h);ctx.fillRect(x,y-s,w,h);
+    }
+  });
+  flowMap.wrapS=flowMap.wrapT=THREE.RepeatWrapping;
+  const gardenKoi=[];
   {
     const px=ridge.pond.x-ridge.x,pz=ridge.pond.z-ridge.z;
-    const mossMat=new THREE.MeshStandardMaterial({color:0x4b6e35,roughness:.92});
-    const vermMat=new THREE.MeshStandardMaterial({color:0xc23124,roughness:.68});
-    block(castle,stone,px,.10,pz,6.4,.14,14.6);
-    block(castle,new THREE.MeshStandardMaterial({color:0x1a464d,roughness:.16,metalness:.30}),px,.20,pz,5.2,.06,13.6);
-    // Mossy boulders, clipped emerald mounds & floating lotus blossoms along both banks
-    for(let i=-6;i<=6;i+=2)for(const sx of [-2.85,2.85]){
-      piece(castle,sakuraBlob,i%4?mossMat:stone,px+sx,.42,pz+i,.65,.42,.75);
-      if(i%4===0)piece(castle,sakuraBlob,mossMat,px+sx*1.12,.68,pz+i+1.0,.9,.65,.9);
-    }
-    for(const [lx,lz,col] of [[-1.1,4.8,0xf6aac2],[1.2,3.9,0xffdf85],[-1.0,-3.6,0xf6aac2],[1.1,-4.2,0xf6aac2]]){
-      piece(castle,new THREE.CircleGeometry(.38,8),mossMat,px+lx,.25,pz+lz).rotation.x=-pi/2;
-      piece(castle,sakuraBlob,new THREE.MeshBasicMaterial({color:col}),px+lx,.30,pz+lz,.20,.10,.20);
-    }
-    // Red Torii Arch Bridge across the center of the courtyard canal (copilot-image-7c2401.png)
-    for(let i=-6;i<=6;i++){
-      const u=i/6,pyB=.24+.52*(1-u*u);
-      block(castle,cedar,px,pyB,pz+u*6.4,3.4,.12,1.10);
-      if(i%2===0)for(const sx of [-1.58,1.58]){
-        block(castle,vermMat,px+sx,pyB+.42,pz+u*6.4,.12,.76,.12);
-        block(castle,vermMat,px+sx,pyB+.78,pz+u*6.4,.14,.10,2.2);
+    const vermMat=new THREE.MeshStandardMaterial({color:0xc92a22,roughness:.58});
+    const pondFloor=new THREE.MeshStandardMaterial({color:0x0b252a,roughness:.92});
+    const pondWater=new THREE.MeshStandardMaterial({map:flowMap,emissiveMap:flowMap,emissive:0x1b626c,emissiveIntensity:.34,
+      color:0x2b7e86,roughness:.12,metalness:.36,transparent:true,opacity:.78});
+    const fallMat=new THREE.MeshStandardMaterial({map:flowMap,emissiveMap:flowMap,emissive:0xdbf8ff,emissiveIntensity:.82,
+      color:0xeafaff,roughness:.15,transparent:true,opacity:.95,side:THREE.DoubleSide});
+    // Sunken pebble/slate pond basin + translucent rippling koi water surface strictly inside rock border
+    block(castle,pondFloor,px,.04,pz,5.8,.08,13.2);
+    block(castle,pondWater,px,.22,pz,5.6,.04,12.8);
+    // Natural irregular mossy granite boulders around pond edges (excluding E-W arched bridge span at pz)
+    for(let iz=-6.2;iz<=6.2;iz+=1.15){
+      if(Math.abs(iz)<1.6)continue;
+      for(const sx of [-1,1]){
+        const rx=px+sx*2.95+Math.sin(iz*2.1)*.20,rz=pz+iz;
+        piece(castle,rockBlob,Math.abs(Math.round(iz*2))%3===0?mossMat:stone,rx,.24,rz,.68,.32,.74).rotation.set(iz*.3,iz*.8,.2);
+        if(Math.abs(iz)>2.8&&Math.abs(Math.round(iz*2))%4===0){
+          piece(castle,rockBlob,mossMat,rx+sx*.40,.34,rz+.25,.56,.28,.56).rotation.y=iz;
+        }
       }
     }
-    for(const sx of [-2.1,2.1])drum(castle,vermMat,px+sx,2.5,pz,.22,4.4);
-    block(castle,vermMat,px,4.1,pz,5.4,.28,.28);
-    block(castle,vermMat,px,4.75,pz,6.2,.26,.46);
-    block(castle,slate,px,4.95,pz,6.5,.16,.66);
-    sakuraTree(castle,px-3.6,0,pz-5.5,.95);
+    for(const sz of [-6.4,6.4])for(let ix=-2.4;ix<=2.4;ix+=1.1){
+      piece(castle,rockBlob,Math.round(ix*2)%3===0?mossMat:stone,px+ix,.26,pz+sz,.74,.34,.68).rotation.y=ix;
+    }
+    // 3-Tier Cascading Rock Waterfall pouring visibly down mossy rock terrace left-back of the red bridge (copilot-image-1de2a0.png)
+    const wfX=px-2.1,wfZ=pz-4.3;
+    for(const [bx,by,bz,rw,rh,rd,m] of [
+      [-0.8,2.8,-0.6,1.3,1.3,1.1,stone],[-0.7,3.6,-0.5,1.0,.6,1.0,mossMat],
+      [-0.3,1.8,0.1,1.2,1.0,1.0,stone],[0.0,2.1,0.4,.85,.5,.85,mossMat],
+      [0.2,.95,0.6,1.1,.7,1.0,stone],[-0.8,1.3,-0.8,1.1,.9,1.0,mossMat],[0.7,.6,-0.4,1.0,.6,.9,stone]
+    ])piece(castle,rockBlob,m,wfX+bx,by,wfZ+bz,rw,rh,rd).rotation.set(.2,bx,.15);
+    for(const [fx,fy,fz,fw,fh,rotX] of [
+      [-0.20,2.75,0.48,1.50,1.45,-.36],
+      [0.28,1.75,1.12,1.75,1.38,-.42],
+      [0.72,.82,1.65,1.95,1.15,-.48]
+    ]){
+      const sheet=piece(castle,new THREE.PlaneGeometry(fw,fh),fallMat,wfX+fx,fy,wfZ+fz);
+      sheet.rotation.set(rotX,.38,0);
+    }
+    // Foaming waterfall plunge pool splash ring
+    const splashMat=new THREE.MeshBasicMaterial({color:0xecfcff,transparent:true,opacity:.88});
+    piece(castle,new THREE.RingGeometry(.35,1.55,18),splashMat,wfX+1.05,.25,wfZ+2.15).rotation.x=-pi/2;
+    // Foreground Bamboo Tsukubai Water Spout & Carved Mossy Basin (left-foreground detail from copilot-image-1de2a0.png)
+    const bx=px+2.4,bz=pz+6.4;
+    piece(castle,rockBlob,mossMat,bx,.08,bz,1.15,.16,1.08);
+    drum(castle,mossMat,bx,.28,bz,.54,.24);
+    drum(castle,stone,bx,.40,bz,.46,.22);
+    piece(castle,new THREE.CircleGeometry(.34,16),pondWater,bx,.52,bz).rotation.x=-pi/2;
+    drum(castle,bambooMat,bx+.62,.70,bz+.42,.08,1.15);
+    const spout=piece(castle,cyl,bambooMat,bx+.32,.96,bz+.22,.055,.85,.055);
+    spout.rotation.set(0,.52,1.32);
+    piece(castle,new THREE.CylinderGeometry(.022,.038,.52,8),fallMat,bx+.04,.72,bz+.02);
+    // Graceful Arched Red Lacquered Footbridge (Taiko-bashi, E-W span matching ridge.js deckHeight!)
+    for(let i=-10;i<=10;i++){
+      const u=i/10,pyB=.14+.72*(1-u*u),bxPos=px+u*4.1;
+      block(castle,cedar,bxPos,pyB,pz,.44,.12,3.12);
+      block(castle,vermMat,bxPos,pyB+.02,pz+1.52,.44,.14,.14);
+      block(castle,vermMat,bxPos,pyB+.02,pz-1.52,.44,.14,.14);
+      if(i%2===0)for(const sz of [-1.48,1.48]){
+        const postH=Math.abs(i)===10?1.08:.82;
+        block(castle,vermMat,bxPos,pyB+postH/2,pz+sz,.14,postH,.14);
+        if(Math.abs(i)===10||Math.abs(i)===4||i===0){
+          drum(castle,gold,bxPos,pyB+postH+.06,pz+sz,.10,.12);
+        }
+      }
+      if(i<10){
+        const u2=(i+1)/10,y2=.14+.72*(1-u2*u2),dx=.41,dy=y2-pyB,seg=Math.hypot(dx,dy),ang=Math.atan2(dy,dx);
+        for(const sz of [-1.48,1.48]){
+          const topR=block(castle,vermMat,bxPos+dx/2,(pyB+y2)/2+.78,pz+sz,seg+.06,.11,.14);topR.rotation.z=ang;
+          const midR=block(castle,vermMat,bxPos+dx/2,(pyB+y2)/2+.42,pz+sz,seg+.06,.07,.10);midR.rotation.z=ang;
+        }
+      }
+    }
+    // Glowing Granite Tōrō Lanterns framing the bridge & waterfall banks
+    for(const [lx,lz] of [[-4.4,-1.9],[-4.4,1.9],[4.3,-1.9],[4.3,1.9],[-1.6,-6.2],[3.4,5.4]]){
+      lanternPost(castle,px+lx,0,pz+lz,.52);
+    }
+    // Floating Lily Pads & Multi-Petal Pink/Cream Lotus Blossoms
+    const padGeo=new THREE.CircleGeometry(.34,12),petalGeo=new THREE.ConeGeometry(.10,.22,5);
+    const lotusPink=new THREE.MeshBasicMaterial({color:0xf8b2cb}),lotusWhite=new THREE.MeshBasicMaterial({color:0xfff3eb});
+    for(const [lx,lz,hasFlower,isWhite] of [
+      [-1.5,-2.6,true,false],[.9,-3.4,true,true],[-.4,-4.2,false,false],[1.6,-2.1,true,false],
+      [-1.8,2.8,true,false],[1.2,3.4,true,true],[.1,4.8,true,false],[-.9,5.5,false,false],
+      [1.7,5.2,true,false],[-1.2,-5.2,false,false],[1.3,-5.0,true,true],[-2.0,4.2,true,false]
+    ]){
+      const pad=piece(castle,padGeo,lilyMat,px+lx,.245,pz+lz,1+((lx*3)%1)*.25,1,1);
+      pad.rotation.x=-pi/2;
+      if(hasFlower){
+        const pm=isWhite?lotusWhite:lotusPink;
+        for(let k=0;k<5;k++){
+          const pa=k*pi*2/5,pet=piece(castle,petalGeo,pm,px+lx+Math.cos(pa)*.07,.28,pz+lz+Math.sin(pa)*.07);
+          pet.rotation.set(.45,pa,0);
+        }
+        piece(castle,rockBlob,gold,px+lx,.30,pz+lz,.06,.05,.06);
+      }
+    }
+    // Overhanging Sakura Tree & Crimson Japanese Maple beside waterfall (zero balloon spheres!)
+    sakuraTree(castle,px-4.4,0,pz-6.8,1.05,false);
+    sakuraTree(castle,px+3.8,0,pz-5.4,.96,true);
+    // 10 Animated Swimming Koi Fish (stay unbatched on root so they swim cleanly under the clear water & red bridge!)
+    const koiBody=new THREE.SphereGeometry(1,8,6);
+    const koiCols=[0xf25b1d,0xf8efe8,0xf6982b,0xe83b24,0xffba33];
+    for(let k=0;k<10;k++){
+      const kg=frame(root,ridge.x+px,ridge.level+.12,ridge.z+pz);
+      const km=new THREE.MeshBasicMaterial({color:koiCols[k%koiCols.length]});
+      piece(kg,koiBody,km,0,0,0,.11,.06,.30);
+      const tail=piece(kg,new THREE.PlaneGeometry(.14,.10),km,0,0,-.34);tail.rotation.y=pi/2;
+      gardenKoi.push({g:kg,tail,cx:ridge.x+px+(k%2?-.6:.6),cz:ridge.z+pz+(k<5?-3.2:3.6),
+        rx:.9+(k%3)*.45,rz:1.7+(k%4)*.4,speed:.42+(k%3)*.16,phase:k*1.37});
+    }
   }
   // Sakura Stream Arched Timber Bridge (copilot-image-5b1cee.png) across the wavy mountain stream
   {
@@ -448,7 +650,8 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
     const run=distance(stair.a,stair.b),rise=stair.b.y-stair.a.y,base=stair.a.y-ridge.level;
     for(let i=0;i<stair.steps;i++){
       const top=rise*(i+1)/stair.steps,h=isUpper?.45:top+base+.16,d=run/stair.steps+.01;
-      piece(sg,box,cedar,0,isUpper?top-.22:(top-base)/2-.08,(i+.5)*run/stair.steps,stair.width,h,d);
+      piece(sg,box,isUpper?cedar:stone,0,isUpper?top-.22:(top-base)/2-.08,(i+.5)*run/stair.steps,stair.width,h,d);
+      if(!isUpper)piece(sg,box,cedar,0,top-.04,(i+.5)*run/stair.steps,stair.width+.04,.08,d+.02);
       if(isCarpet)piece(sg,box,flag,0,top+.02,(i+.5)*run/stair.steps,stair.width*.56,.05,d+.02);
     }
     for(const side of [-1,1]){
@@ -503,17 +706,16 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
   batch(castle);batch(cg);
 
   const woods=frame(root);woods.name='autumn-ridge-woods';
-  const branch=new THREE.CylinderGeometry(.13,1,1,7),crown=new THREE.IcosahedronGeometry(1,1);
-  const foliage=new THREE.MeshStandardMaterial({roughness:1,flatShading:true});
+  const branch=new THREE.CylinderGeometry(.13,1,1,7);
   const bark=materials.bark;
   const foliageMap=canvasTexture(128,(ctx,s)=>{
-    for(let i=0;i<240;i++){
-      const a=random()*2*pi,r=Math.sqrt(random())*s*.43;
-      ctx.fillStyle=i%3?'#ebdca9':'#ab9a71';ctx.beginPath();
-      ctx.ellipse(s/2+Math.cos(a)*r,s/2+Math.sin(a)*r,2+random()*5,1.7+random()*3,a,0,2*pi);ctx.fill();
+    for(let i=0;i<260;i++){
+      const a=random()*2*pi,r=Math.sqrt(random())*s*.44;
+      ctx.fillStyle=i%3?'#ebdca9':'#b4a073';ctx.beginPath();
+      ctx.ellipse(s/2+Math.cos(a)*r,s/2+Math.sin(a)*r,2.2+random()*5,1.8+random()*3.2,a,0,2*pi);ctx.fill();
     }
   });
-  const sprays=new THREE.MeshStandardMaterial({map:foliageMap,side:THREE.DoubleSide,alphaTest:.38,roughness:1});
+  const sprays=new THREE.MeshStandardMaterial({map:foliageMap,side:THREE.DoubleSide,alphaTest:.36,roughness:1});
   const card=new THREE.PlaneGeometry(1,1),palette=[0xe89e37,0xad4625,0xde7130,0xd4b548,0xba6b2b,0x949647];
   for(const t of trees){
     const g=frame(woods,t.x,t.y,t.z,t.angle),h=t.height,color=palette[Math.floor(random()*palette.length)];
@@ -522,22 +724,27 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
       const a=i*2.4,arm=(1-i*.12)*h*.19,x=Math.cos(a)*arm,z=Math.sin(a)*arm,y=h*(.52+i*.085);
       const twig=piece(g,branch,bark,x*.47,y-1.1,z*.47,t.radius*.34,Math.hypot(arm,2.4),t.radius*.34);
       twig.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(x,2.4,z).normalize());
-      const r=h*(.17-i*.011);piece(g,crown,foliage,x,y,z,r,r*1.07,r,color);
-      for(let j=0;j<3;j++){
-        const c=piece(g,card,sprays,x,y+.12,z,r*2.75,r*2.7,1,color);
-        c.rotation.set(-.31,j*pi/3+i,.12);
+      const r=h*(.17-i*.011);
+      for(let j=0;j<4;j++){
+        const c=piece(g,card,sprays,x+(j-1.5)*.14,y+.15+(j%2)*.18,z+(j%3-1)*.14,r*3.0,r*2.8,1,color);
+        c.rotation.set(-.34+(j%2)*.18,j*pi/4+i,.12);
       }
     }
   }
   batch(woods);
-  const rock=materials.rock.clone();rock.color.set(0x94928b);
+  const rock=materials.rock.clone();rock.color.set(0x888780);
   const outcrops=frame(root);
   for(let i=0;i<74;i++){
-    const a=pi*2*i/74,px=ridge.x+Math.cos(a)*(41+random()*4),pz=ridge.z+Math.sin(a)*(35+random()*4);
-    if(pathDistance({x:px,z:pz},[ridge.trail,ridge.stream])<7)continue;
-    const r=2+random()*2;
-    piece(outcrops,crown,rock,px,terrainHeight(px,pz)-r*.7,pz,r*1.5,r*1.6,r).rotation.y=a;
+    const a=pi*2*i/74,px=ridge.x+Math.cos(a)*(42+random()*4),pz=ridge.z+Math.sin(a)*(36+random()*4);
+    if(pathDistance({x:px,z:pz},[ridge.trail,ridge.stream])<10.5)continue;
+    const r=1.8+random()*1.8;
+    piece(outcrops,rockBlob,rock,px,terrainHeight(px,pz)-r*.92,pz,r*1.45,r*1.35,r).rotation.set(.3,a,.2);
   }
+  for(const [bx,bz,by,bw,bh,bd]of[
+    [-35.0,28.0,ridge.level-1.2,2.4,2.8,2.2],[-29.2,29.2,ridge.level-1.4,2.3,2.6,2.1],
+    [-30.5,32.5,ridge.level-8.0,2.7,5.4,2.6],[-23.5,33.2,ridge.level-8.4,2.6,5.0,2.5],
+    [-25.2,35.6,ridge.level-15.5,3.2,4.6,2.8],[-19.6,37.8,ridge.level-19.5,2.5,2.8,2.4]
+  ])piece(outcrops,rockBlob,rock,ridge.x+bx,by,ridge.z+bz,bw,bh,bd).rotation.set(.2,bx,.15);
   batch(outcrops);
   // Skin exposed rock on the actual terrain triangles so the waterfall bank cannot float off the bluff.
   const cragPos=[],cragUV=[],step=TERRAIN_STEP;
@@ -552,15 +759,6 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
   bluff.setAttribute('uv',new THREE.Float32BufferAttribute(cragUV,2));bluff.computeVertexNormals();
   const cliff=materials.rock.clone();cliff.emissive.set(0x34414b);cliff.emissiveIntensity=.48;
   piece(root,bluff,cliff,0,0,0);
-  const flowMap=canvasTexture(256,(ctx,s)=>{
-    ctx.fillStyle='#779eaa';ctx.fillRect(0,0,s,s);
-    for(let i=0;i<1150;i++){
-      ctx.fillStyle=i%5?'#cfddd932':'#edf4ed9e';
-      const x=random()*s,y=random()*s,h=2+random()**3*34,w=.6+random()*1.8;
-      ctx.fillRect(x,y,w,h);ctx.fillRect(x,y-s,w,h);
-    }
-  });
-  flowMap.wrapS=flowMap.wrapT=THREE.RepeatWrapping;
   const water=new THREE.MeshStandardMaterial({map:flowMap,emissiveMap:flowMap,emissive:0x689ba8,emissiveIntensity:.42,
     roughness:.25,metalness:.08,vertexColors:true,side:THREE.DoubleSide});
   const positions=[],uv=[],indices=[],tints=[];let along=0;
@@ -626,7 +824,14 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
   const sprayCloud=new THREE.Points(spray,new THREE.PointsMaterial({map:sprayMap,size:.22,color:0xc2e4e6,
     transparent:true,opacity:.6,depthWrite:false}));sprayCloud.frustumCulled=false;root.add(sprayCloud);
   return t=>{
-    flowMap.offset.y=-(t*.33%1);
+    flowMap.offset.y=-(t*.42%1);
+    for(const k of gardenKoi){
+      const a=t*k.speed+k.phase,nx=k.cx+Math.cos(a)*k.rx,nz=k.cz+Math.sin(a)*k.rz;
+      const dx=-Math.sin(a)*k.rx,dz=Math.cos(a)*k.rz;
+      k.g.position.set(nx,ridge.level+.12,nz);
+      k.g.rotation.y=Math.atan2(dx,dz);
+      k.tail.rotation.y=pi/2+Math.sin(t*7+k.phase)*.35;
+    }
     for(let i=0;i<drops.length/3;i++){
       const age=(t*.74+i*.618)%1,spread=Math.sin(i*8.7)*(1.36+age*.40);
       drops[i*3]=lip.x+(foot.x-lip.x)*age+spread;
