@@ -60,10 +60,12 @@ test('Heron Isle is reachable by Mere Star, dry ashore, and prevents hull beachi
   assert.ok(g.life.finds.includes('island'));
 });
 
-test('town bicycle pedals smoothly, supports 1P/3P camera, and parks cleanly', () => {
+test('town bicycles spawn across the map, pedal smoothly in strict 1P without 3P, and park cleanly', () => {
   const g = createTownGame();
   Object.assign(g.player, BIKE_DOCK);
   assert.equal(interaction(g, world)?.type, 'bike-enter');
+  assert.ok(g.life.bikes.length >= 8, `expected bikes spread across map, got ${g.life.bikes.length}`);
+  assert.ok(g.life.bikes.every(b => !blocked(b, world, 0.5, true)));
   assert.ok(interact(g, world));
   assert.ok(g.life.cycling);
   assert.ok(playerEye(g) > floorHeight(g) + 1.4);
@@ -74,8 +76,8 @@ test('town bicycle pedals smoothly, supports 1P/3P camera, and parks cleanly', (
   assert.ok(g.life.bike.speed > 5);
 
   assert.equal(drivingCamera(g, world), null);
-  assert.ok(toggleDrivingView(g));
-  assert.ok(drivingCamera(g, world));
+  assert.equal(toggleDrivingView(g), false);
+  assert.equal(drivingCamera(g, world), null);
 
   assert.equal(interaction(g, world)?.type, 'bike-exit');
   assert.ok(interact(g, world));

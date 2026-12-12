@@ -23,6 +23,7 @@ import { buildResidents } from './residents-world.js';
 import { buildTownWorld } from './town-world.js';
 import { buildRuralWorld } from './rural-world.js';
 import { townNow } from './town-life.js';
+import { batch } from './landmark-mesh.js';
 
 export async function createScene(canvas, data, onProgress = () => {}) {
   const random = randomGenerator(96123), up = new THREE.Vector3(0, 1, 0);
@@ -32,7 +33,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x101d29); scene.fog = new THREE.FogExp2(0x18272c, 0.00065);
-  const camera = new THREE.PerspectiveCamera(73, innerWidth / innerHeight, 0.06, 4500);
+  const camera = new THREE.PerspectiveCamera(73, innerWidth / innerHeight, 0.06, 6500);
   camera.rotation.order = 'YXZ'; scene.add(camera);
   const loader = new THREE.TextureLoader(), materials = {};
   let loaded = 0;
@@ -71,11 +72,12 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   });stucco.wrapS=stucco.wrapT=THREE.RepeatWrapping;
   const whitePaint = new THREE.MeshStandardMaterial({ map: stucco, normalMap: materials.plaster.normalMap,
     roughnessMap: materials.plaster.roughnessMap, color: 0xb9b8a5 });
-  const moonOffset = new THREE.Vector3(300,390,-1800);
-  const moonlight = new THREE.DirectionalLight(0xabc8e0, 1.7); moonlight.position.copy(moonOffset); scene.add(moonlight);
+  const moonDir = new THREE.Vector3(300,390,-1800);
+  const moonOffset = moonDir.clone().normalize().multiplyScalar(4500);
+  const moonlight = new THREE.DirectionalLight(0xabc8e0, 1.7); moonlight.position.copy(moonDir); scene.add(moonlight);
   const hemisphere = new THREE.HemisphereLight(0x829fb9, 0x3e4638, 1.3); scene.add(hemisphere);
   const skyUniforms = { time: { value: 0 }, shoreGlow:{value:0} };
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(3500, 40, 20), new THREE.ShaderMaterial({
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 40, 20), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyUniforms,
     vertexShader: 'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `varying vec3 dir;uniform float time;uniform float shoreGlow;
@@ -121,10 +123,10 @@ export async function createScene(canvas, data, onProgress = () => {}) {
     }
   });
   const moon=new THREE.Sprite(new THREE.SpriteMaterial({map:moonTexture,color:0xe9f2ee,fog:false,depthWrite:false}));
-  moon.scale.set(210,210,1);moon.name='cratered-moon';scene.add(moon);
+  moon.scale.set(506,506,1);moon.name='cratered-moon';scene.add(moon);
   const moonGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap, color: 0x91abb9,
     blending: THREE.AdditiveBlending, opacity: 0.18, depthWrite: false, fog: false }));
-  moonGlow.scale.set(450, 450, 1); scene.add(moonGlow);
+  moonGlow.scale.set(1085, 1085, 1); scene.add(moonGlow);
   const terrain = new THREE.PlaneGeometry(TERRAIN_SIZE,TERRAIN_SIZE,TERRAIN_SIZE/TERRAIN_STEP,TERRAIN_SIZE/TERRAIN_STEP).rotateX(-Math.PI / 2);
   const vertices = terrain.attributes.position, tints = [];
   for (let i = 0; i < vertices.count; i++) {
@@ -138,6 +140,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   materials.ground.vertexColors = true;
   const ground = mesh(scene, terrain, materials.ground, 0, 0, 0); ground.name = 'town-terrain'; ground.castShadow = false;
   const ridgePositions=[],ridgeUV=[],ridgeIndices=[],alpineIndices=[],ridgeTints=[],sectors=360,rings=64;
+  const woods=new THREE.Color(0x43553f),shale=new THREE.Color(0x55564d),granite=new THREE.Color(0x65665e),slope=new THREE.Color();
   const peaks=[[-2120,-990,760,740],[-1700,-1610,1070,890],[-1340,-1850,820,650],[-1040,-2130,960,760]];
   for(let ring=0;ring<=rings;ring++)for(let i=0;i<=sectors;i++){
     const a=i/sectors*Math.PI*2,edge=616/Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a))),t=ring/rings;
@@ -147,10 +150,9 @@ export async function createScene(canvas, data, onProgress = () => {}) {
     const lift=Math.max(0,...peaks.map(([cx,cz,h,w])=>h*(1-Math.hypot((x-cx)*1.13,z-cz)/w)));
     const strata=Math.sin(x*.028+z*.016)*Math.cos(z*.035)+.45*Math.sin(x*.075-z*.043);
     const y=boundaryHeight*(1-Math.min(1,t*3))+distant*Math.min(1,t*3)+lift+strata*Math.min(45,lift*.17);
-    const color=new THREE.Color(0x53615b);
-    if(lift>0)color.lerp(new THREE.Color(0x93979a),clamp((lift-125)/340,0,1))
-      .lerp(new THREE.Color(0xe4e9e9),clamp((lift-460)/270+strata*.25,0,1));
-    ridgeTints.push(color.r,color.g,color.b);
+    slope.copy(woods).lerp(shale,clamp((lift-70)/390+strata*.05,0,1))
+      .lerp(granite,clamp((lift-360)/550+strata*.06,0,1)).multiplyScalar(.94+strata*.035);
+    ridgeTints.push(slope.r,slope.g,slope.b);
     ridgePositions.push(x,y-1,z);ridgeUV.push(x/12,z/12);
     if(ring&&i){const stride=sectors+1,n=ring*stride+i;
       (lift>15?alpineIndices:ridgeIndices).push(n-stride-1,n-1,n-stride,n-stride,n-1,n);}
@@ -162,8 +164,25 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   ridgeGeometry.setIndex(ridgeIndices.concat(alpineIndices));ridgeGeometry.computeVertexNormals();
   ridgeGeometry.addGroup(0,ridgeIndices.length,0);ridgeGeometry.addGroup(ridgeIndices.length,alpineIndices.length,1);
   const ridgeMaterial=materials.rock.clone();ridgeMaterial.vertexColors=true;ridgeMaterial.side=THREE.DoubleSide;
+  const mountainSnow={value:0},mountainHaze={color:{value:new THREE.Color(0x52646c)},amount:{value:.32}};
   const alpine=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:1,
-    normalMap:materials.rock.normalMap,normalScale:new THREE.Vector2(.30,.30),emissive:0x263244,emissiveIntensity:.38,fog:false});
+    normalMap:materials.rock.normalMap,normalScale:new THREE.Vector2(.30,.30),emissive:0x10181d,emissiveIntensity:.08,fog:false});
+  alpine.onBeforeCompile=shader=>{
+    shader.uniforms.mountainSnow=mountainSnow;
+    shader.uniforms.hazeColor=mountainHaze.color;
+    shader.uniforms.hazeAmount=mountainHaze.amount;
+    shader.vertexShader='varying vec4 vMtnSite;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n vMtnSite=vec4(position,normal.y);');
+    shader.fragmentShader='uniform float mountainSnow,hazeAmount;\nuniform vec3 hazeColor;\nvarying vec4 vMtnSite;\n'+shader.fragmentShader.replace('#include <color_fragment>',
+      `#include <color_fragment>
+       float mSnow=mountainSnow*smoothstep(220.,480.,vMtnSite.y)*smoothstep(.04,.42,vMtnSite.w);
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.82,.88,.93),mSnow);`)
+      .replace('#include <tonemapping_fragment>',
+      `float altFade=1.-.24*smoothstep(220.,780.,vMtnSite.y);
+       gl_FragColor.rgb=mix(gl_FragColor.rgb,hazeColor,clamp(hazeAmount*altFade,0.,.92));
+       #include <tonemapping_fragment>`);
+  };
+  alpine.customProgramCacheKey=()=>'alpine-seasonal-snow-haze';
   mesh(scene,ridgeGeometry,[ridgeMaterial,alpine],0,0,0).castShadow=false;
   function surfaceHeight(x,z) {
     const step=TERRAIN_STEP,stride=TERRAIN_SIZE/step+1;
@@ -481,10 +500,20 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   const ruralWorld=buildRuralWorld(scene,materials);
   const {streetLights,lampGroup,animateStreetLighting}=buildStreetLighting(scene,data.streetLamps,materials,glowMap,[...market.emitters,...ruralWorld.emitters]);
   const polesMesh=ruralWorld.root.getObjectByName('rural-utility-poles');
-  const origLakeRender=lake.onBeforeRender;
+  let reflectionTime=0,reflectionInterval=0,reflectionView='',previousView='',generation=0;
+  function limitReflection(surface){
+    const draw=surface.onBeforeRender,lastPos=new THREE.Vector3();let last=-Infinity,seen=-1;
+    surface.onBeforeRender=function(r,sc,cam){
+      if(cam!==camera)return;
+      if(seen===generation&&reflectionTime>=last&&reflectionTime-last<reflectionInterval&&lastPos.distanceToSquared(cam.position)<25)return;
+      seen=generation;last=reflectionTime;lastPos.copy(cam.position);
+      draw.call(this,r,sc,cam);
+    };
+  }
+  const origLakeRender=lake.onBeforeRender,prevLights=[];
   lake.onBeforeRender=function(r,sc,cam){
-    const prevLights=streetLights.map(l=>l.visible),prevLamps=lampGroup.visible,prevPoles=polesMesh?.visible;
-    for(const l of streetLights)l.visible=false;
+    const prevLamps=lampGroup.visible,prevPoles=polesMesh?.visible;
+    for(let i=0;i<streetLights.length;i++){prevLights[i]=streetLights[i].visible;streetLights[i].visible=false;}
     lampGroup.visible=false;
     if(polesMesh)polesMesh.visible=false;
     try{origLakeRender.call(this,r,sc,cam);}
@@ -494,7 +523,9 @@ export async function createScene(canvas, data, onProgress = () => {}) {
       if(polesMesh)polesMesh.visible=prevPoles;
     }
   };
-  const animateTownAtmosphere=buildTownAtmosphere({scene,camera,sky,moon,moonGlow,moonlight,hemisphere,lake,materials,glowMap,motionEnabled:()=>motion});
+  limitReflection(lake);limitReflection(storyWorld.pool);
+  scene.traverse(o=>{if(o.isReflector)limitReflection(o);});
+  const animateTownAtmosphere=buildTownAtmosphere({scene,camera,sky,moon,moonGlow,moonlight,hemisphere,lake,materials,glowMap,motionEnabled:()=>motion,mountainSnow,mountainHaze});
   const animateResidents=buildResidents(scene,data,materials);
   const townWorld=buildTownWorld(scene,camera,materials,glowMap);
   for(const p of data.props){
@@ -548,7 +579,9 @@ export async function createScene(canvas, data, onProgress = () => {}) {
       const pivot=new THREE.Group();pivot.position.set(x,1.12,-.895);group.add(pivot);
       mesh(pivot,box,needleMaterial,0,.032,0,.005,.064,.003);return pivot;
     });
-    carGroups.set(car.id,{group,lamps,wheel,needles});
+    const separate=[wheel,...needles,...group.children.filter(o=>o.material?.transparent)];
+    group.remove(...separate);batch(group);for(const part of group.children)part.castShadow=true;
+    group.add(...separate);carGroups.set(car.id,{group,lamps,wheel,needles});
   }
   const headlights=new THREE.SpotLight(0xffe6ba,110,85,.48,.6,1.1);
   headlights.visible=false;scene.add(headlights,headlights.target);
@@ -703,7 +736,8 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   });
   const flash=new THREE.SpotLight(0xe0e8d5,90,80,.47,.65,1.2);camera.add(flash);
   flash.position.set(.2,-.12,0);camera.add(flash.target);flash.target.position.set(0,0,-20);
-  flash.castShadow=true;flash.shadow.mapSize.set(1024,1024);flash.shadow.bias=-.0002;flash.shadow.normalBias=.04;
+  flash.castShadow=true;flash.shadow.mapSize.set(512,512);flash.shadow.bias=-.0002;flash.shadow.normalBias=.04;
+  flash.visible=false;
   const fill=new THREE.PointLight(0xa6c0c3,.9,6,1.4);camera.add(fill);
   const handLamp=new THREE.Group();handLamp.position.set(.42,-.33,-.74);handLamp.scale.setScalar(.8);handLamp.rotation.x=-Math.PI/2;camera.add(handLamp);
   mesh(handLamp,cylinder,metal,0,0,0,.045,.28,.045);
@@ -735,29 +769,42 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   function configure(settings){
     quality=settings.quality;motion=settings.motion;visibility=settings.brightness/100;
     renderer.toneMappingExposure=1.12*visibility;flash.castShadow=quality!=='low';bloom.enabled=quality!=='low';
+    const sm=quality==='high'?1024:512;
+    if(flash.shadow.mapSize.width!==sm){flash.shadow.mapSize.set(sm,sm);flash.shadow.map?.dispose();flash.shadow.map=null;}
     resize();
   }
   addEventListener('resize',resize);resize();
+  // Pre-compile all SpotLight/PointLight shader variants at boot to prevent mid-drive compile freezes.
+  headlights.visible=true;flash.visible=true;for(const l of streetLights)l.visible=true;
+  renderer.compile(scene,camera);
+  headlights.visible=false;flash.visible=false;for(const l of streetLights)l.visible=false;
   let frame=0;
   function animate(time,game){
     frame++;const t=game?.elapsed??time,now=townNow(game?.life);
+    reflectionTime=time;
+    reflectionInterval=game?.driving?1/(quality==='high'?20:quality==='low'?6:10):game?.player?.sprinting?1/20:0;
+    reflectionView=game?.driving?`${game.driving}:${game.carView}:${!!game.binoculars}`:'foot';
+    if(reflectionView!==previousView){generation++;previousView=reflectionView;}
+    const wMix=animateTownAtmosphere.mix;
     const power=now
-      ?(now.hour>=17.5||now.hour<6.2?clamp(1.15-now.daylight*.65,.35,1):now.weather==='rainy'||now.weather==='foggy'?.35:0)
+      ?(now.hour>=17.5||now.hour<6.2?clamp(1.15-now.daylight*.65,.35,1):.35*clamp(wMix.rainy+wMix.foggy,0,1))
       :(game?.power?(game.restoredAt===null?1:clamp((t-game.restoredAt)/3,0,1)):0);
     const flashing=strobeActive(game);
     animateArchitecture(t,camera,power);
     pickup.visible=!!game&&!game.hasBinoculars;
     for(const car of game?.cars||data.cars){
-      const model=carGroups.get(car.id),front=carPoint(car,0,-2),back=carPoint(car,0,2);
-      const fy=heightAt(front.x,front.z),by=heightAt(back.x,back.z);
-      model.group.position.set(car.x,(fy+by)/2+.05,car.z);
-      model.group.rotation.set(Math.atan2(fy-by,4),car.yaw,0,'YXZ');
+      const model=carGroups.get(car.id);
+      if(model.x!==car.x||model.z!==car.z||model.yaw!==car.yaw){
+        const front=carPoint(car,0,-2),back=carPoint(car,0,2),fy=heightAt(front.x,front.z),by=heightAt(back.x,back.z);
+        model.group.position.set(car.x,(fy+by)/2+.05,car.z);model.group.rotation.set(Math.atan2(fy-by,4),car.yaw,0,'YXZ');
+        model.x=car.x;model.z=car.z;model.yaw=car.yaw;model.front=front;model.frontY=fy;
+      }
       model.lamps.emissiveIntensity=game?.driving===car.id&&game.flashlight?3:0;
       model.needles[0].rotation.z=2.35-Math.abs(car.speed)*3.6/60*4.7;
       model.needles[1].rotation.z=2.35-(game?.driving===car.id ? .15+Math.abs(car.speed)/CAR_SPEED*.65 : 0)*4.7;
       if(game?.driving===car.id){
         const target=carPoint(car,0,-35);
-        headlights.position.set(front.x,fy+.85,front.z);
+        headlights.position.set(model.front.x,model.frontY+.85,model.front.z);
         headlights.target.position.set(target.x,heightAt(target.x,target.z)+.6,target.z);
       }
     }

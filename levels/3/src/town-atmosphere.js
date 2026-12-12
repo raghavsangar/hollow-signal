@@ -89,7 +89,7 @@ function makeAir(parent, random) {
   for (let i = 0; i < seeds.length; i++) seeds[i] = random();
   geometry.setAttribute('seed', new THREE.InstancedBufferAttribute(seeds, 4));
   const uniforms = { clock: { value: 0 }, kind: { value: 0 }, gust: { value: 0 }, autumn: { value: 0 },
-    floorY: { value: 0 }, eye: { value: new THREE.Vector3() }, brightness: { value: 1 } };
+    intensity: { value: 1 }, floorY: { value: 0 }, eye: { value: new THREE.Vector3() }, brightness: { value: 1 } };
   const material = new THREE.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: `attribute vec4 seed;uniform float clock,kind,gust,floorY;uniform vec3 eye;
       varying vec2 uv0;varying float shade,fade;
@@ -109,12 +109,12 @@ function makeAir(parent, random) {
         mv.xy+=corner;gl_Position=projectionMatrix*mv;uv0=uv;shade=seed.x;
         fade=(1.-smoothstep(.74,1.,max(abs(rel.x),abs(rel.z))/17.))*(flies?.4+.6*sin(phase*.82)*sin(phase*.82):1.);
       }`,
-    fragmentShader: `uniform float kind,brightness,autumn;varying vec2 uv0;varying float shade,fade;
+    fragmentShader: `uniform float kind,brightness,autumn,intensity;varying vec2 uv0;varying float shade,fade;
       void main(){vec2 p=(uv0-.5)*2.;float a=1.-smoothstep(.35,1.,dot(p,p));
         vec3 c=kind<.5?vec3(.60,.80,.92):kind<1.5?vec3(.88,.96,1.):
           kind<2.5?mix(vec3(1.,.51,.63),vec3(1.,.87,.88),shade):kind<3.5?
           mix(mix(vec3(.18,.36,.10),vec3(.46,.59,.19),shade),mix(vec3(.32,.23,.055),vec3(.95,.36,.065),shade),autumn):vec3(1.55,1.72,.24);
-        float alpha=a*fade*(kind<.5?.52:.94);if(alpha<.025)discard;
+        float alpha=a*fade*intensity*(kind<.5?.52:.94);if(alpha<.025)discard;
         gl_FragColor=vec4(c*(kind>3.5?1.:brightness),alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -122,19 +122,23 @@ function makeAir(parent, random) {
   });
   const particles = new THREE.Mesh(geometry, material); particles.name = 'town-airborne-weather';
   particles.frustumCulled = false; parent.add(particles);
-  return (t, game, now, camera, motion, indoors) => {
-    const raining = now.weather === 'rainy', snowing = now.weather === 'snowy', windy = now.weather === 'windy';
+  return (t, game, now, camera, motion, indoors, w) => {
+    const rainW = w ? w.rainy : (now.weather === 'rainy' ? 1 : 0);
+    const snowW = w ? w.snowy + (now.season === 'winter' ? w.windy : 0) : (now.weather === 'snowy' || (now.weather === 'windy' && now.season === 'winter') ? 1 : 0);
+    const windW = w ? w.windy : (now.weather === 'windy' ? 1 : 0);
     const p = game.player, onLand = (shoreDistance(p.x, p.z) > 0 || distance(p, ISLAND) < ISLAND.radius) && p.towerY == null;
-    const flies = now.season === 'summer' && now.daylight < .53 && onLand && !windy;
-    const petals = now.season === 'spring' && onLand, leaves = (now.season === 'autumn' || windy) && onLand;
-    const which = raining ? 0 : snowing || (windy && now.season === 'winter') ? 1 : flies ? 4 : petals ? 2 : leaves ? 3 : -1;
-    particles.visible = !indoors && which >= 0 && (motion || which < 2);
+    const flies = now.season === 'summer' && now.daylight < .53 && onLand && windW < .4;
+    const petals = now.season === 'spring' && onLand, leaves = (now.season === 'autumn' || windW > .15) && onLand;
+    const which = rainW > .04 ? 0 : snowW > .04 ? 1 : flies ? 4 : petals ? 2 : leaves ? 3 : -1;
+    const mixAlpha = which === 0 ? rainW : which === 1 ? clamp(snowW, 0, 1) : clamp(1 - Math.max(rainW, snowW), 0, 1);
+    particles.visible = !indoors && which >= 0 && mixAlpha > .025 && (motion || which < 2);
     if (!particles.visible) return;
     geometry.instanceCount = (motion ? [520, 380, 110, 82, 73] : [94, 72])[which];
     uniforms.kind.value = which; uniforms.eye.value.copy(camera.position);
+    uniforms.intensity.value = mixAlpha;
     uniforms.floorY.value = camera.position.y - (p.crouching ? .95 : 1.7);
     uniforms.brightness.value = .32 + now.daylight * .68;
-    uniforms.clock.value = t * (motion ? 1 : .48); uniforms.gust.value = windy ? 1 : 0;
+    uniforms.clock.value = t * (motion ? 1 : .48); uniforms.gust.value = windW;
     uniforms.autumn.value = now.season === 'autumn' ? 1 : 0;
   };
 }
@@ -145,9 +149,10 @@ function makeMist(parent, glowMap, random) {
   const sites = Array.from({ length: 28 }, (_, i) => ({ ...shorePoint(i / 28 * TAU, -13 - random() * 43),
     w: 31 + random() * 48, h: 2.4 + random() * 2.5 }));
   const banks = pool(parent, 'town-morning-mist', new THREE.PlaneGeometry(1, 1), material, sites.length);
-  return (t, now, camera, motion) => {
+  return (t, now, camera, motion, w) => {
     const dawn = Math.max(0, 1 - Math.abs(now.hour - 6.45) / 3.2);
-    const alpha = dawn * .25 + (now.weather === 'foggy' ? .34 : 0);
+    const foggy = w ? w.foggy : (now.weather === 'foggy' ? 1 : 0);
+    const alpha = dawn * .25 + foggy * .34;
     banks.visible = alpha > .018;
     if (!banks.visible) return;
     material.opacity = alpha; material.color.copy(paint.grey).lerp(paint.apricot, dawn * .19);
@@ -248,10 +253,13 @@ function makeLakeLife(parent, random) {
   function ripple(mesh, i, p, yaw, w, l, alpha, y = WATER_LEVEL + .055) {
     stamp(mesh, i, p.x, y, p.z, w, 1, l, yaw); mesh.setColorAt(i, ink.setScalar(alpha));
   }
-  return (t, game, now, camera, motion) => {
+  return (t, game, now, camera, motion, w) => {
     let nw = 0, nf = 0, nr = 0;
+    const windW = w ? w.windy : (now.weather === 'windy' ? 1 : 0);
+    const rainW = w ? w.rainy : (now.weather === 'rainy' ? 1 : 0);
+    const snowW = w ? w.snowy : (now.weather === 'snowy' ? 1 : 0);
     for (const [i, angle] of duckCoves.entries()) {
-      const depth = now.season === 'winter' ? -28 : now.weather === 'windy' ? -10 : -12.8;
+      const depth = now.season === 'winter' ? -28 : -12.8 + 2.8 * windW;
       const phase = t * .044 + i * 1.7, width = .014 + .026 * now.daylight, range = 1.35 + 2.45 * now.daylight;
       const p = patrol(angle, depth, width, range, phase), q = patrol(angle, depth, width, range, phase + .016);
       const yaw = Math.atan2(q.x - p.x, q.z - p.z), sn = Math.sin(yaw), cs = Math.cos(yaw);
@@ -266,7 +274,7 @@ function makeLakeLife(parent, random) {
       ripple(wakes, nw++, { x: p.x - sn * .44, z: p.z - cs * .44 }, yaw, .43, .95, .63);
     }
     const feeding = (now.hour > 5 && now.hour < 9) || (now.hour >= 16 && now.hour < 20);
-    const fishPeriod = now.season === 'winter' || now.daylight < .18 ? 17.4 : feeding || now.weather === 'rainy' ? 7.8 : 9.6;
+    const fishPeriod = now.season === 'winter' || now.daylight < .18 ? 17.4 : feeding || rainW > .4 ? 7.8 : 9.6;
     for (const [i, angle] of fishCoves.entries()) {
       const time = (t + i * 3.73) % (fishPeriod + i * .32);
       if (time > 3.1) continue;
@@ -281,7 +289,7 @@ function makeLakeLife(parent, random) {
         ripple(wakes, nw++, { x, z }, yaw, .15 + a * 1.05, .19 + a * 1.16, 1 - a);
       }
     }
-    const outing = (.09 + .91 * now.daylight) * (now.weather === 'rainy' || now.weather === 'snowy' ? .44 : 1);
+    const outing = (.09 + .91 * now.daylight) * (1 - .56 * clamp(rainW + snowW, 0, 1));
     for (const [i, [angle, depth, width, reach, rate]] of boatRoutes.entries()) {
       const phase = i * 2.5 + t * rate, lane = depth + 19 * (1 - outing);
       const p = patrol(angle, lane, width * outing, reach * outing, phase);
@@ -301,7 +309,7 @@ function makeLakeLife(parent, random) {
     }
     finish(adults, duckCoves.length); finish(chicks, duckCoves.length * 4); finish(fish, nf);
     finish(sail, 2); finish(row, 1); finish(wakes, nw);
-    if (now.weather === 'rainy') {
+    if (rainW > .04) {
       const cx = Math.floor(camera.position.x / 12) * 12, cz = Math.floor(camera.position.z / 12) * 12;
       if (cell !== cx + ',' + cz) {
         cell = cx + ',' + cz; near = [];
@@ -315,7 +323,7 @@ function makeLakeLife(parent, random) {
       for (const p of near) {
         if (!motion && nr >= 16) break;
         const a = (p.phase + t * p.rate) % 1, r = (.05 + .74 * a) * p.scale;
-        ripple(rain, nr++, p, 0, r, r, (1 - a) * .82, p.y);
+        ripple(rain, nr++, p, 0, r, r, (1 - a) * .82 * rainW, p.y);
       }
     }
     finish(rain, nr);
@@ -493,10 +501,12 @@ function makeSeasons(parent, scene, random) {
 }
 
 export function buildTownAtmosphere({ scene, camera, sky, moon, moonGlow, moonlight, hemisphere, lake, materials, glowMap,
-  motionEnabled = () => true }) {
+  motionEnabled = () => true, mountainSnow = null, mountainHaze = null }) {
   const media = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   const water = lake.material.uniforms;
-  let town = null, saved = null, previousGame = null, wet = null;
+  const wTypes = ['sunny', 'rainy', 'foggy', 'windy', 'snowy'];
+  const wState = { sunny: 1, rainy: 0, foggy: 0, windy: 0, snowy: 0 };
+  let town = null, saved = null, previousGame = null, wet = -1, lastT = 0, cloudClock = 0;
   function build() {
     const root = new THREE.Group(), random = randomGenerator(30523);
     root.name = 'town-atmosphere';
@@ -507,16 +517,19 @@ export function buildTownAtmosphere({ scene, camera, sky, moon, moonGlow, moonli
       moonDir: new THREE.Vector3(), mist: makeMist(root, glowMap, random), air: makeAir(root, random),
       lakeLife: makeLakeLife(root, random), seasons: makeSeasons(root, scene, random), show: null };
   }
-  function setWet(on) {
-    if (wet === on) return;
+  function setWet(amount) {
+    if (Math.abs(wet - amount) < .004) return;
     for (const [m, original, rough, metal] of saved.paving) {
-      m.color.copy(original); if (on) m.color.multiplyScalar(.57);
-      m.roughness = on ? Math.min(rough, .19) : rough;
-      m.metalness = on ? Math.max(metal, .19) : metal;
+      m.color.copy(original).multiplyScalar(1 - .43 * amount);
+      m.roughness = rough + (Math.min(rough, .19) - rough) * amount;
+      m.metalness = metal + (Math.max(metal, .19) - metal) * amount;
     }
-    wet = on;
+    wet = amount;
   }
-  function enter(game) {
+  function resetWeather(weather) {
+    for (const k of wTypes) wState[k] = k === weather ? 1 : 0;
+  }
+  function enter(game, now, t) {
     if (!town) town = build();
     const paving = [...new Set([materials.asphalt, materials.paving, scene.getObjectByName('market-flagstone-quay')?.material].filter(Boolean))];
     saved = { sky: sky.material, fog: scene.fog, background: scene.background, moon: moon.visible, glow: moonGlow.visible,
@@ -526,11 +539,15 @@ export function buildTownAtmosphere({ scene, camera, sky, moon, moonGlow, moonli
       sunDirection: water.sunDirection.value.clone(), ripple: water.distortionScale.value,
       paving: paving.map(m => [m, m.color.clone(), m.roughness, m.metalness]) };
     sky.material = town.sky; scene.fog = town.fog; scene.background = town.fog.color;
-    moon.visible = moonGlow.visible = false; scene.add(town.root); previousGame = game; wet = null;
+    moon.visible = moonGlow.visible = false; scene.add(town.root); previousGame = game; wet = -1;
+    resetWeather(now.weather); lastT = t; cloudClock = t;
   }
   function exit() {
     if (!saved) return;
-    town.seasons.reset(); setWet(false); town.root.removeFromParent();
+    town.seasons.reset(); setWet(0);
+    if (mountainSnow) mountainSnow.value = 0;
+    if (mountainHaze) { mountainHaze.color.value.setHex(0x52646c); mountainHaze.amount.value = .32; }
+    town.root.removeFromParent();
     sky.material = saved.sky; scene.fog = saved.fog; scene.background = saved.background;
     moon.visible = saved.moon; moonGlow.visible = saved.glow;
     moonlight.color.copy(saved.keyColor); moonlight.position.copy(saved.keyPosition); moonlight.intensity = saved.keyIntensity;
@@ -539,11 +556,17 @@ export function buildTownAtmosphere({ scene, camera, sky, moon, moonGlow, moonli
     water.sunDirection.value.copy(saved.sunDirection); water.distortionScale.value = saved.ripple;
     saved = null; previousGame = null;
   }
-  return (t, game, now) => {
+  function updateTownAtmo(t, game, now) {
     if (!now) { exit(); return; }
     if (saved && game !== previousGame) exit();
-    if (!saved) enter(game);
-    const u = town.sky.uniforms, day = now.daylight, cloud = cloudCover[now.weather], dusk = now.dusk * (1 - cloud * .55);
+    if (!saved) enter(game, now, t);
+    const dt = clamp(t - lastT, 0, 1.5); lastT = t;
+    const alpha = 1 - Math.exp(-dt * 2.2);
+    for (const k of wTypes) wState[k] += ((k === now.weather ? 1 : 0) - wState[k]) * alpha;
+    const w = wState;
+    const u = town.sky.uniforms, day = now.daylight;
+    const cloud = .12 * w.sunny + .39 * w.windy + .91 * w.rainy + .78 * w.foggy + .86 * w.snowy;
+    const dusk = now.dusk * (1 - cloud * .55);
     const a = (now.hour - 6) * TAU / 24, tilt = now.season === 'summer' ? .115 : now.season === 'winter' ? -.13 : 0;
     const sun = u.sun.value.set(Math.cos(a), .86 * Math.sin(a) + tilt, -.49 - .16 * Math.sin(a)).normalize();
     u.topColor.value.copy(paint.night).lerp(paint.blue, day).lerp(paint.violet, dusk * .70).lerp(paint.lead, day * cloud * .79);
@@ -551,7 +574,7 @@ export function buildTownAtmosphere({ scene, camera, sky, moon, moonGlow, moonli
     u.sunTint.value.copy(paint.noon).lerp(paint.gold, dusk); u.dusk.value = dusk; u.cloud.value = cloud;
     u.light.value = day; u.stars.value = clamp((1 - day * .95) ** 1.35 * (1 - cloud * .55) * (1 - now.dusk * .45), 0, 1);
     const motion = motionEnabled() && !media?.matches;
-    u.clock.value = t * (motion ? (now.weather === 'windy' ? 2.8 : 1) : .15);
+    cloudClock += dt * (motion ? 1 + 1.8 * w.windy : .15); u.clock.value = cloudClock;
     const nightSpan = clamp((now.hour >= 17 ? now.hour - 17 : now.hour + 7) / 14, 0, 1);
     const lunar = town.moonDir.set(
       0.32 * Math.cos(nightSpan * Math.PI),
@@ -560,7 +583,7 @@ export function buildTownAtmosphere({ scene, camera, sky, moon, moonGlow, moonli
     ).normalize();
     town.lunar.visible = town.halo.visible = lunar.y > -.03 && day < .68;
     if (town.lunar.visible) {
-      town.lunar.position.copy(camera.position).addScaledVector(lunar, 1860); town.halo.position.copy(town.lunar.position);
+      town.lunar.position.copy(camera.position).addScaledVector(lunar, 4500); town.halo.position.copy(town.lunar.position);
       town.lunar.material.opacity = clamp((1 - day * 0.72) * (1 - 0.65 * cloud), 0.14, 1);
       town.halo.material.opacity = .24 * town.lunar.material.opacity;
     }
@@ -574,15 +597,23 @@ export function buildTownAtmosphere({ scene, camera, sky, moon, moonGlow, moonli
     hemisphere.intensity = .84 + day * 1.14;
     town.fog.color.copy(u.horizon.value);
     const morning = Math.max(0, 1 - Math.abs(now.hour - 6.4) / 3.2);
-    town.fog.density = (({ foggy: .0044, rainy: .00215, snowy: .00265, windy: .00092, sunny: .00063 })[now.weather] +
+    town.fog.density = (.0044 * w.foggy + .00215 * w.rainy + .00265 * w.snowy + .00092 * w.windy + .00063 * w.sunny +
       morning * .00078) * (game.binoculars ? .72 : 1);
     water.sunDirection.value.copy(dir); water.sunColor.value.copy(moonlight.color).multiplyScalar(.62 + day * .7 + dusk * .47);
     water.waterColor.value.copy(paint.deep).lerp(paint.jade, day).lerp(paint.still, cloud * .63);
-    water.distortionScale.value = now.weather === 'windy' ? 2.7 : now.weather === 'rainy' ? 1.65 : now.season === 'winter' ? .34 : .68;
-    setWet(now.weather === 'rainy');
+    water.distortionScale.value = 2.7 * w.windy + 1.65 * w.rainy + (now.season === 'winter' ? .34 : .68) * (w.sunny + w.foggy + w.snowy);
+    setWet(w.rainy);
+    if (mountainSnow) {
+      const targetSnow = clamp((now.season === 'winter' ? .88 : 0) + w.snowy * .92, 0, 1);
+      mountainSnow.value += (targetSnow - mountainSnow.value) * alpha;
+    }
+    if (mountainHaze) {
+      mountainHaze.color.value.copy(u.horizon.value);
+      mountainHaze.amount.value = clamp(.28 + .58 * w.foggy + .44 * w.rainy + .56 * w.snowy + .14 * w.windy, .24, .92);
+    }
     const indoors = townIndoors(game) || (game.driving && !aboard(game));
-    town.mist(t, now, camera, motion); town.air(t, game, now, camera, motion, indoors);
-    town.seasons.update(t, game, now, indoors, motion); town.lakeLife(t, game, now, camera, motion);
+    town.mist(t, now, camera, motion, w); town.air(t, game, now, camera, motion, indoors, w);
+    town.seasons.update(t, game, now, indoors, motion); town.lakeLife(t, game, now, camera, motion, w);
     if (motion && festivalEvening(now)) {
       if (!town.show) {
         town.show = createFireworkShow(town.root, glowMap); town.show.group.name = 'town-festival-fireworks';
@@ -592,5 +623,7 @@ export function buildTownAtmosphere({ scene, camera, sky, moon, moonGlow, moonli
       town.show.update({ elapsed: age, flare: { state: age < 12 ? 'burning' : 'spent', x: FESTIVAL_SITE.x,
         y: WATER_LEVEL, z: FESTIVAL_SITE.z, burstAt: 0 } });
     } else if (town.show) town.show.group.visible = false;
-  };
+  }
+  updateTownAtmo.mix = wState;
+  return updateTownAtmo;
 }

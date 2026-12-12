@@ -3,13 +3,13 @@ import { Controller, lookWithController } from '../../2/src/controller.js';
 import { createScene } from './world.js';
 import { Soundscape } from './audio.js';
 import { BOAT_DOCKS, ISLAND_DOCK, aboard, drivenVehicle } from './core.js';
-import { createWorldData, createGame, createTownGame, saveGame, updateGame, interact as act, interaction, objective, objectiveTarget, playerEye,
+import { createWorldData, createGame, createTownGame, saveGame, updateGame, interact as act, interaction, objective, objectiveTarget, playerEye, blocked,
   toggleBinoculars, changeZoom, toggleDrivingView, drivingCamera, clamp, shorePoint, LIGHTHOUSE, FIRE, ISLAND,
   GRID, BUILDINGS, ROADS, FOREST_PATH, GRID_ROAD, GRID_APPROACH, PROMENADE, MAP_SIZE, STAIR_PATHS, heightAt, ghostCanSee, aimsAt, lineOfSight } from './core.js';
 import { isValidSave,sideObjectives,throwFlare,documentText,POOL_INSCRIPTION,SHRINE_APPROACH,WORKSHOP_APPROACH,
   GARGOYLES,MOON_YAW,WORKSHOP,LANTERN_MARKET,PINE_SHRINE,RIDGE_CASTLE,YOKOCHO_MARKET,trapReserve } from './core.js';
 import { SEASONS, TOWN_SAVE_KEY, WEATHERS, formatClock, isValidTownSave, setTownPreset, townNow, townPeriodLabel } from './town-life.js';
-import { DISCOVERIES, PHOTO_SUBJECTS, snapPhoto } from './town-activities.js';
+import { DISCOVERIES, PHOTO_SUBJECTS, ensureTownBikes, snapPhoto } from './town-activities.js';
 import { TOWN_PLACES } from './residents.js';
 
 const $ = (id) => document.getElementById(id), canvas=$('scene'), sound=new Soundscape(), controller=new Controller(), keys=new Set();
@@ -97,6 +97,7 @@ async function start(continuing=false){
 }
 async function startTown(continuing=false){
   sound.pause();game=createTownGame(continuing?townSaved:null);paused=false;endingAt=0;
+  if(world)ensureTownBikes(game.life,world,blocked,Math.random);
   if(!continuing&&$('menu-time')){
     setTownPreset(game,{hour:Number($('menu-time').value),season:$('menu-season').value,weather:$('menu-weather').value});
   }
@@ -522,7 +523,7 @@ function createMap(){
   ctx.strokeText('KOMOREBI YOKOCHO',yoko.x-62,yoko.y+12);ctx.fillText('KOMOREBI YOKOCHO',yoko.x-62,yoko.y+12);
   const psh=mapPoint(PINE_SHRINE.sanctuary);
   ctx.strokeText('PINE CEDAR SHRINE',psh.x+5,psh.y-4);ctx.fillText('PINE CEDAR SHRINE',psh.x+5,psh.y-4);
-  for(const [k,label,dx,dy]of[['square','SQUARE',-16,-6],['station','STATION',-12,11],['school','SCHOOL',24,11],['shrine','SHRINE',2,-5],['beach','BEACH',18,3]]){
+  for(const [k,label,dx,dy]of[['square','SQUARE',-16,-6],['school','SCHOOL',24,11],['shrine','SHRINE',2,-5],['beach','BEACH',18,3]]){
     const q=mapPoint(TOWN_PLACES[k]);ctx.fillStyle='#d8d0af';ctx.font='9px monospace';ctx.textAlign='center';
     ctx.strokeText(label,q.x+dx,q.y+dy);ctx.fillText(label,q.x+dx,q.y+dy);
   }
@@ -566,6 +567,11 @@ function drawMap(force=false){
   if(game.gridSeen&&!game.life){const p=mapPoint(GRID);map.strokeStyle=game.gateOpen?'#96c994':'#b2866d';map.strokeRect(p.x-8,p.y-7,16,14);}
   if(game.survey&&!game.banished){const p=mapPoint(game.survey);map.strokeStyle='#d59183';map.beginPath();map.arc(p.x,p.y,5,0,Math.PI*2);map.stroke();}
   for(const car of game.cars){const p=mapPoint(car);map.fillStyle='#8dc3d2';map.fillRect(p.x-2,p.y-2,4,4);}
+  if(game.life?.bikes){
+    for(const bk of game.life.bikes){
+      const p=mapPoint(bk);map.fillStyle='#b8e89e';map.beginPath();map.arc(p.x,p.y,2.2,0,Math.PI*2);map.fill();
+    }
+  }
   const b=mapPoint(game.boat);map.save();map.translate(b.x,b.y);map.rotate(-game.boat.yaw);
   map.fillStyle='#8effdf';map.strokeStyle='#143f49';map.lineWidth=1.5;map.beginPath();
   map.moveTo(0,-6);map.lineTo(3,-1);map.lineTo(2.5,4);map.lineTo(-2.5,4);map.lineTo(-3,-1);map.closePath();map.fill();map.stroke();map.restore();
@@ -624,7 +630,7 @@ function refresh(forceMap=false){
   const launch=aboard(game),cycling=!!game.life?.cycling;
   setHidden('foot-sprint',!!game.driving);setHidden('foot-crouch',!!game.driving);
   setHidden('transport-brake',!game.driving&&!cycling);setText('lamp-kind',cycling?'BELL':launch?'BOW LAMP':game.driving?'HEADLIGHTS':'TORCH');
-  setText('stance',cycling?`BICYCLE / ${Math.round(Math.abs(game.life.bike.speed)*3.6)} KM/H / ${game.carView==='first'?'1P':'3P'} [V]`:
+  setText('stance',cycling?`BICYCLE / ${Math.round(Math.abs(game.life.bike.speed)*3.6)} KM/H`:
     game.operatingLens?'LENS CONTROL / A-D, W-S / SHIFT: FINE':game.driving?`${launch?'LAUNCH':'DRIVING'} / ${Math.round(Math.abs(drivenVehicle(game).speed)*3.6)} KM/H / ${game.carView==='first'?(launch?'HELM':'1P'):'3P'} [V / R3]`:
     ['stairs','lantern-stairs'].includes(game.place)?`EXTERIOR STAIRS / ${Math.round(game.climb*LIGHTHOUSE.height)}m`:
     hidden?game.hiding.type==='bed'?'BENEATH THE BED':'IN THE WARDROBE':game.player.crouching?'CROUCHED':game.player.sprinting?'SPRINTING':'STANDING');

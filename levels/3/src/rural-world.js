@@ -337,7 +337,7 @@ export function buildRuralWorld(scene, materials) {
     piece(tg, cyl, solid, 0, 10.2, 0, 0.18, 1.4, 0.18, 0xc7a354);
     // Braided shimenawa rope across gate arch
     rod(tg, [-2.9, 4.1, -1.6], [2.9, 4.1, -1.6], 0.18, ropeMat);
-    card(tg, 'KOMOREBI TEMPLE', 'SUMMIT LOOKOUT', 0, 6.1, -2.55, 3.8, 0.85, pi, '#261e19', '#f6e1ad');
+    card(tg, 'KOMOREBI TEMPLE', 'SUMMIT LOOKOUT', 0, 6.1, 2.55, 3.8, 0.85, 0, '#261e19', '#f6e1ad');
   }
 
   // ── 4. PINE CEDAR FOREST SHRINE STAIRWAY (copilot-image-4b955b.png) ──
@@ -392,21 +392,21 @@ export function buildRuralWorld(scene, materials) {
     const nb = ps.at(d - 2, s * 3.1);
     noboriBanner(cedarGroup, nb.x, walkHeightAt(nb.x, nb.z), nb.z, ps.yaw, 'PINECEDAR', 'SACRED GROVE', '#31443a', '#f5e1ba');
   }
-  // Wooden Cedar Forest Shrine Pavilion at summit
+  // Wooden Cedar Forest Shrine Pavilion at summit (open +Z facing downhill stairs, solid sanctuary wall -Z uphill)
   {
     const top = ps.sanctuary, sg = frame(cedarGroup, top.x, top.y, top.z, ps.yaw);
-    block(sg, stone, 0, 0.14, 0, 9.6, 0.28, 8.4);
-    for (const sx of [-3.2, 3.2]) for (const sz of [-0.5, 3.2]) piece(sg, cyl, warmWood, sx, 2.1, sz, 0.26, 4.2, 0.26);
-    block(sg, warmWood, 0, 2.25, 4.2, 6.8, 4.2, 0.8);
-    block(sg, warmWood, 0, 0.55, 0.3, 1.4, 0.75, 0.85); // wooden offering box
-    piece(sg, sphere, solid, 0, 3.2, -0.35, 0.24, 0.22, 0.24, 0xc7a254); // bronze bell
-    rod(sg, [0, 3.0, -0.35], [0, 1.25, -0.35], 0.04, ropeMat);
+    block(sg, stone, 0, 0.14, -1.8, 9.6, 0.28, 8.4);
+    for (const sx of [-3.2, 3.2]) for (const sz of [1.2, -1.5]) piece(sg, cyl, warmWood, sx, 2.1, sz, 0.26, 4.2, 0.26);
+    block(sg, warmWood, 0, 2.25, -4.2, 6.8, 4.2, 0.8);
+    block(sg, warmWood, 0, 0.55, -0.3, 1.4, 0.75, 0.85); // wooden offering box
+    piece(sg, sphere, solid, 0, 3.2, 0.35, 0.24, 0.22, 0.24, 0xc7a254); // bronze bell
+    rod(sg, [0, 3.0, 0.35], [0, 1.25, 0.35], 0.04, ropeMat);
     for (const s of [-1, 1]) {
-      const r = block(sg, slate, 0, 4.7, 1.8 + s * 1.9, 8.6, 0.20, 4.5);
+      const r = block(sg, slate, 0, 4.7, -1.8 + s * 1.9, 8.6, 0.20, 4.5);
       r.rotation.x = s * 0.38;
     }
-    block(sg, darkIron, 0, 5.55, 1.8, 8.8, 0.22, 0.28);
-    card(sg, 'PINE CEDAR SHRINE', 'STILLWATER FOREST', 0, 3.7, -0.65, 3.2, 0.62, pi, '#28211b', '#f2dcb1');
+    block(sg, darkIron, 0, 5.55, -1.8, 8.8, 0.22, 0.28);
+    card(sg, 'PINE CEDAR SHRINE', 'STILLWATER FOREST', 0, 3.7, 0.65, 3.2, 0.62, 0, '#28211b', '#f2dcb1');
   }
   // Add warm red-amber lanterns & cedar shimenawa rope to Western Shrine & Lakeshore Chapel steps
   for (const gate of [SHRINE_APPROACH[2], SHRINE_APPROACH[6], SHRINE_APPROACH[10]]) {

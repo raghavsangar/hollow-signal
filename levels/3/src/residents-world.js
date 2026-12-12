@@ -2,14 +2,14 @@ import * as THREE from 'three';
 import { BUILDINGS, distance, localPoint, randomGenerator, walkHeightAt } from './geography.js';
 import { dockFloor } from './boat.js';
 import { frame, piece, batch, lathe } from './landmark-mesh.js';
-import { DISTRICT as D, RAIL, RESIDENTS, SHOPS, SHOP_HOURS, TOWN_PLACES as P,
-  railPoint, residentsAt, shopOpen, trainAt } from './residents.js';
+import { DISTRICT as D, RESIDENTS, SHOPS, SHOP_HOURS, TOWN_PLACES as P,
+  residentsAt, shopOpen } from './residents.js';
 
 const pi=Math.PI,up=new THREE.Vector3(0,1,0),v=(x,y,z)=>new THREE.Vector3(x,y,z);
 const ink=0x323d40,cream=0xe6d7ae,brass=0xb9985a,cedar=0x885d42,leaf=0x68845b;
 const floor=(x,z)=>dockFloor(x,z)??walkHeightAt(x,z);
 
-// Letterpress cards share one atlas and one draw per moving root, including the train.
+// Letterpress cards share one atlas and one draw per moving root.
 function printShop(){
   const c=document.createElement('canvas');c.width=2048;c.height=1024;
   const ctx=c.getContext('2d'),texture=new THREE.CanvasTexture(c),cards=new Map();
@@ -197,92 +197,6 @@ function storefronts(street,root,landmarks,k){
     bake(open);bake(closed);doors.push({s,open,closed});
   }
   return now=>{for(const {s,open,closed} of doors){const isOpen=!!now&&shopOpen(s.key,now);open.visible=isOpen;closed.visible=!isOpen;}};
-}
-
-function station(street,root,k){
-  const {box,part,oval,rod,sign,ground,timber,glaze}=k,green=0x52726a;
-  for(let i=1;i<RAIL.length;i++){
-    const a=RAIL[i-1],b=RAIL[i],u=(i-.5)/24,q=railPoint(u),yaw=-Math.atan2(b.z-a.z,b.x-a.x);
-    const len=distance(a,b),g=ground(street,q.x,q.z,yaw);
-    box(g,0,.07,0,len+.035,.13,2.4,0x897e70);
-    for(let n=0;n<5;n++)box(g,(n-2)*len/5,.16,0,.17,.13,1.76,0x806950,timber);
-    for(const side of [-.61,.61])box(g,0,.252,side,len+.025,.115,.076,0x9b9b89,glaze);
-  }
-  for(const u of [0,1]){
-    const q=railPoint(u),g=ground(street,q.x,q.z);
-    for(const z of [-.64,.64]){
-      box(g,0,.48,z,.25,.91,.16,green);
-      rod(g,[0,.78,z],[(u?-.8:.8),.18,z],.085,green);
-    }
-    box(g,0,.85,0,.16,.22,1.62,0xc0ad7a);
-  }
-  const q=D.platform,n=railPoint(.117,3.55),yaw=-Math.atan2(n.z-q.z,n.x-q.x),g=ground(street,q.x,q.z,yaw);
-  for(let i=0;i<28;i++)for(let j=0;j<4;j++){
-    const p=railPoint(.008+i*.008,2.00+j*.71),g=ground(street,p.x,p.z,yaw);
-    const tile=box(g,0,.085,0,.615,.055,.69,j?0xb5ab96:0xe6bc62);
-    tile.rotation.x=-Math.atan2(floor(p.x,p.z+.34)-floor(p.x,p.z-.34),.68);
-  }
-  for(const x of [-7,-2.8,2.8,7]){
-    box(g,x,1.28,1.20,.135,4,.15,green);box(g,x,2.97,.05,.13,.14,3.07,green);
-    rod(g,[x,2.29,1.2],[x,2.96,-.95],.047,green);
-  }
-  for(let i=0;i<41;i++)box(g,(i-20)*.37,3.11,.04,.38,.09,3.43,i%2?0x778d7b:0x869985).rotation.x=.075;
-  box(g,0,3.02,-1.7,15.2,.27,.12,cream);
-  sign(g,0,3.57,-1.76,5.4,.99,'STILLWATER HALT','PLATFORM 1  /  SHORE LINE','#324f4a',pi);
-  sign(g,0,3.57,-1.73,5.4,.99,'STILLWATER HALT','PLATFORM 1  /  SHORE LINE','#324f4a');
-  const board=railPoint(.155,5.23),bg=ground(street,board.x,board.z,yaw);
-  for(const x of [-1.25,1.25])box(bg,x,1.25,0,.095,2.5,.1,green);
-  box(bg,0,1.67,0,2.75,1.12,.13,cedar,timber);
-  sign(bg,0,1.68,-.08,2.60,.96,'DEPARTURES  :00  :30','06:00 – 21:30  /  EAST SHED IN 8 MIN','#354b4a',pi);
-  sign(bg,0,1.68,.08,2.60,.96,'SOUTH QUAY LINE','EAST SHED  /  EVERY HALF HOUR','#354b4a');
-  const seat=railPoint(.091,5.03);bench(ground(street,seat.x,seat.z,pi+yaw),k,0,.04,0,3.4);
-  const train=frame(root);train.name='quay-timetable-shuttle';
-  box(train,0,.83,0,1.90,.35,8.25,ink);
-  box(train,0,1.44,0,1.97,.96,8.46,0x54796d);
-  box(train,0,2.39,0,2.02,.99,8.29,cream);
-  box(train,0,1.94,0,2.04,.105,8.47,0xd7ae69);
-  box(train,0,2.98,0,2.16,.22,8.63,0x6a726a);
-  box(train,0,3.13,0,1.52,.13,7.83,0x849082);
-  for(const side of [-1,1]){
-    for(const zz of [-2.7,2.7]){
-      const wheel=part(train,'cyl',side*.615,.56,zz,.29,.16,.29,ink);wheel.rotation.z=pi/2;
-      box(train,side*.88,.63,zz,.16,.29,1.35,0x514f47);
-    }
-    for(let i=0;i<8;i++){
-      const z=-3.48+i*.996,door=i===1||i===6;
-      if(door){
-        box(train,side*1.014,1.92,z,.05,1.86,.8,green);
-        box(train,side*1.045,2.32,z,.034,.7,.62,0x516f71,glaze);
-        box(train,side*1.064,1.79,z+.27,.027,.22,.036,brass);
-      }else{
-        box(train,side*1.018,2.38,z,.045,.73,.82,0x364e53,glaze);
-        box(train,side*1.045,2.63,z,.025,.11,.73,0x779597);
-        box(train,side*1.05,2.36,z,.034,.68,.039,0xb7af8f);
-      }
-    }
-    box(train,side*1.005,1.27,0,.05,.18,2.58,cream);
-    const cab=frame(train,0,0,side*4.22,side>0?0:pi);
-    for(const x of [-.45,.45]){
-      box(cab,x,2.33,.012,.73,.72,.065,0x3e585e,glaze);
-      oval(cab,x,1.36,.065,.114,.118,.074,cream,k.light);
-    }
-    box(cab,0,.93,.12,1.9,.13,.29,ink);
-    sign(cab,0,2.86,.067,1.38,.29,'QUAY SHUTTLE','','#354a42');
-  }
-  for(const z of [-1.9,.5])box(train,0,3.28,z,.79,.18,1.09,green);
-  rod(train,[-.3,3.35,.8],[.3,3.79,1.43],.039,ink);rod(train,[.3,3.79,1.43],[-.3,4.14,.65],.039,ink);
-  rod(train,[-.59,4.14,.65],[.59,4.14,.65],.038,ink);
-  for(let i=0;i<4;i++){
-    const p=railPoint(.02+i*.319,-1.68),post=ground(street,p.x,p.z);
-    rod(post,[0,0,0],[0,4.82,0],.075,green);rod(post,[0,4.79,0],[0,4.37,1.72],.041,green);
-    if(i<3){
-      const end=railPoint(.02+(i+1)*.319),start=railPoint(.02+i*.319),ym=floor(start.x,start.z)+4.40,ye=floor(end.x,end.z)+4.40;
-      rod(street,[start.x,ym,start.z],[(start.x+end.x)/2,(ym+ye)/2-.13,(start.z+end.z)/2],.013,ink);
-      rod(street,[(start.x+end.x)/2,(ym+ye)/2-.13,(start.z+end.z)/2],[end.x,ye,end.z],.013,ink);
-    }
-  }
-  k.bake(train);
-  return now=>{const p=trainAt(now);train.position.set(p.x,floor(p.x,p.z),p.z);train.rotation.y=p.yaw;};
 }
 
 function schoolyard(street,root,k){
@@ -691,7 +605,7 @@ function crowd(root,k,world){
 }
 
 export function buildResidents(scene,world,materials){
-  let landmarks,district,k,clock,shops,train,field,daily,people;
+  let landmarks,district,k,clock,shops,field,daily,people;
   function initLandmarks(){
     if(landmarks)return;
     landmarks=frame(scene);landmarks.name='stillwater-civic-landmarks';
@@ -699,7 +613,7 @@ export function buildResidents(scene,world,materials){
     const street=frame(landmarks);street.name='quay-civic-architecture';
     k=kit(materials);
     clock=clockSquare(street,landmarks,k);shops=storefronts(street,district,landmarks,k);
-    train=station(street,district,k);field=schoolyard(street,district,k);
+    field=schoolyard(street,district,k);
     daily=neighborhood(street,district,k);people=crowd(district,k,world);
     discoveries(street,k);k.bake(street);
   }
@@ -712,6 +626,6 @@ export function buildResidents(scene,world,materials){
     district.visible=!!now;
     if(!now)return;
     const residents=residentsAt(now);
-    train(now);field(now,residents);daily(t,game,now);people(t,residents,game,now);
+    field(now,residents);daily(t,game,now);people(t,residents,game,now);
   };
 }

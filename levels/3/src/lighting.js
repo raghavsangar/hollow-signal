@@ -69,8 +69,8 @@ export function buildStreetLighting(scene,sites,materials,glowMap,accentEmitters
     size:2.1,transparent:true,opacity:.2,depthWrite:false,blending:THREE.AdditiveBlending}));
   halos.name='street-lamp-halos';halos.visible=false;group.add(halos);
   emitters.push(...accentEmitters);
-  // Keep the powered light count bounded and cull distant lights for smoother rendering.
-  const streetLights=Array.from({length:8},(_,i)=>{
+  // Keep the powered light count fixed as the camera moves so shaders never recompile mid-drive.
+  const streetLights=Array.from({length:6},(_,i)=>{
     const light=new THREE.PointLight(0xffdfb1,0,27,1.7);
     light.name=`street-light-${i}`;light.visible=false;scene.add(light);return light;
   });
@@ -86,7 +86,7 @@ export function buildStreetLighting(scene,sites,materials,glowMap,accentEmitters
     wasPowered=powered;
     for(const [i,light]of streetLights.entries()){
       const e=emitters[i],active=powered&&e&&e.distance<75*75;
-      light.visible=!!active;
+      light.visible=powered;
       light.intensity=active?power*(e.intensity??(e.kind==='promenade'?85:65)):0;
       light.userData.fixture=active?e.fixture:null;
       if(active){light.position.copy(e.position);light.color.setHex(e.color??0xffdfb1);}

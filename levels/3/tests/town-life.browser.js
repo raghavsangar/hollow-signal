@@ -40,6 +40,7 @@ test('Town Life renders seasons, visible moon, dim colored lanterns, unified map
       moonVisible: !!moon?.visible,
       moonInNorth: (dir?.z ?? 1) < -0.5,
       moonInView: !!proj && proj.z < 1 && Math.abs(proj.x) < 1.1 && Math.abs(proj.y) < 1.1,
+      moonDist: moon ? moon.position.distanceTo(cam.position) : 0,
     };
   });
   expect(nightView.objective.toLowerCase()).not.toContain('explore');
@@ -48,6 +49,7 @@ test('Town Life renders seasons, visible moon, dim colored lanterns, unified map
   expect(nightView.moonVisible).toBe(true);
   expect(nightView.moonInNorth).toBe(true);
   expect(nightView.moonInView).toBe(true);
+  expect(nightView.moonDist).toBeGreaterThan(4000);
 
   // 1. Golden hour at Lantern Quay Market — check dim colored paper lanterns
   const golden = await page.evaluate(async () => {
@@ -203,6 +205,8 @@ test('Town Life renders seasons, visible moon, dim colored lanterns, unified map
       yokocho: !!s.getObjectByName('komorebi-yokocho'),
       pineShrine: !!s.getObjectByName('pine-cedar-shrine'),
       poles: !!s.getObjectByName('rural-utility-poles'),
+      noTrain: !s.getObjectByName('quay-timetable-shuttle'),
+      bikeCount: window.__hollow.game.life.bikes?.length ?? 0,
     };
   });
   expect(ruralCheck.docks.every(Boolean)).toBe(true);
@@ -210,6 +214,31 @@ test('Town Life renders seasons, visible moon, dim colored lanterns, unified map
   expect(ruralCheck.yokocho).toBe(true);
   expect(ruralCheck.pineShrine).toBe(true);
   expect(ruralCheck.poles).toBe(true);
+  expect(ruralCheck.noTrain).toBe(true);
+  expect(ruralCheck.bikeCount).toBeGreaterThanOrEqual(8);
+
+  // Verify bicycle stays strictly 1P (no 3P) and handlebars stay locked to driving direction when camera turns
+  const bikeTest = await page.evaluate(async () => {
+    const c = await import('/levels/3/src/core.js');
+    const { BIKE_DOCK } = await import('/levels/3/src/town-activities.js');
+    const { game: g, world, view } = window.__hollow;
+    g.life.cycling = false;
+    Object.assign(g.player, { x: BIKE_DOCK.x, z: BIKE_DOCK.z, towerY: null });
+    c.interact(g, world);
+    const bikeYaw0 = g.life.bike.yaw;
+    g.player.yaw = bikeYaw0 + 0.85;
+    view.animate(g.elapsed, g);
+    const bikeMesh = view.scene.getObjectByName('town-rental-bicycle');
+    const toggled3p = c.toggleDrivingView(g);
+    const cam3p = c.drivingCamera(g, world);
+    const handleDiff = Math.abs(Math.atan2(Math.sin(bikeMesh.rotation.y - bikeYaw0), Math.cos(bikeMesh.rotation.y - bikeYaw0)));
+    c.interact(g, world);
+    return { toggled3p, has3pCam: !!cam3p, handleDiff, noCamChildBike: !view.camera.getObjectByName('town-bike-handlebar') };
+  });
+  expect(bikeTest.toggled3p).toBe(false);
+  expect(bikeTest.has3pCam).toBe(false);
+  expect(bikeTest.handleDiff).toBeLessThan(0.01);
+  expect(bikeTest.noCamChildBike).toBe(true);
 
   // 6. Verify menu Day/Night + Season selectors apply on entry and HUD button (#ingame-mode-btn) switches to Story
   await page.keyboard.press('Escape');

@@ -118,33 +118,39 @@ export function buildTownWorld(scene, camera, materials, glowMap) {
   const bhLamp = piece(boathouse, sphere, bhLampMat, 0, 2.25, 2.45, 0.18, 0.22, 0.18);
   bhLamp.userData.dimLamp = true;
 
-  // 2b. Rideable Town Bicycle (3rd-person / parked) + 1st-person handlebar
-  const bikeInit = createTownBike();
-  const bikeGroup = frame(townGroup, bikeInit.x, heightAt(bikeInit.x, bikeInit.z), bikeInit.z, bikeInit.yaw);
-  bikeGroup.name = 'town-rental-bicycle';
+  // 2b. Rideable Town Bicycles (world-space; strictly 1P, handlebars locked to driving direction)
+  const bikeRigs = [];
   const wheelGeo = new THREE.TorusGeometry(0.34, 0.035, 8, 24);
-  const rearWheel = piece(bikeGroup, wheelGeo, steel, 0, 0.34, 0.56);
-  rearWheel.rotation.y = Math.PI / 2;
-  const fork = frame(bikeGroup, 0, 0.34, -0.54);
-  const frontWheel = piece(fork, wheelGeo, steel, 0, 0, 0);
-  frontWheel.rotation.y = Math.PI / 2;
-  rod(fork, [0, 0, 0], [0, 0.68, 0.14], 0.025, paintTeal);
-  rod(fork, [-0.26, 0.68, 0.14], [0.26, 0.68, 0.14], 0.02, steel);
-  piece(fork, box, wood, 0, 0.54, -0.05, 0.32, 0.22, 0.24); // front wicker basket
-  piece(fork, cyl, brass, 0.18, 0.72, 0.14, 0.035, 0.035, 0.035); // brass bell
-  rod(bikeGroup, [0, 0.34, 0.56], [0, 0.78, 0.12], 0.024, paintTeal);
-  rod(bikeGroup, [0, 0.78, 0.12], [0, 0.92, -0.4], 0.026, paintTeal);
-  rod(bikeGroup, [0, 0.34, 0.08], [0, 0.78, 0.12], 0.024, paintTeal);
-  rod(bikeGroup, [0, 0.34, 0.08], [0, 0.92, -0.4], 0.024, paintTeal);
-  piece(bikeGroup, box, darkWood, 0, 0.85, 0.14, 0.18, 0.08, 0.26); // saddle
-
-  const fpBike = frame(camera, 0, -0.34, -0.58);
-  fpBike.name = 'town-bike-handlebar';
-  fpBike.visible = false;
-  rod(fpBike, [-0.32, 0, 0], [0.32, 0, 0], 0.018, steel);
-  rod(fpBike, [0, -0.22, 0.05], [0, 0, 0], 0.022, paintTeal);
-  piece(fpBike, cyl, brass, 0.19, 0.035, 0, 0.028, 0.028, 0.028);
-  piece(fpBike, box, wood, 0, -0.09, -0.14, 0.26, 0.14, 0.18);
+  function makeBikeRig(i, hex = 0x2c6869) {
+    const paint = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55 });
+    const bikeGroup = frame(townGroup);
+    bikeGroup.name = i === 0 ? 'town-rental-bicycle' : `town-rental-bicycle-${i}`;
+    bikeGroup.rotation.order = 'YXZ';
+    const rearWheel = piece(bikeGroup, wheelGeo, steel, 0, 0.34, 0.56);
+    rearWheel.rotation.y = Math.PI / 2;
+    const fork = frame(bikeGroup, 0, 0.34, -0.56);
+    const frontWheel = piece(fork, wheelGeo, steel, 0, 0, 0);
+    frontWheel.rotation.y = Math.PI / 2;
+    rod(fork, [0, 0, 0], [0, 0.78, 0.06], 0.024, paint);
+    rod(fork, [-0.30, 0.78, 0.06], [0.30, 0.78, 0.06], 0.018, steel);
+    for (const s of [-1, 1]) {
+      const grip = piece(fork, cyl, darkWood, s * 0.25, 0.78, 0.06, 0.024, 0.11, 0.024);
+      grip.rotation.z = Math.PI / 2;
+    }
+    piece(fork, box, wood, 0, 0.60, -0.10, 0.30, 0.18, 0.22); // front wicker basket
+    piece(fork, cyl, brass, 0.17, 0.81, 0.06, 0.03, 0.032, 0.03); // brass bell
+    rod(bikeGroup, [0, 0.34, 0.56], [0, 0.78, 0.16], 0.024, paint);
+    rod(bikeGroup, [0, 0.78, 0.16], [0, 1.02, -0.49], 0.025, paint);
+    rod(bikeGroup, [0, 0.34, 0.10], [0, 0.78, 0.16], 0.024, paint);
+    rod(bikeGroup, [0, 0.34, 0.10], [0, 1.02, -0.49], 0.024, paint);
+    piece(bikeGroup, box, darkWood, 0, 0.86, 0.18, 0.18, 0.08, 0.26); // saddle
+    return { bikeGroup, fork, frontWheel, rearWheel, paint, color: hex };
+  }
+  const bikeInit = createTownBike();
+  const baseRig = makeBikeRig(0, bikeInit.color);
+  baseRig.bikeGroup.position.set(bikeInit.x, heightAt(bikeInit.x, bikeInit.z), bikeInit.z);
+  baseRig.bikeGroup.rotation.y = bikeInit.yaw;
+  bikeRigs.push(baseRig);
 
   // 2c. Moonlight Yatai Night Stall (visible after dusk or during festival)
   const yataiPos = NIGHT_STALL;
@@ -212,7 +218,6 @@ export function buildTownWorld(scene, camera, materials, glowMap) {
     bhLampMat.emissiveIntensity = inTown ? (now.hour >= 17.5 || now.hour < 6.0 || now.festival ? 0.34 : 0.06) : (game?.power ? 0.34 : 0);
 
     if (!inTown) {
-      fpBike.visible = false;
       fpRod.visible = false;
       return;
     }
@@ -224,27 +229,28 @@ export function buildTownWorld(scene, camera, materials, glowMap) {
 
     for (const b of sakuraBranches) b.visible = now.season === 'spring' || now.season === 'summer';
 
-    // Bike transforms & 1P handlebar
+    // World-space bicycles (handlebar & fork always align with bike.yaw + steer, never camera)
     const life = game.life;
-    const bike = life.bike;
-    if (bike) {
-      const riding = !!life.cycling;
-      const thirdPerson = riding && game.carView === 'third' && !game.binoculars;
-      bikeGroup.visible = !riding || thirdPerson;
-      fpBike.visible = riding && !thirdPerson && !game.binoculars;
-      if (bikeGroup.visible) {
-        bikeGroup.position.set(bike.x, walkHeightAt(bike.x, bike.z), bike.z);
-        bikeGroup.rotation.y = bike.yaw;
-        fork.rotation.y = bike.steer * 0.45;
-        frontWheel.rotation.x = rearWheel.rotation.x = -bike.wheelSpin;
+    const bikes = Array.isArray(life.bikes) && life.bikes.length ? life.bikes : (life.bike ? [life.bike] : []);
+    while (bikeRigs.length < bikes.length) {
+      const idx = bikeRigs.length;
+      bikeRigs.push(makeBikeRig(idx, bikes[idx].color));
+    }
+    const riding = !!life.cycling;
+    for (let i = 0; i < bikeRigs.length; i++) {
+      const rig = bikeRigs[i], b = bikes[i];
+      if (!b) { rig.bikeGroup.visible = false; continue; }
+      const isActive = riding && b === life.bike;
+      rig.bikeGroup.visible = !(isActive && game.binoculars);
+      if (rig.bikeGroup.visible) {
+        if (b.color && rig.color !== b.color) { rig.paint.color.setHex(b.color); rig.color = b.color; }
+        const sx = Math.sin(b.yaw) * 0.56, cz = Math.cos(b.yaw) * 0.56;
+        const fy = walkHeightAt(b.x - sx, b.z - cz), ry = walkHeightAt(b.x + sx, b.z + cz);
+        rig.bikeGroup.position.set(b.x, (fy + ry) * 0.5, b.z);
+        rig.bikeGroup.rotation.set(Math.atan2(fy - ry, 1.12), b.yaw, b.steer * Math.min(1, Math.abs(b.speed) / 4) * 0.06, 'YXZ');
+        rig.fork.rotation.y = b.steer * 0.45;
+        rig.frontWheel.rotation.x = rig.rearWheel.rotation.x = -b.wheelSpin;
       }
-      if (fpBike.visible) {
-        fpBike.rotation.y = bike.steer * 0.28;
-        fpBike.position.y = -0.34 + (Math.abs(bike.speed) > 0.2 ? Math.sin(t * 9) * 0.008 : 0);
-      }
-    } else {
-      bikeGroup.visible = false;
-      fpBike.visible = false;
     }
 
     // Night stall during evenings or festivals
@@ -271,5 +277,5 @@ export function buildTownWorld(scene, camera, materials, glowMap) {
     aftermathGroup.visible = !!now.festivalAftermath || !!now.festival;
   }
 
-  return { animate, islandGroup, boathouse, bikeGroup };
+  return { animate, islandGroup, boathouse, bikeGroup: bikeRigs[0].bikeGroup };
 }

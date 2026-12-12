@@ -22,33 +22,16 @@ export function shopOpen(key,now){
   return m>=open*60&&m<close*60;
 }
 
-// The old single-car shuttle follows the level, inland shoulder of the quay road.
-export const railPoint=(u,across=0)=>shorePoint(1.706-.214*u,39.3+across);
-const west=.115,east=.885;
-export function trainAt(now){
-  const m=minutes(now),cycle=((m%30)+30)%30;
-  const ease=t=>t*t*(3-2*t);
-  let u=east,state='in the depot';
-  if(m>=346&&m<360){u=east+(west-east)*ease(Math.min(1,(m-346)/8));state=m<354?'arriving':'at the platform';}
-  if(m>=360&&m<1298){
-    if(cycle<8){u=west+(east-west)*ease(cycle/8);state='outbound';}
-    else if(cycle<16){u=east;state='in the depot';}
-    else if(cycle<24){u=east+(west-east)*ease((cycle-16)/8);state='arriving';}
-    else{u=west;state='at the platform';}
-  }
-  const p=railPoint(u),q=railPoint(u+.001);
-  return {...p,yaw:Math.atan2(q.x-p.x,q.z-p.z),state};
-}
+const shoreLane=(u,across=4.0)=>shorePoint(1.706-.214*u,39.3+across);
 
 export const DISTRICT={school,home,hideout,arcade,dock,
   fountain:xy(-88.8,327.3),pitch:xy(-12.2,365.1),tunnel:xy(26.5,362.7),
-  cave:shorePoint(1.08,15.5),platform:railPoint(west,3.55),
+  cave:shorePoint(1.08,15.5),
 };
 const place=(name,{x,z})=>({name,x,z});
 export const TOWN_PLACES={
   ...Object.fromEntries(SHOPS.map(s=>[s.key,place(s.name,front(s.b,s.x,2.7))])),
   school:place('South Quay School',front(school,-4,2.0)),
-  station:place('Stillwater Halt',DISTRICT.platform),
   square:place('Clockwater Square',xy(-92.2,326.8)),
   homes:place('Willow Lane Homes',front(home,0,1.15)),
   pier:place('Lantern Fishing Pier',boatPoint(dock,.1,-15.5)),
@@ -73,7 +56,6 @@ const fixtures=[
   [xy(DISTRICT.tunnel.x,DISTRICT.tunnel.z-1.68),8.65,.32],
   [xy(DISTRICT.tunnel.x,DISTRICT.tunnel.z+1.68),8.65,.32],
 ];
-export const RAIL=Array.from({length:25},(_,i)=>railPoint(i/24));
 export function townFixtureBlocked(p,r=.34){
   if(distance(p,DISTRICT.cave)<7){
     const dx=p.x-DISTRICT.cave.x,dz=p.z-DISTRICT.cave.z;
@@ -86,12 +68,6 @@ export function townFixtureBlocked(p,r=.34){
   for(const [q,a,b] of fixtures){
     if(b===undefined?distance(p,q)<a+r:
       Math.hypot(Math.max(0,Math.abs(p.x-q.x)-a/2),Math.max(0,Math.abs(p.z-q.z)-b/2))<r)return true;
-  }
-  if(p.x<RAIL[0].x-2||p.x>RAIL.at(-1).x+2)return false;
-  for(let i=1;i<RAIL.length;i++){
-    const a=RAIL[i-1],b=RAIL[i],dx=b.x-a.x,dz=b.z-a.z;
-    const t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/(dx*dx+dz*dz)));
-    if(Math.hypot(p.x-a.x-dx*t,p.z-a.z-dz*t)<1.17+r)return true;
   }
   return false;
 }
@@ -184,22 +160,22 @@ node('pier',TOWN_PLACES.pier,'pier',1.38);
 node('rod1',boatPoint(dock,.25,-17.35),'pier',1.35);
 node('rod2',boatPoint(dock,.2,-20.45),'pier',2.45);
 line('dockland','pier','rod1','rod2');
-node('yards',xy(-58.1,346.7),'station');
-node('westgate',xy(-54.1,352.9),'station');
+node('yards',xy(-58.1,346.7),'square');
+node('westgate',xy(-54.1,352.9),'square');
 road('low','yards');road('yards','westgate',[xy(-58,351.8)]);
-node('station',TOWN_PLACES.station,'station',pi);
-node('station2',railPoint(.16,3.65),'station',pi);
-node('station3',railPoint(.084,4.35),'station',pi);
-node('station4',railPoint(.19,4.1),'station',pi);
-node('porter',railPoint(.05,3.8),'station',pi);
-node('date',railPoint(.218,3.62),'station',pi);
+node('westwalk',shoreLane(.115,3.55),'square',pi);
+node('southwalk',shoreLane(.16,3.65),'square',pi);
+node('shorebench',shoreLane(.084,4.35),'square',pi);
+node('midwalk',shoreLane(.19,4.1),'square',pi);
+node('caretaker',shoreLane(.05,3.8),'square',pi);
+node('eveningwalk',shoreLane(.218,3.62),'square',pi);
 node('pairclock',xy(-86.1,330.7),'square',pi*.83);
 node('lakeside',shorePoint(1.803,10),'pier',pi);
-road('date','station4');road('eastseat','pairclock');road('quay','lakeside');
-road('station3','porter');
-line('westgate','station3','station','station2','station4');
+road('eveningwalk','midwalk');road('eastseat','pairclock');road('quay','lakeside');
+road('shorebench','caretaker');
+line('westgate','shorebench','westwalk','southwalk','midwalk');
 node('school',TOWN_PLACES.school,'school',pi);
-road('station4','school',[railPoint(.257,4.0)]);
+road('midwalk','school',[shoreLane(.257,4.0)]);
 node('sidegate',xy(-20.1,357.5),'school',0);
 line('school','sidegate');
 node('lesson1',xy(-20.35,361.1),'school',-pi/2);
@@ -212,7 +188,7 @@ for(let i=0;i<3;i++){
   const p=DISTRICT.pitch;node('play'+i,xy(p.x+(i-1)*3.1,p.z+(i===1?.9:-.8)),'school',i? -pi/2:pi/2);
   road('sidegate','play'+i,[xy(-17.8,361)]);
 }
-node('eastgate',railPoint(.85,3.65),'station');road('sidegate','eastgate',[railPoint(.58,3.8)]);
+node('eastgate',shoreLane(.85,3.65),'ramen');road('sidegate','eastgate',[shoreLane(.58,3.8)]);
 road('eastgate','ramen');road('eastgate','bookstore',[xy(40,356.5)]);
 node('passage',TOWN_PLACES.tunnel,'tunnel',pi/2);road('eastgate','passage',[xy(31.95,359),xy(31.95,362.7)]);
 node('depotcross',xy(40.9,346.8),'beach');road('eastgate','depotcross',[xy(40.3,355.4)]);
@@ -232,7 +208,7 @@ export const RESIDENTS=[
   person('tavi','Tavi','child',0x747fa5,0x332c29,0xb27b58,{scale:.72,child:0}),
   person('luz','Luz','child',0xce9460,0x59402f,0xc7946b,{scale:.69,child:1,bun:true}),
   person('pip','Pip','child',0x76a89b,0x794731,0xd8a27e,{scale:.76,child:2}),
-  person('ash','Ash','porter',0x485c71,0x51463c,0x9b7052,{hat:'porter'}),
+  person('ash','Ash','caretaker',0x485c71,0x51463c,0x9b7052,{hat:'cap'}),
   person('lea','Lea','commuter',0xa56f81,0x473b32,0xc39779,{lane:.41,bun:true}),
   person('kit','Kit','commuter',0x68868c,0x5f4540,0xab7b58,{lane:-.41}),
   person('orin','Orin','visitor',0xb98253,0x614d43,0xc08a67,{hat:'cap'}),
@@ -251,7 +227,7 @@ function schedules(wet,festival){
     const s=[returnHome(open*60-50),at(open*60-10,counter,'Opening the '+label,'serve'),
       at(open*60,counter,work,'serve'),at(close*60,counter,'Closing the '+label,'pack')];
     if(id==='emi')s.push(at(935,'eastseat','Taking a break'),festival?gather(1100,'southseat'):at(1005,'flowers2','Visiting Willow Lane'));
-    if(id==='ines')s.push(festival?gather(1112,'eastseat'):at(1112,'station','Waiting for the train'));
+    if(id==='ines')s.push(festival?gather(1112,'eastseat'):at(1112,'westwalk','Strolling the quay','watch'));
     if(id==='nell'&&festival)s.push(gather(1175,'clockside'));
     s.push(returnHome((id==='emi'?(festival?1210:1040):id==='ines'?(festival?1230:1160):close*60+65)));
     sheets.set(id,s);
@@ -271,24 +247,24 @@ function schedules(wet,festival){
     ...(festival?[gather(1090,'clockside')]:[]),returnHome(festival?1215:1040)]);
   sheets.set('mira',[returnHome(415),at(473,'teacher','Opening the classroom'),at(510,'teacher','Teaching a lesson','teach'),
     at(720,'school','On lunch duty'),at(769,'teacher','Teaching a lesson','teach'),at(930,'school','Locking up school'),
-    at(980,'station4','Waiting for the train'),returnHome(1095)]);
+    at(980,'midwalk','Walking students down the quay'),returnHome(1095)]);
   for(let i=0;i<3;i++){
     const lesson='lesson'+(i+1),play='play'+i,match=m=>at(m,play,'Playing football','football');
     sheets.set(['tavi','luz','pip'][i],[returnHome(444+i*2),at(496+i,lesson,'Unpacking a school bag','pack'),
       at(510,lesson,'Studying at school','study'),wet?at(724,lesson,'Drawing in the classroom','read'):match(724),
       at(768,lesson,'Studying at school','study'),wet?at(911+i,lesson,'Reading under cover','read'):match(911+i),
-      at(970+i,['station2','station3','station4'][i],'Waiting for the school train','watch'),
+      at(970+i,['southwalk','shorebench','midwalk'][i],'Resting along South Quay','watch'),
       ...(festival?[gather(1097+i,['eastseat','clockside','square'][i])]:[]),returnHome((festival?1207:1032)+i*4)]);
   }
-  sheets.set('ash',[at(335,'porter','Unlocking the station'),at(356,'porter','Checking the timetable','read'),
-    at(555,'station4','Flagging the shuttle','signal'),at(692,'ramen','Eating lunch'),at(762,'station3','Checking tickets','serve'),
-    at(952,'porter','Meeting the school train','signal'),at(1120,'porter','Flagging the shuttle','signal'),
-    at(1306,'porter','Closing the station'),returnHome(1358)]);
+  sheets.set('ash',[at(335,'caretaker','Checking the shorefront'),at(356,'caretaker','Reading town notices','read'),
+    at(555,'midwalk','Sweeping the quay','pack'),at(692,'ramen','Eating lunch'),at(762,'shorebench','Waving to cyclists','watch'),
+    at(952,'caretaker','Checking afternoon lanterns','watch'),at(1120,'caretaker','Tending waterfront lamps','watch'),
+    at(1306,'caretaker','Locking up tools'),returnHome(1358)]);
   for(const [i,id] of ['lea','kit'].entries()){
-    const waiting=i?'station2':'station',meeting=i?'station4':'station3';
-    sheets.set(id,[returnHome(409+i*3),at(463+i,waiting,'Catching the morning train'),at(478+i,meeting,'Boarding the shuttle'),
-      // Commuters spend the working day beyond the modeled line.
-      at(480,meeting,'Away at work','away'),at(1044,'date','Meeting at the station'),
+    const morning=i?'southwalk':'westwalk',depart=i?'midwalk':'shorebench';
+    sheets.set(id,[returnHome(409+i*3),at(463+i,morning,'Walking along South Quay'),at(478+i,depart,'Heading up the ridge'),
+      // Commuters spend the working day beyond the modeled shore.
+      at(480,depart,'Away at work','away'),at(1044,'eveningwalk','Meeting on the promenade'),
       at(1093,'pairclock','Walking together','watch'),
       festival?gather(1133,'lakeside'):at(1133,'lakeside','Watching the lake together','watch'),returnHome(1257+i*2)]);
   }
@@ -325,7 +301,7 @@ export function residentsAt(now){
     const span=Math.min(r.length/speed,(b.m-a.m)*.86),depart=b.m-span;
     const eveningPier=!!p.pairLane&&(a.stop==='netshed'||a.stop==='esplanade');
     if(span>0&&m>=depart){
-      const together=p.role==='commuter'&&(a.stop==='date'||a.stop==='pairclock')||a.stop==='netshed';
+      const together=p.role==='commuter'&&(a.stop==='eveningwalk'||a.stop==='pairclock')||a.stop==='netshed';
       const action=together?'Walking together':'Walking to '+TOWN_PLACES[to.place].name;
       active.push({...person,...onRoute(r,Math.min(r.length,(m-depart)/span*r.length),eveningPier?p.pairLane:p.lane||0),
         walking:true,place:to.place,action,pose:'walk'});continue;

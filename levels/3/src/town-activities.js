@@ -1,8 +1,12 @@
-import { BUILDINGS, FIRE, HIDDEN_HOUSE, ISLAND, LANTERN_MARKET, LIGHTHOUSE, PINE_SHRINE, RIDGE_CASTLE,
-  SHRINE, SHRINE_SCROLL, WATER_LEVEL, YOKOCHO_MARKET, clamp, distance, heightAt, localPoint, roadGrade, shoreDistance, shorePoint } from './geography.js';
+import { BOUNDARY, BUILDINGS, FIRE, FOREST_PATH, GRID_ROAD, HIDDEN_HOUSE, HILL_ROADS, ISLAND, LANTERN_MARKET,
+  LIGHTHOUSE, PINE_SHRINE, RIDGE_CASTLE, RING_ROAD, ROADS, SHRINE, SHRINE_SCROLL, SPAWN, TERRACE_ROADS,
+  WATER_LEVEL, YOKOCHO_MARKET, clamp, distance, heightAt, localPoint, roadGrade, shoreDistance, shorePoint } from './geography.js';
 import { ALL_DOCKS, aboard, boatPoint, dockFloor } from './boat.js';
-import { SHOPS, TOWN_PLACES, residentsAt, shopOpen, trainAt } from './residents.js';
+import { SHOPS, TOWN_PLACES, residentsAt, shopOpen, townFixtureBlocked } from './residents.js';
 import { FESTIVAL_SITE, festivalEvening } from './town-ambience.js';
+
+export const TOWN_BIKE_COUNT = 12;
+const BIKE_COLORS = [0x2c6869, 0x8f4038, 0x4b6a48, 0x3b5370, 0x9b7a3d, 0x6b4c63];
 
 export const BOATHOUSE = {
   ...shorePoint(1.703, 18.8),
@@ -10,7 +14,9 @@ export const BOATHOUSE = {
   name: 'Lantern Quay Boathouse',
 };
 
-export const BIKE_DOCK = shorePoint(1.712, 15.6);
+export const BIKE_DOCK = shorePoint(1.724, 13.5);
+const BIKE_DOCK_AHEAD = shorePoint(1.704, 13.5);
+const BIKE_DOCK_YAW = Math.atan2(BIKE_DOCK.x - BIKE_DOCK_AHEAD.x, BIKE_DOCK.z - BIKE_DOCK_AHEAD.z);
 
 export const PIER_BENCH = {
   ...boatPoint(ALL_DOCKS[0], -ALL_DOCKS[0].side * 0.85, -ALL_DOCKS[0].length + 0.15),
@@ -112,7 +118,7 @@ export const PHOTO_SUBJECTS = [
   { id: 'castle', name: 'Highmere Castle', point: RIDGE_CASTLE, maxDist: 280, check: () => true },
   { id: 'shrine', name: 'Willow Shrine', point: SHRINE, maxDist: 160, check: () => true },
   { id: 'island', name: 'Heron Isle', point: ISLAND, maxDist: 190, check: () => true },
-  { id: 'train', name: 'Stillwater Shuttle Train', point: null, maxDist: 180, check: (now) => trainAt(now) },
+  { id: 'bicycle', name: 'Lakeside Bicycle', point: BIKE_DOCK, maxDist: 140, check: () => true },
   { id: 'ducks', name: 'Lake Duck Family', point: shorePoint(1.81, -13), maxDist: 95, check: () => true },
   { id: 'sunset', name: 'Golden Hour Reflection', point: { x: 0, z: 0 }, maxDist: 650, check: (now) => now.dusk > 0.25 },
   { id: 'fireworks', name: 'Festival Fireworks', point: FESTIVAL_SITE, maxDist: 450, check: (now) => festivalEvening(now) },
@@ -145,20 +151,60 @@ export const SHOP_MENUS = {
   },
 };
 
-export function createTownBike() {
-  return {
-    x: BIKE_DOCK.x,
-    z: BIKE_DOCK.z,
-    yaw: Math.atan2(-BIKE_DOCK.x, -BIKE_DOCK.z),
-    speed: 0,
-    steer: 0,
-    wheelSpin: 0,
-  };
+export function createTownBike(x = BIKE_DOCK.x, z = BIKE_DOCK.z, yaw = BIKE_DOCK_YAW,
+  color = BIKE_COLORS[0], id = 'bike-0') {
+  return { id, x, z, yaw, color, speed: 0, steer: 0, wheelSpin: 0 };
 }
 
-export function ensureTownBike(life) {
+export function ensureTownBikes(life, world = null, blockedFn = null, random = Math.random) {
+  if (!life) return [];
+  if (!Array.isArray(life.bikes)) life.bikes = [];
+  if (!life.bikes.length) life.bikes.push(createTownBike());
+  if (world && blockedFn && !life.bikesSeeded && life.bikes.length < TOWN_BIKE_COUNT) {
+    const candidates = [];
+    for (const path of [RING_ROAD, ...TERRACE_ROADS, ...HILL_ROADS, FOREST_PATH, GRID_ROAD]) {
+      for (let i = 1; i < path.length; i += 2) {
+        const a = path[i - 1], b = path[i], dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz) || 1;
+        const side = (random() < 0.5 ? 1 : -1) * (2.6 + random() * 1.4);
+        const px = b.x + (dz / len) * side, pz = b.z - (dx / len) * side;
+        candidates.push({ x: px, z: pz, yaw: Math.atan2(-dx, -dz) + (random() - 0.5) * 0.5 });
+      }
+    }
+    for (let i = 0; i < 36; i++) {
+      const a = (i + random() * 0.85) / 36 * Math.PI * 2;
+      const off = 10.0 + random() * 4.2;
+      const p = shorePoint(a, off), q = shorePoint(a - 0.02, off);
+      candidates.push({ x: p.x, z: p.z, yaw: Math.atan2(p.x - q.x, p.z - q.z) + (random() < 0.5 ? 0 : Math.PI) });
+    }
+    for (let i = candidates.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+    }
+    for (const minSep of [95, 50]) {
+      for (const c of candidates) {
+        if (life.bikes.length >= TOWN_BIKE_COUNT) break;
+        if (Math.abs(c.x) > BOUNDARY - 12 || Math.abs(c.z) > BOUNDARY - 12) continue;
+        if (shoreDistance(c.x, c.z) <= 6.5 || dockFloor(c.x, c.z) !== null) continue;
+        if (distance(c, SPAWN) < 9 || distance(c, BOATHOUSE) < 8) continue;
+        if (BUILDINGS.some(b => distance(c, b) < 8.5)) continue;
+        if (DISCOVERIES.some(d => distance(c, d.point) < 7)) continue;
+        if (life.bikes.some(b => distance(c, b) < minSep)) continue;
+        if (Math.abs(heightAt(c.x + 1, c.z) - heightAt(c.x - 1, c.z)) > 0.75) continue;
+        if (Math.abs(heightAt(c.x, c.z + 1) - heightAt(c.x, c.z - 1)) > 0.75) continue;
+        if (blockedFn(c, world, 0.72, true) || townFixtureBlocked(c, 0.72)) continue;
+        const idx = life.bikes.length;
+        life.bikes.push(createTownBike(c.x, c.z, c.yaw, BIKE_COLORS[idx % BIKE_COLORS.length], `bike-${idx}`));
+      }
+    }
+    life.bikesSeeded = true;
+  }
+  if (!life.bike || !life.bikes.includes(life.bike)) life.bike = life.bikes[0];
+  return life.bikes;
+}
+
+export function ensureTownBike(life, world = null, blockedFn = null, random = Math.random) {
   if (!life) return null;
-  if (!life.bike) life.bike = createTownBike();
+  ensureTownBikes(life, world, blockedFn, random);
   return life.bike;
 }
 
@@ -263,7 +309,7 @@ export function talkToResident(game, resident, now) {
     }
     return shopOpen('cafe', now)
       ? `Ines wipes a porcelain cup: "Welcome to Reed & Saucer! Come to the counter anytime for coffee, matcha, or citron tea."`
-      : `Ines pulls her scarf tight: "Shop's closed for the evening — heading toward the ${now.festival ? 'lanterns' : 'station'} before dark."`;
+      : `Ines pulls her scarf tight: "Shop's closed for the evening — heading toward the ${now.festival ? 'lanterns' : 'lakefront'} before dark."`;
   }
 
   if (resident.id === 'emi') {
@@ -297,16 +343,15 @@ export function talkToResident(game, resident, now) {
   }
 
   if (resident.role === 'child') {
-    return `${resident.name} waves with both hands: "${snowy ? 'Look, footprints stay in the snow!' : festivalSoon ? 'Are you staying for the fireworks tonight?!' : resident.pose === 'football' ? 'We’re playing until the station bell rings!' : 'We catch the afternoon train after school!'}"`;
+    return `${resident.name} waves with both hands: "${snowy ? 'Look, footprints stay in the snow!' : festivalSoon ? 'Are you staying for the fireworks tonight?!' : resident.pose === 'football' ? 'We’re playing until dusk!' : 'We ride bikes along the shore after school!'}"`;
   }
 
   if (resident.id === 'mira') {
-    return `Mira smiles neatly: "${now.hour < 16 ? 'Lessons keep the schoolhouse lively until mid-afternoon.' : 'Students always linger by Stillwater Halt after the bell.'}"`;
+    return `Mira smiles neatly: "${now.hour < 16 ? 'Lessons keep the schoolhouse lively until mid-afternoon.' : 'Students always linger along South Quay after the bell.'}"`;
   }
 
   if (resident.id === 'ash') {
-    const train = trainAt(now);
-    return `Ash checks a pocket watch: "Next single-car shuttle is ${train.state}. Listen for its horn echoing across the basin around sunset."`;
+    return `Ash tips his cap by the quay: "We set bicycles out along all the shore roads and terraces—grab any one you find and ring the bell!"`;
   }
 
   if (resident.role === 'commuter') {
@@ -340,7 +385,7 @@ export function snapPhoto(game, now, world, lineOfSightFn, aimsAtFn) {
   return { id: 'snapshot', name: 'Stillwater View', fresh: false, total: life.photos.length };
 }
 
-export function townInteraction(game, now, world) {
+export function townInteraction(game, now, world, blockedFn = null) {
   const life = game?.life;
   if (!life || game.phase !== 'playing') return null;
   if (life.seatedAt) return { type: 'town-stand', label: 'Stand up from the overlook' };
@@ -365,10 +410,13 @@ export function townInteraction(game, now, world) {
     return { type: 'town-discovery', discovery, label: `Inspect ${discovery.title} / Collect Photograph` };
   }
 
-  // 3. Boathouse / Bicycle Rental
-  const bike = ensureTownBike(life);
-  if (distance(p, bike) < 2.6 && dockFloor(p.x, p.z) === null) {
-    return { type: 'bike-enter', label: 'Ride town bicycle (F: bell)' };
+  // 3. Nearest town bicycle anywhere around the map / Boathouse
+  const bikes = ensureTownBikes(life, world, blockedFn);
+  const nearBike = dockFloor(p.x, p.z) === null
+    ? bikes.filter(b => distance(p, b) < 2.6).sort((a, b) => distance(p, a) - distance(p, b))[0]
+    : null;
+  if (nearBike) {
+    return { type: 'bike-enter', bike: nearBike, label: 'Ride town bicycle (F: bell)' };
   }
   if (distance(p, BOATHOUSE) < 3.6) {
     return { type: 'boathouse', label: 'Lantern Quay Boathouse / Boat & Bike Guide' };
@@ -430,12 +478,7 @@ export function townInteraction(game, now, world) {
     return { type: 'town-talk', resident: nearNpc, label: `Talk to ${nearNpc.name} (${nearNpc.role})` };
   }
 
-  // 10. Read railway timetable at Stillwater Halt
-  if (distance(p, TOWN_PLACES.station) < 3.6) {
-    return { type: 'town-timetable', label: 'Read Stillwater Halt Timetable' };
-  }
-
-  // 11. Festival evening lantern float at Market waterfront
+  // 10. Festival evening lantern float at Market waterfront
   if (festivalEvening(now) && distance(p, LANTERN_MARKET) < 18 && shoreDistance(p.x, p.z) < 9) {
     return { type: 'town-festival-lantern', label: 'Celebrate Summer Festival / Float Wish' };
   }
@@ -461,12 +504,13 @@ export function useTownInteraction(game, action, now, world, blockedFn) {
   }
 
   if (action.type === 'bike-enter') {
-    const bike = ensureTownBike(life);
+    const bike = action.bike || ensureTownBike(life, world, blockedFn);
+    life.bike = bike;
     life.cycling = true;
     life.seatedAt = null;
     p.crouching = false;
     Object.assign(p, { x: bike.x, z: bike.z, yaw: bike.yaw, towerY: null });
-    game.events.push({ type: 'bike-enter', text: 'Mounted bicycle. W/S: pedal, A/D: steer, Shift: sprint, F: ring bell, V: camera view, E: park.' });
+    game.events.push({ type: 'bike-enter', text: 'Mounted bicycle. W/S: pedal, A/D: steer, Shift: sprint, F: ring bell, E: park.' });
     return true;
   }
 
@@ -588,13 +632,7 @@ export function useTownInteraction(game, action, now, world, blockedFn) {
   }
 
   if (action.type === 'boathouse') {
-    game.events.push({ type: 'town-ui', text: 'Boathouse Desk: Mere Star docks at Lantern Quay, Cedar Bay, West Esplanade, Pine Cove, Stream Landing & Heron Isle; bicycles outside!' });
-    return true;
-  }
-
-  if (action.type === 'town-timetable') {
-    const train = trainAt(now);
-    game.events.push({ type: 'town-ui', text: `Stillwater Halt Shuttle runs every 30 min (06:00–21:38). Currently ${train.state}.` });
+    game.events.push({ type: 'town-ui', text: 'Boathouse Desk: Mere Star docks at Lantern Quay, Cedar Bay, West Esplanade, Pine Cove, Stream Landing & Heron Isle; bicycles are placed around town!' });
     return true;
   }
 
@@ -612,9 +650,10 @@ export function useTownInteraction(game, action, now, world, blockedFn) {
   return false;
 }
 
-export function updateTownActivities(game, now) {
+export function updateTownActivities(game, now, world = null, blockedFn = null) {
   const life = game?.life;
   if (!life) return;
+  if (world && blockedFn && !life.bikesSeeded) ensureTownBikes(life, world, blockedFn);
   if (life.fishing && !life.fishing.bite && game.elapsed >= life.fishing.biteAt) {
     life.fishing.bite = true;
     game.events.push({ type: 'fish-bite', text: 'The float dips under! Press E to reel in!' });

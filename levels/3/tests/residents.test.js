@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { NavigationGrid } from '../../2/src/navigation.js';
 import { BOUNDARY, SPAWN, blocked, createWorldData, distance, walkHeightAt } from '../src/core.js';
 import { boatPoint, dockFloor } from '../src/boat.js';
-import { DISTRICT, TOWN_PLACES, residentsAt, shopOpen, townFixtureBlocked, trainAt } from '../src/residents.js';
+import { DISTRICT, TOWN_PLACES, residentsAt, shopOpen, townFixtureBlocked } from '../src/residents.js';
 
 const now=(hour,extra={})=>({day:2,hour,minuteOfDay:hour*60,season:'summer',weather:'sunny',festival:false,...extra});
 const at=(h,extra)=>residentsAt(now(h,extra));
@@ -17,12 +17,12 @@ test('all public stops and discoveries connect to spawn, including the walk out 
     assert.ok(path.length&&distance(path.at(-1),goal)<.01,'no walking route to '+id);
     if(id==='pier'){path.push(p);assert.ok(dockFloor(p.x,p.z)>0,'anglers are on the real deck, not the lake');}
     let prev=SPAWN;
-    for(const q of path){assert.ok(nav.clear(prev,q),id+' crosses a wall, track or water');prev=q;}
+    for(const q of path){assert.ok(nav.clear(prev,q),id+' crosses a wall or water');prev=q;}
     assert.ok(walkHeightAt(p.x,p.z)>0,id+' is not dry');
   }
 });
 
-test('a repeating day has opening shifts, classes, a football match, the school train and an evening walk',()=>{
+test('a repeating day has opening shifts, classes, a football match, after-school quay walks and an evening stroll',()=>{
   assert.deepEqual(residentsAt(null),[]);
   assert.equal(at(2).length,0);
   assert.ok(at(5.83).filter(p=>p.role==='fisher'&&p.pose==='fish'&&dockFloor(p.x,p.z)!==null).length>=2);
@@ -36,7 +36,7 @@ test('a repeating day has opening shifts, classes, a football match, the school 
   assert.equal(kicks.length,3);assert.ok(kicks.every(p=>p.walking));
   assert.ok(distance(kicks[0],at(15.42).find(p=>p.id===kicks[0].id))>.4);
   assert.ok(at(15.4,{weather:'rainy'}).every(p=>p.pose!=='football'));
-  assert.equal(at(16.3).filter(p=>p.role==='child'&&p.place==='station'&&!p.walking).length,3);
+  assert.equal(at(16.3).filter(p=>p.role==='child'&&p.place==='square'&&!p.walking).length,3);
   const together=at(18).filter(p=>p.role==='commuter');
   assert.equal(together.length,2);assert.ok(together.every(p=>p.walking&&p.action==='Walking together'));
   assert.ok(distance(...together)>.4&&distance(...together)<1.6);
@@ -66,12 +66,7 @@ test('commutes follow continuous dry lanes; no walking through a school wall, pl
   }
 });
 
-test('the printed train service has a real round trip and discovered places can bring a visitor',()=>{
-  const platform=trainAt(now(8+27/60)),departing=trainAt(now(8+34/60)),depot=trainAt(now(8+42/60));
-  assert.equal(platform.state,'at the platform');assert.equal(departing.state,'outbound');assert.equal(depot.state,'in the depot');
-  assert.ok(distance(platform,departing)>20&&distance(departing,depot)>20);
-  assert.ok(distance(trainAt(now(8+57/60)),platform)<.01);
-  assert.ok(distance(trainAt(now(23)),depot)<.01);
+test('discovered places can bring an afternoon visitor to sketch the shore',()=>{
   assert.ok(at(18).every(p=>p.role!=='visitor'));
   for(const id of ['camp','cave']){
     const visitor=at(18,{finds:[id]}).find(p=>p.role==='visitor');

@@ -18,9 +18,9 @@ test('procedural town mix is audible, stops all scheduled sounds on pause or mut
         ctx.createOscillator = () => { tones++; return oscillator(); };
         const s = new Soundscape(); s.create(); s.active = true; s.master.gain.value = .6;
         const g = createGame(); g.life = createTownLife({ day: 2, seasonIndex: 1, minuteOfDay: 720, weather: 'rainy' });
-        Object.assign(g.player, TOWN_PLACES.station); s.update(g);
-        g.life.minuteOfDay = 1080; g.elapsed += .15; const beforeSunset = tones; s.update(g);
-        const train = tones - beforeSunset, beforeRepeat = tones; g.elapsed += .15; s.update(g);
+        Object.assign(g.player, TOWN_PLACES.square); s.update(g);
+        g.life.minuteOfDay = 1080; g.elapsed += .15; s.update(g);
+        const beforeRepeat = tones; g.elapsed += .15; s.update(g);
         const repeated = tones - beforeRepeat; s.event('step', g);
         if (mode === 'pause') s.pause();
         if (mode === 'mute') s.configure({ volume: 0, scares: true });
@@ -28,14 +28,14 @@ test('procedural town mix is audible, stops all scheduled sounds on pause or mut
         const samples = (await ctx.startRendering()).getChannelData(0);
         let energy = 0;
         for (const n of samples) energy += n * n;
-        results[mode] = { rms: Math.sqrt(energy / samples.length), drone: s.drones[0].level.gain.value, train, repeated };
+        results[mode] = { rms: Math.sqrt(energy / samples.length), drone: s.drones[0].level.gain.value, tones, repeated };
       }
     } finally { window.AudioContext = Original; }
     return results;
   });
   expect(out.live.rms).toBeGreaterThan(.001);
   expect(out.live.drone).toBe(0);
-  expect(out.live.train).toBeGreaterThan(0);
+  expect(out.live.tones).toBeGreaterThan(0);
   expect(out.live.repeated).toBe(0);
   expect(out.pause.rms).toBeLessThan(.000001);
   expect(out.mute.rms).toBeLessThan(.000001);

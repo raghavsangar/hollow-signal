@@ -3,7 +3,7 @@ import { BUILDINGS, FEEDER_HUT, LAKE_CHAPEL, LAKE_STRETCH, LANTERN_MARKET, WORKS
 import { aboard, dockFloor } from './boat.js';
 import { insideWatchRoom } from './tower.js';
 import { fireworkCuesBetween } from '../../2/src/fireworks.js';
-import { TOWN_PLACES, shopOpen, trainAt } from './residents.js';
+import { TOWN_PLACES, shopOpen } from './residents.js';
 
 export const FESTIVAL_PERIOD = 27;
 export const FESTIVAL_SITE = shorePoint((LANTERN_MARKET.from + LANTERN_MARKET.to) / 2, -70);
@@ -36,7 +36,7 @@ export function townFooting(game, now, places) {
     (shore > 6 && shore < 16 && marineAngle(Math.atan2(p.z / LAKE_STRETCH, p.x))) ? 'stone' : 'earth';
 }
 
-const radii = { cafe: 35, bakery: 31, school: 54, station: 67, square: 69, homes: 51, pier: 43, shrine: 52, beach: 50,
+const radii = { cafe: 35, bakery: 31, school: 54, square: 69, homes: 51, pier: 43, shrine: 52, beach: 50,
   yokocho: 56, temple: 44, pineshrine: 58 };
 export function townSoundField(game, now, places) {
   const p = game.player, t = game.elapsed, indoor = townIndoors(game);
@@ -51,7 +51,7 @@ export function townSoundField(game, now, places) {
   const crowd = Math.max(weights.square, weights.cafe * (shopOpen('cafe', now) ? .8 : .07),
     weights.bakery * (shopOpen('bakery', now) ? .65 : .07),
     (weights.yokocho || 0) * (now.hour >= 7 && now.hour < 22 ? .95 : .15),
-    weights.station * .62, weights.school * (now.hour < 16 && now.hour > 7 ? .95 : .08), weights.homes * .33);
+    weights.school * (now.hour < 16 && now.hour > 7 ? .95 : .08), weights.homes * .33);
   return { indoor, shelter, weights, shoreGain,
     cutoff: shelter === 1 ? 10500 : indoor ? 760 : 1550,
     wind: (gust ? .20 + .095 * Math.sin(t * .53) ** 2 : wet ? .11 : .045) * (1 + .18 * Math.sin(t * .26)),
@@ -126,7 +126,7 @@ function makeMixer(sound) {
   };
 }
 
-const mixers = new WeakMap(), timetables = new WeakMap();
+const mixers = new WeakMap();
 export function stopTownAmbience(sound) {
   mixers.get(sound)?.mixer.stop();
   mixers.delete(sound);
@@ -170,8 +170,6 @@ function districtCue(note, game, now, field, places, sound, beat) {
       hit(1150, .37, .43, .23); hit(1701, .16, .32, .23);
     } else if (id === 'school' && now.hour >= 7 && now.hour < 16) {
       hit(831, .4, .55); hit(659, .35, .9, .42);
-    } else if (id === 'station') {
-      hit(659, .33, .6); hit(880, .37, .8, .42);
     } else if (id !== 'school') {
       const base = (id === 'homes' ? 197 : 145) + (beat % 4) * 11;
       for (const [i, step] of [1, 1.16, .95].entries())
@@ -219,14 +217,6 @@ export function updateTownAmbience(sound, game, now, places = TOWN_PLACES) {
     } else if (now.weather === 'windy')
       note({ hz: 1340, end: 480, gain: .056, noise: 'brown', duration: .86, attack: .19, pan });
     state.nextWeather = t + (now.weather === 'rainy' ? .26 : 2.5) + Math.abs(Math.sin(t * 2.9)) * .78;
-  }
-  const calendar = game.life || game;
-  if (now.hour >= 15 && now.hour < 22 && now.dusk > .25 && timetables.get(calendar) !== now.day) {
-    timetables.set(calendar, now.day);
-    const train = trainAt(now), gain = .095 * Math.exp(-distance(game.player, train) / 530), pan = sound.pan(game, train);
-    for (const delay of [0, 1.55]) for (const [i, hz] of [221, 277, 332].entries())
-      note({ hz, end: hz * .92, type: 'triangle', gain: gain / (i + 1), duration: delay ? 2.15 : 1.16, delay, attack: .23, pan });
-    note({ hz: 350, end: 116, gain, duration: 1.9, noise: 'brown', attack: .46, pan });
   }
   const age = t % FESTIVAL_PERIOD;
   if (festivalEvening(now)) {

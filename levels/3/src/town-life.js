@@ -25,6 +25,18 @@ export function createTownLife(saved = null) {
     ? ((saved.minuteOfDay % 1440) + 1440) % 1440
     : 7 * 60 + 25;
   const weather = valid && WEATHERS.includes(saved.weather) ? saved.weather : 'sunny';
+  const bikes = valid && Array.isArray(saved.bikes)
+    ? saved.bikes.filter(b => b && Number.isFinite(b.x) && Number.isFinite(b.z)).map((b, i) => ({
+      id: typeof b.id === 'string' ? b.id : `bike-${i}`,
+      x: b.x,
+      z: b.z,
+      yaw: Number.isFinite(b.yaw) ? b.yaw : 0,
+      color: Number.isFinite(b.color) ? b.color : 0x2c6869,
+      speed: 0,
+      steer: 0,
+      wheelSpin: 0,
+    }))
+    : [];
   return {
     day,
     minuteOfDay,
@@ -45,7 +57,9 @@ export function createTownLife(saved = null) {
     visitedDays: valid && saved.visitedDays && typeof saved.visitedDays === 'object' ? { ...saved.visitedDays } : {},
     seatedAt: null,
     cycling: false,
-    bike: null,
+    bikes,
+    bikesSeeded: bikes.length > 1,
+    bike: bikes[0] || null,
     recentGreeting: null,
     lastNoticeSlot: null,
   };
@@ -177,6 +191,7 @@ export function saveTownLife(game) {
     inventory: [...life.inventory],
     arcadeBest: life.arcadeBest,
     visitedDays: { ...life.visitedDays },
+    bikes: Array.isArray(life.bikes) ? life.bikes.map(({ id, x, z, yaw, color }) => ({ id, x, z, yaw, color })) : [],
     player: {
       x: game.player.x,
       z: game.player.z,

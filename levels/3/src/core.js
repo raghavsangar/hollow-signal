@@ -15,7 +15,7 @@ import { darkBarrierActive, underCage, trapReserve, finaleInteraction, useFinale
   updateFinale, finaleSpawn, finaleObjective, finaleTarget } from './finale.js';
 import { townFixtureBlocked } from './residents.js';
 import { createTownLife, saveTownLife, townNow, updateTownLife } from './town-life.js';
-import { driveTownBike, ensureTownBike, townInteraction, updateTownActivities, useTownInteraction } from './town-activities.js';
+import { driveTownBike, ensureTownBike, ensureTownBikes, townInteraction, updateTownActivities, useTownInteraction } from './town-activities.js';
 export * from './geography.js';
 export * from './tower.js';
 export * from './boat.js';
@@ -49,7 +49,7 @@ export function floorHeight(game) {
   return walkHeightAt(game.player.x, game.player.z);
 }
 export function playerEye(game) {
-  if(game.life?.cycling)return floorHeight(game)+1.55;
+  if(game.life?.cycling)return floorHeight(game)+1.44;
   if(game.life?.seatedAt)return floorHeight(game)+.95;
   if(game.driving)return floorHeight(game)+1.35;
   if (game.hiding) return floorHeight(game) + (game.hiding.type === 'bed' ? 0.3 : 1.45);
@@ -380,14 +380,32 @@ export function blocked(p, world, radius = 0.34, gateOpen = world.gateOpen || fa
   for(const car of world.cars||[])if(car.id!==ignoreCar&&carIntersects(p,car,radius))return true;
   return false;
 }
-function rebuildNavigation(world) {
-  world.navigation=new NavigationGrid(p=>blocked(p,world,.82),BOUNDARY);
+function refreshNavigation(world,points=[]) {
+  const nav=world.navigation;
+  if(!nav||!points.length)return;
+  for(const p of points){
+    if(!p)continue;
+    const cx=Math.round((p.x+nav.boundary)/nav.cell),cz=Math.round((p.z+nav.boundary)/nav.cell);
+    for(let x=Math.max(0,cx-5);x<=Math.min(nav.size-1,cx+5);x++)
+      for(let z=Math.max(0,cz-5);z<=Math.min(nav.size-1,cz+5);z++)
+        nav.occupied[z*nav.size+x]=Number(nav.isBlocked(nav.point(z*nav.size+x)));
+    for(let x=Math.max(0,cx-6);x<=Math.min(nav.size-1,cx+6);x++)
+      for(let z=Math.max(0,cz-6);z<=Math.min(nav.size-1,cz+6);z++){
+        const id=z*nav.size+x;nav.checkedEdges[id]=0;nav.clearEdges[id]=0;
+      }
+  }
 }
 function bindCars(game,world) {
   if(world.carGame===game)return;
-  const dirty=world.carsMoved||world.driving;
+  const before=world.cars||[],oldDriver=world.driving;
   world.cars=game.cars;world.driving=aboard(game)?null:game.driving;world.carGame=game;world.carsMoved=false;
-  if(dirty)rebuildNavigation(world);
+  if(game.life)return;
+  const changed=[];
+  for(const car of game.cars){
+    const old=before.find(c=>c.id===car.id);
+    if(!old||car.x!==old.x||car.z!==old.z||car.yaw!==old.yaw||(oldDriver===car.id)!==(world.driving===car.id))changed.push(old,car);
+  }
+  refreshNavigation(world,changed);
 }
 export function carBlocked(car,world) {
   for(const z of [-1.25,0,1.25]){
@@ -410,8 +428,8 @@ export function enterCar(game,car,world) {
   if(!game.cars.includes(car)||distance(game.player,car)>3.6||!clearCarAccess(game.player,car,car,world))return false;
   game.driving=car.id;world.driving=car.id;car.speed=0;
   Object.assign(game.player,{x:car.x,z:car.z,yaw:car.yaw,pitch:0,crouching:false,sprinting:false});
-  game.hidden=false;game.flashlight=!game.binoculars;
-  rebuildNavigation(world);game.enemy.route=[];game.enemy.replan=0;
+  game.hidden=false;game.flashlight=!game.binoculars&&(!game.life||townNow(game.life).daylight<.55);
+  if(!game.life){refreshNavigation(world,[car]);game.enemy.route=[];game.enemy.replan=0;}
   game.events.push({type:'car-enter'});return true;
 }
 export function leaveCar(game,world) {
@@ -424,7 +442,7 @@ export function leaveCar(game,world) {
   if(!exit){game.events.push({type:'car-blocked'});return false;}
   Object.assign(game.player,exit,{moving:false,crouching:false});
   game.driving=world.driving=null;game.flashlight=false;car.speed=0;
-  rebuildNavigation(world);game.enemy.route=[];game.enemy.replan=0;
+  if(!game.life){refreshNavigation(world,[car]);game.enemy.route=[];game.enemy.replan=0;}
   game.events.push({type:'car-exit'});return true;
 }
 function driveCar(game,input,dt,world) {
@@ -445,16 +463,15 @@ function driveCar(game,input,dt,world) {
   if(travelled)world.carsMoved=true;
 }
 export function toggleDrivingView(game) {
-  if((!game.driving&&!game.life?.cycling)||game.phase!=='playing')return false;
+  if(!game.driving||game.phase!=='playing')return false;
   game.carView=game.carView==='first'?'third':'first';
   return true;
 }
 export function drivingCamera(game,world) {
-  const cycling=!!game.life?.cycling;
-  if((!game.driving&&!cycling)||game.carView!=='third'||game.binoculars)return null;
-  const p=game.player,pitch=clamp(p.pitch,-.8,.65),launch=aboard(game),subject=launch?game.boat:cycling?game.life.bike:p,reach=launch?13:cycling?4.6:8;
-  const target={x:subject.x,y:floorHeight(game)+(cycling?1.35:1.15),z:subject.z};
-  const offset={x:Math.sin(p.yaw)*reach*Math.cos(pitch),y:(launch?4.7:cycling?1.85:2.5)-Math.sin(pitch)*(cycling?3.2:5),z:Math.cos(p.yaw)*reach*Math.cos(pitch)};
+  if(!game.driving||game.carView!=='third'||game.binoculars)return null;
+  const p=game.player,pitch=clamp(p.pitch,-.8,.65),launch=aboard(game),subject=launch?game.boat:p,reach=launch?13:8;
+  const target={x:subject.x,y:floorHeight(game)+1.15,z:subject.z};
+  const offset={x:Math.sin(p.yaw)*reach*Math.cos(pitch),y:(launch?4.7:2.5)-Math.sin(pitch)*5,z:Math.cos(p.yaw)*reach*Math.cos(pitch)};
   const length=Math.hypot(offset.x,offset.y,offset.z),steps=Math.ceil(length/.2);
   let clear=0;
   for(let i=1;i<=steps;i++){
@@ -753,7 +770,7 @@ export function interaction(game, world) {
     const launch=boatAction(game);if(launch)return launch;
   }
   if(game.life){
-    const townAct=townInteraction(game,townNow(game.life),world);
+    const townAct=townInteraction(game,townNow(game.life),world,blocked);
     if(townAct)return townAct;
   }
   if (game.hiding) return { type: 'unhide', label: game.hiding.type === 'bed' ? 'Leave cover' : 'Open the wardrobe' };
@@ -1197,7 +1214,7 @@ export function updateGame(game, input, dt, world) {
   }
   dt = clamp(dt, 0, 0.05); game.elapsed += dt; game.grace -= dt;
   const now = game.life ? updateTownLife(game, dt) : null;
-  if(game.life)updateTownActivities(game,now);
+  if(game.life)updateTownActivities(game,now,world,blocked);
   if(!game.life&&game.stage==='arrival'&&game.elapsed>=BLACKOUT_DELAY){
     game.stage=game.place==='lookout'?'equip':'blackout';game.power=false;
     game.events.push({type:'blackout'});
