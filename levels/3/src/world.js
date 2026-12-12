@@ -285,7 +285,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   roadSurface(8.5,materials.asphalt,.13).name='town-road';
   roadCells.clear();roadSamples.clear();
   const roadLines = [];
-  ribbon(PROMENADE, 3.5, materials.concrete, 0.08);
+  ribbon(PROMENADE.slice(34).concat(PROMENADE.slice(0, 33)), 3.5, materials.concrete, 0.08);
   const trailMaterial=materials.ground.clone();trailMaterial.vertexColors=false;trailMaterial.color.set(0x88785b);
   for(const key of ['map','normalMap','roughnessMap']){trailMaterial[key]=materials.ground[key].clone();trailMaterial[key].repeat.set(1,1);}
   ribbon(FOREST_PATH, 4, trailMaterial, 0.12);

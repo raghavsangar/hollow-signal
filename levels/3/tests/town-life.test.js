@@ -234,9 +234,9 @@ test('High School, East Waterfall, Sakura House, and lakeside promenade are trav
   walkSeg(walker, [hs.world(25.4, -25.0), hs.stair.b, hs.stair.a, hs.world(25.4, -2.0), hs.world(31.0, -2.0), hs.world(36.0, -7.0)]);
   // 2) East Stream + dry road culverts + promenade bridge + 2-tier stepped waterfall + Sakura House + curved stream bridge
   assert.ok(EAST_STREAM.points.every((p, i) => !i || p.y < EAST_STREAM.points[i - 1].y), 'east stream must fall monotonically');
-  for (const [s, ptIdx] of [[150, 6], [90, 12], [32, 19]]) {
-    const roadPt = EAST_STREAM.points[ptIdx];
-    assert.ok(walkHeightAt(roadPt.x, roadPt.z) - roadPt.y > 2.4, `east stream water at s=${s} must stay >2.4m under road surface`);
+  for (const s of [150, 90, 32]) {
+    const roadPt = EAST_STREAM.points.find(p => p.s === s);
+    assert.ok(roadPt && walkHeightAt(roadPt.x, roadPt.z) - roadPt.y > 2.4, `east stream water at s=${s} must stay >2.4m under road surface`);
   }
   const pb = EAST_STREAM.promBridge, pbc = Math.cos(pb.yaw), pbs = Math.sin(pb.yaw);
   const pbWalk = createTownGame();

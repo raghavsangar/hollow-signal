@@ -87,26 +87,23 @@ export function createEastCampus(shorePoint,rawHeight){
     stair:schoolStair,rooftopDeck,steps:schoolSteps,entryPath:schoolEntryPath,solids:sSolids,
     center:{...sc,y:slevel},gym:{...sw(36.0,-7),y:slevel}};
 
-  // ── 2. EAST STREAM + 2-TIER STEPPED WATERFALL + SAKURA VILLA (West-stream style dry road culverts!) ──
+  // ── 2. EAST STREAM + COURTYARD STEPPED WATERFALL + SAKURA VILLA (terrain-matched with West-stream style culverts!) ──
   const esSpec=[
-    [0.41,192,63.2],[0.41,182,57.5],[0.41,174,55.8],[0.41,168,46.6],
-    [0.41,161,45.8],[0.41,155,39.8],
-    [0.41,150,39.4],[0.41,141,36.8],
-    [0.425,132,33.2],[0.388,118,27.8],[0.422,106,20.2],
-    [0.41,96,17.8],[0.41,90,17.5],[0.41,82,16.4],
-    [0.418,74,13.6],[0.415,65,12.15],[0.415,57,12.1],[0.414,49,10.8],
-    [0.41,41,5.2],[0.41,37,4.9],[0.41,32,4.7],[0.41,25,4.4],
-    [0.41,15,4.1],[0.41,9,3.7],[0.41,3,.8],[0.41,-6,.04],
+    [0.410,194,65.00],[0.410,186,59.95],[0.410,178,55.50],[0.410,170,51.30],[0.410,162,47.30],[0.410,156,39.90],
+    [0.407,150,39.20],[0.411,144,37.60],[0.416,136,35.40],[0.419,126,31.65],[0.420,116,28.10],[0.416,106,24.90],
+    [0.410,98,21.80],[0.410,96,18.10],[0.410,90,17.45],[0.410,84,16.80],[0.410,78,16.10],
+    [0.415,70,13.60],[0.415,64,12.18],[0.415,57,12.10],[0.414,49,9.85],
+    [0.410,40,8.40],[0.410,38,5.30],[0.410,32,4.85],[0.410,25,4.35],[0.410,16,3.00],[0.410,9,1.80],[0.410,3,.55],[0.410,-6,.04],
   ];
   const esPoints=esSpec.map(([a,s,y])=>({...shorePoint(a,s),a,s,y}));
   for(let i=1;i<esPoints.length;i++)esPoints[i].y=Math.min(esPoints[i].y,esPoints[i-1].y-.025);
 
-  const ebC=shorePoint(0.415,49),ebN=shorePoint(0.41,45),ebP=shorePoint(0.415,54);
+  const ebC=shorePoint(0.414,49),ebN=shorePoint(0.41,45),ebP=shorePoint(0.415,54);
   const ebYaw=Math.atan2(ebN.x-ebP.x,ebN.z-ebP.z)+Math.PI/2;
-  const eastBridge={x:ebC.x,z:ebC.z,y:rawHeight(ebC.x,ebC.z)+.10,yaw:ebYaw,len:12.6,width:3.4,arch:1.35};
+  const eastBridge={x:ebC.x,z:ebC.z,y:rawHeight(ebC.x,ebC.z)+.08,yaw:ebYaw,len:12.6,width:3.4,arch:1.35};
   // Arched Stone & Cedar Footbridge carrying the Lakeside Promenade cleanly over East Stream mouth
   const epC=shorePoint(0.41,9),epA=shorePoint(0.392,9),epB=shorePoint(0.428,9);
-  const promBridge={x:epC.x,z:epC.z,y:8.00,yaw:Math.atan2(epB.x-epA.x,epB.z-epA.z),len:11.0,width:5.6,arch:.85};
+  const promBridge={x:epC.x,z:epC.z,y:8.00,yaw:Math.atan2(epB.x-epA.x,epB.z-epA.z),len:11.6,width:5.6,arch:.85};
 
   // Stepped waterfall overlook stairs beside Tiers 1 & 2 (TERRACE_ROADS[2] -> Upper Gorge)
   const wfBase=shorePoint(0.388,150),wfMid=shorePoint(0.388,166),wfTop=shorePoint(0.388,180);
@@ -175,8 +172,8 @@ export function createEastCampus(shorePoint,rawHeight){
       }
   }
   for(let i=0;i<esPoints.length-1;i++){
-    const pond=(i>=13&&i<=17),mouth=(i>=20);
-    indexSeg(esPoints[i],esPoints[i+1],pond?4.6:mouth?1.65:2.25,pond?5.2:mouth?1.8:4.0);
+    const pond=(i>=17&&i<=19),mouth=(i>=22);
+    indexSeg(esPoints[i],esPoints[i+1],pond?4.6:mouth?2.0:2.45,pond?5.2:mouth?3.2:4.6);
   }
   const esNear=(px,pz)=>esCells.get(Math.floor(px/cell)+','+Math.floor(pz/cell));
 
@@ -204,18 +201,6 @@ export function createEastCampus(shorePoint,rawHeight){
         const w=(1-ease(Math.max(0,hEdge)/6.5))*ease((roadDistance-5.2)/2.2);
         y=mix(y,hlevel,w);
       }
-      let water=null;
-      for(const seg of esNear(px,pz)||[]){
-        const t=clamp(((px-seg.a.x)*seg.dx+(pz-seg.a.z)*seg.dz)/seg.len2);
-        const d=Math.hypot(px-seg.a.x-t*seg.dx,pz-seg.a.z-t*seg.dz);
-        if(d>=seg.width+seg.blend)continue;
-        const w=1-ease((d-seg.width)/seg.blend),gy=mix(seg.a.y,seg.b.y,t)-.48;
-        if(!water||d<water.d)water={d,y:gy,w};
-      }
-      if(water){
-        const cut=ease((roadDistance-5.1)/0.9)*ease((dist({x:px,z:pz},hp)-7.5)/3.5);
-        y=mix(y,water.y,water.w*cut);
-      }
       for(let i=1;i<stepPath.length;i++){
         const a=stepPath[i-1],b=stepPath[i],dx=b.x-a.x,dz=b.z-a.z,l2=dx*dx+dz*dz||1;
         const t=clamp(((px-a.x)*dx+(pz-a.z)*dz)/l2),d=Math.hypot(px-a.x-t*dx,pz-a.z-t*dz);
@@ -231,6 +216,19 @@ export function createEastCampus(shorePoint,rawHeight){
           const w=(1-ease((d-1.5)/2.3))*ease((roadDistance-5.4)/2.0);
           y=mix(y,mix(f.a.y,f.b.y,t),w);
         }
+      }
+      let wSum=0,wWeight=0,wMax=0;
+      for(const seg of esNear(px,pz)||[]){
+        const t=clamp(((px-seg.a.x)*seg.dx+(pz-seg.a.z)*seg.dz)/seg.len2);
+        const d=Math.hypot(px-seg.a.x-t*seg.dx,pz-seg.a.z-t*seg.dz);
+        if(d>=seg.width+seg.blend)continue;
+        const w=1-ease((d-seg.width)/seg.blend),w2=w*w;
+        const gy=mix(seg.a.y,seg.b.y,t)-.88;
+        wSum+=gy*w2;wWeight+=w2;wMax=Math.max(wMax,w);
+      }
+      if(wWeight>0){
+        const cut=ease((roadDistance-5.1)/1.3)*ease((dist({x:px,z:pz},hp)-7.5)/3.0);
+        y=mix(y,wSum/wWeight,wMax*cut);
       }
     }
     return y;

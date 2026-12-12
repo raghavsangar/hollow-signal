@@ -352,7 +352,7 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
   for (let i = 0; i < esPts.length; i++) {
     const p = esPts[i], a = esPts[Math.max(0, i - 1)], b = esPts[Math.min(esPts.length - 1, i + 1)];
     const d = distance(a, b) || 1, nx = (b.z - a.z) / d, nz = (a.x - b.x) / d;
-    const width = (i >= 14 && i <= 16) ? 4.8 : (p.s < 0 ? 4.0 : 2.35);
+    const width = (i >= 17 && i <= 19) ? 4.4 : (p.s <= 9 ? 3.0 : 1.85);
     if (i) esAlong += Math.hypot(distance(p, a), p.y - a.y);
     const fall = i > 0 && a.y - p.y > distance(a, p) * .55;
     for (const side of [-1, 1]) {
@@ -375,14 +375,14 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
   wFlow.name = 'east-stream-water'; wFlow.receiveShadow = true;
   eastGroup.add(wFlow);
 
-  // Craggy wet rock skin & flanking canyon boulders hugging the steep waterfall slopes (zero floating blue slide!)
+  // Craggy wet rock skin on true steep cliff ledges along the stream (no checkerboard grass patching!)
   {
-    const wfCenter = shorePoint(0.41, 170), cragPos = [], cragUV = [];
-    for (let x = wfCenter.x - 18; x < wfCenter.x + 18; x += TERRAIN_STEP) {
-      for (let z = wfCenter.z - 26; z < wfCenter.z + 26; z += TERRAIN_STEP) {
+    const cragPos = [], cragUV = [];
+    for (let x = 320; x < 520; x += TERRAIN_STEP) {
+      for (let z = 125; z < 225; z += TERRAIN_STEP) {
         for (const tri of [[[x, z], [x, z + TERRAIN_STEP], [x + TERRAIN_STEP, z]], [[x + TERRAIN_STEP, z], [x, z + TERRAIN_STEP], [x + TERRAIN_STEP, z + TERRAIN_STEP]]]) {
           const pts = tri.map(([xx, zz]) => [xx, heightAt(xx, zz) + .04, zz]), ys = pts.map(q => q[1]);
-          if (Math.max(...ys) - Math.min(...ys) < .82) continue;
+          if (Math.max(...ys) - Math.min(...ys) < 1.35) continue;
           for (const q of pts) { cragPos.push(...q); cragUV.push((q[0] + q[2] * .7) / 3.6, q[1] / 3.6); }
         }
       }
@@ -392,22 +392,17 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
       cragGeo.setAttribute('position', new THREE.Float32BufferAttribute(cragPos, 3));
       cragGeo.setAttribute('uv', new THREE.Float32BufferAttribute(cragUV, 2));
       cragGeo.computeVertexNormals();
-      const cliff = materials.rock.clone(); cliff.color.set(0x4b534f); cliff.emissive.set(0x1f282a); cliff.emissiveIntensity = .35;
+      const cliff = materials.rock.clone(); cliff.color.set(0x525a54); cliff.emissive.set(0x1f282a); cliff.emissiveIntensity = .28;
       eastGroup.add(new THREE.Mesh(cragGeo, cliff));
     }
   }
 
-  // Terrain-anchored mossy canyon boulders flanking the upper waterfall + flush stone plunge pools (zero floating discs!)
-  const rockGeo = new THREE.IcosahedronGeometry(1, 1);
-  for (let s = 154; s <= 192; s += 3.5) {
+  // Terrain-anchored mossy canyon boulders flanking upper gorge & creek bends strictly outside water (never blocking flow!)
+  const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+  for (let s = 156; s <= 194; s += 2.6) {
     for (const side of [-1, 1]) {
-      const bp = shorePoint(0.41 + side * .0095, s), by = heightAt(bp.x, bp.z);
-      piece(eastGroup, rockGeo, mossyMat, bp.x, by + .2, bp.z, 1.85, 1.45, 1.85).rotation.set(.2, s, .1);
-    }
-    if (Math.abs(s - 170) < 3 || Math.abs(s - 159) < 3) {
-      const bp = shorePoint(0.41, s);
-      const ledge = block(eastGroup, mossyMat, bp.x, heightAt(bp.x, bp.z) - .35, bp.z, 5.4, 1.8, 3.4);
-      ledge.rotation.y = .41;
+      const bp = shorePoint(0.41 + side * .0092, s), by = heightAt(bp.x, bp.z);
+      piece(eastGroup, rockGeo, mossyMat, bp.x, by + .18, bp.z, 1.35, .95, 1.35).rotation.set(.2, s, .1);
     }
   }
   // Waterfall flanking walkable bamboo-railed mossy stone stairs
@@ -426,21 +421,51 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
     bl.rotation.set(-.3, random() * pi, 0);
   }
 
-  // Recessed Stone Arch Culverts STRICTLY BELOW road surface for TERRACE_ROADS[2], TERRACE_ROADS[1], and RING_ROAD (0 bumps on asphalt!)
+  // Dynamic West-Stream style Stone Arch Culvert Portals placed flush at EVERY road bank entry & exit!
+  const cSpan = 4.6, cH = 2.4, cWall = .72, cDepth = 2.6;
   function stoneArchGeo(span, h, sideW, depth) {
     const s = new THREE.Shape(), r = span / 2, k = h - r;
-    s.moveTo(-r - sideW, -2.5); s.lineTo(-r, -2.5); s.lineTo(-r, k);
-    s.absarc(0, k, r, pi, 0, true); s.lineTo(r, -2.5); s.lineTo(r + sideW, -2.5);
-    s.lineTo(r + sideW, h + .25); s.lineTo(-r - sideW, h + .25); s.closePath();
+    s.moveTo(-r - sideW, -3.2); s.lineTo(-r, -3.2); s.lineTo(-r, k);
+    s.absarc(0, k, r, pi, 0, true); s.lineTo(r, -3.2); s.lineTo(r + sideW, -3.2);
+    s.lineTo(r + sideW, h + sideW); s.lineTo(-r - sideW, h + sideW); s.closePath();
     return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 14 });
   }
-  const culvertArch = stoneArchGeo(4.8, 2.6, 2.6, 15.6);
-  for (const crossS of [150, 90, 32]) {
-    const cp = shorePoint(0.41, crossS), cp2 = shorePoint(0.41, crossS - 4);
-    const cyaw = Math.atan2(cp2.x - cp.x, cp2.z - cp.z);
-    const roadY = heightAt(cp.x, cp.z);
-    const cg = frame(eastGroup, cp.x, roadY - 2.95, cp.z, cyaw);
-    piece(cg, culvertArch, mossyMat, 0, 0, -7.8);
+  function archShapeGeo(w, h) {
+    const s = new THREE.Shape(), r = w / 2;
+    s.moveTo(-r, -.6); s.lineTo(r, -.6); s.lineTo(r, h - r); s.absarc(0, h - r, r, 0, pi, false); s.closePath();
+    return new THREE.ShapeGeometry(s);
+  }
+  const culvertPortal = stoneArchGeo(cSpan, cH, cWall, cDepth);
+  const voidMat = new THREE.MeshStandardMaterial({ color: 0x070b0e, roughness: .98, side: THREE.DoubleSide });
+  const tunnelCap = archShapeGeo(cSpan - .04, cH - .02);
+  function addEastCulvert(px, pz, py, yaw) {
+    const roadTop = heightAt(px - Math.sin(yaw) * 2.5, pz - Math.cos(yaw) * 2.5);
+    const maxHead = Math.min(cH + cWall, Math.max(1.65, roadTop - py + .18));
+    const sy = maxHead / (cH + cWall);
+    const g = frame(eastGroup, px, py - .32, pz, yaw);
+    piece(g, culvertPortal, mossyMat, 0, 0, -cDepth + .35, 1, sy, 1);
+    piece(g, tunnelCap, voidMat, 0, 0, .26, 1, sy, 1);
+    block(g, mossyMat, 0, -.12, .15, cSpan + .6, .6, 1.2);
+    block(g, cedar, 0, (cH + cWall) * sy + .08, 0, cSpan + cWall * 2 + .22, .22, .78);
+    for (const s of [-1, 1]) {
+      const wing = block(g, mossyMat, s * (cSpan / 2 + .65), .28 * sy, 1.3, .55, 3.4 * sy, 2.8);
+      wing.rotation.y = s * .32;
+    }
+  }
+  let wasUnder = false, entryPt = null;
+  for (let i = 1; i < esPts.length; i++) {
+    const a = esPts[i - 1], b = esPts[i], length = distance(a, b), count = Math.ceil(length / .35);
+    for (let j = 1; j <= count; j++) {
+      const t = j / count, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, y = a.y + (b.y - a.y) * t;
+      const under = heightAt(x, z) >= y - .08 && b.s > 16;
+      if (under && !wasUnder) entryPt = { x, z, y, yaw: Math.atan2(a.x - b.x, a.z - b.z) };
+      if (!under && wasUnder && entryPt) {
+        addEastCulvert(entryPt.x, entryPt.z, entryPt.y, entryPt.yaw);
+        addEastCulvert(x, z, y, Math.atan2(b.x - a.x, b.z - a.z));
+        entryPt = null;
+      }
+      wasUnder = under;
+    }
   }
 
   // Arched Cedar & Stone Promenade Footbridge carrying non-road Marine Drive Promenade over East Stream mouth (s = 9)
@@ -462,18 +487,22 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
           rod(pg, [rx, y + 1.02, z], [rx, yN + 1.02, zN], .065, cedar);
         }
       }
-      block(pg, materials.stone, rx, -2.1, -3.5, .75, 4.4, 1.1);
-      block(pg, materials.stone, rx, -2.1, 3.5, .75, 4.4, 1.1);
+      block(pg, materials.stone, rx, -3.4, -pb.len / 2 + 1.2, 1.2, 6.8, 3.2);
+      block(pg, materials.stone, rx, -3.4, pb.len / 2 - 1.2, 1.2, 6.8, 3.2);
+    }
+    // Stone canal retaining walls flanking the stream banks cleanly under promBridge into Stillwater Lake
+    for (const side of [-1, 1]) {
+      block(pg, materials.stone, 0, -5.2, side * 4.4, 18.0, 5.8, 1.4);
     }
   }
 
   // Terrain-anchored stream bank boulders + arched cedar footbridge (`eastStream.bridge` at s = 49)
-  for (let i = 7; i < esPts.length - 1; i++) for (const s of [-1, 1]) {
-    if (random() > .55) continue;
+  for (let i = 6; i < esPts.length - 1; i++) for (const s of [-1, 1]) {
+    if (random() > .68) continue;
     const p = esPts[i];
-    if (Math.abs(p.s - 150) < 9 || Math.abs(p.s - 90) < 9 || Math.abs(p.s - 32) < 9 || Math.abs(p.s - 9) < 8) continue;
-    const bx = p.x + s * (2.6 + random() * 1.2), bz = p.z + (random() - .5) * 1.6;
-    piece(eastGroup, rockGeo, mossyMat, bx, heightAt(bx, bz) + .1, bz, .9 + random() * .6, .55, .9 + random() * .6);
+    if (Math.abs(p.s - 150) < 9 || Math.abs(p.s - 90) < 9 || Math.abs(p.s - 32) < 9 || Math.abs(p.s - 9) < 9) continue;
+    const bx = p.x + s * (2.3 + random() * .9), bz = p.z + (random() - .5) * 1.4;
+    piece(eastGroup, rockGeo, mossyMat, bx, heightAt(bx, bz) + .1, bz, .95 + random() * .55, .62, .95 + random() * .55).rotation.y = bx;
   }
   const eb = EAST_STREAM.bridge, bg = frame(eastGroup, eb.x, eb.y, eb.z, eb.yaw);
   for (let i = 0; i < 20; i++) {
