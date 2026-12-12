@@ -42,7 +42,7 @@ export function trainAt(now){
 
 export const DISTRICT={school,home,hideout,arcade,dock,
   fountain:xy(-88.8,327.3),pitch:xy(-12.2,365.1),tunnel:xy(26.5,362.7),
-  cave:shorePoint(1.443,13.7),platform:railPoint(west,3.55),
+  cave:shorePoint(1.08,15.5),platform:railPoint(west,3.55),
 };
 const place=(name,{x,z})=>({name,x,z});
 export const TOWN_PLACES={
@@ -66,15 +66,22 @@ export const TOWN_PLACES={
 };
 
 // These optional Town Life-only footprints enclose major fixtures, not the public interaction points.
+const caveYaw=Math.atan2(-DISTRICT.cave.x,-DISTRICT.cave.z),caveCos=Math.cos(caveYaw),caveSin=Math.sin(caveYaw);
+const caveBoxes=[[-3,0,1.55,5.55],[3,0,1.55,5.55],[0,-2.55,6,1.05]];
 const fixtures=[
   [DISTRICT.fountain,1.77], ...SHOPS.map(s=>[front(s.b,s.x,.78),s.width-.75,1.15]),
   [xy(DISTRICT.tunnel.x,DISTRICT.tunnel.z-1.68),8.65,.32],
   [xy(DISTRICT.tunnel.x,DISTRICT.tunnel.z+1.68),8.65,.32],
-  ...[-1,1].map(s=>[xy(DISTRICT.cave.x+s*3,DISTRICT.cave.z),1.55,5.55]),
-  [xy(DISTRICT.cave.x,DISTRICT.cave.z+2.55),6,1.05],
 ];
 export const RAIL=Array.from({length:25},(_,i)=>railPoint(i/24));
 export function townFixtureBlocked(p,r=.34){
+  if(distance(p,DISTRICT.cave)<7){
+    const dx=p.x-DISTRICT.cave.x,dz=p.z-DISTRICT.cave.z;
+    const lx=dx*caveCos-dz*caveSin,lz=dx*caveSin+dz*caveCos;
+    for(const [cx,cz,w,d] of caveBoxes){
+      if(Math.hypot(Math.max(0,Math.abs(lx-cx)-w/2),Math.max(0,Math.abs(lz-cz)-d/2))<r)return true;
+    }
+  }
   if(p.x< -124||p.x>65||p.z<316||p.z>373)return false;
   for(const [q,a,b] of fixtures){
     if(b===undefined?distance(p,q)<a+r:

@@ -453,7 +453,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   }
   const normals = new THREE.DataTexture(normalData, 256, 256);
   normals.wrapS = normals.wrapT = THREE.RepeatWrapping; normals.needsUpdate = true;
-  const lake = new Water(lakeGeometry, { textureWidth: 768, textureHeight: 768, waterNormals: normals,
+  const lake = new Water(lakeGeometry, { textureWidth: 384, textureHeight: 384, waterNormals: normals,
     sunDirection: moonOffset.clone().normalize(), sunColor: 0xcee2ee, waterColor: 0x174340, distortionScale: .45, fog: true });
   lake.name = 'stillwater-lake'; lake.rotation.x = -Math.PI / 2; lake.position.y = WATER_LEVEL; scene.add(lake);
   lake.material.uniforms.size.value = 1.1;
@@ -479,7 +479,21 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   const market=buildMarket(scene,materials,whitePaint,data.streetLamps);
   const animateRidge=buildRidge(scene,materials,whitePaint,warmWindows,data.trees.filter(t=>t.autumn),ribbon);
   const ruralWorld=buildRuralWorld(scene,materials);
-  const {streetLights,animateStreetLighting}=buildStreetLighting(scene,data.streetLamps,materials,glowMap,[...market.emitters,...ruralWorld.emitters]);
+  const {streetLights,lampGroup,animateStreetLighting}=buildStreetLighting(scene,data.streetLamps,materials,glowMap,[...market.emitters,...ruralWorld.emitters]);
+  const polesMesh=ruralWorld.root.getObjectByName('rural-utility-poles');
+  const origLakeRender=lake.onBeforeRender;
+  lake.onBeforeRender=function(r,sc,cam){
+    const prevLights=streetLights.map(l=>l.visible),prevLamps=lampGroup.visible,prevPoles=polesMesh?.visible;
+    for(const l of streetLights)l.visible=false;
+    lampGroup.visible=false;
+    if(polesMesh)polesMesh.visible=false;
+    try{origLakeRender.call(this,r,sc,cam);}
+    finally{
+      for(let i=0;i<streetLights.length;i++)streetLights[i].visible=prevLights[i];
+      lampGroup.visible=prevLamps;
+      if(polesMesh)polesMesh.visible=prevPoles;
+    }
+  };
   const animateTownAtmosphere=buildTownAtmosphere({scene,camera,sky,moon,moonGlow,moonlight,hemisphere,lake,materials,glowMap,motionEnabled:()=>motion});
   const animateResidents=buildResidents(scene,data,materials);
   const townWorld=buildTownWorld(scene,camera,materials,glowMap);
@@ -590,12 +604,9 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   const treeMaterial=new THREE.MeshStandardMaterial({map:leaf,alphaTest:.14,side:THREE.DoubleSide,roughness:1,color:0xb0bca1,
     emissive:0x18251d,emissiveIntensity:.12});
   for(const map of [materials.bark.map,materials.bark.normalMap,materials.bark.roughnessMap])map.repeat.set(2,9);
-  const boughGeometry=new THREE.PlaneGeometry(1,1,2,1);
-  const boughPositions=boughGeometry.attributes.position;
-  for(let i=0;i<boughPositions.count;i++)boughPositions.setZ(i,-(boughPositions.getX(i)**2)*.6);
-  boughGeometry.computeVertexNormals();
-  for(let gx=0;gx<10;gx++)for(let gz=0;gz<10;gz++){
-    const trees=data.trees.filter(t=>!t.autumn&&Math.floor((t.x+600)/120)===gx&&Math.floor((t.z+600)/120)===gz);
+  const boughGeometry=new THREE.PlaneGeometry(1,1);
+  for(let gx=0;gx<5;gx++)for(let gz=0;gz<5;gz++){
+    const trees=data.trees.filter(t=>!t.autumn&&Math.floor((t.x+600)/240)===gx&&Math.floor((t.z+600)/240)===gz);
     const trunks=[],branches=[],boughs=[];
     for(const t of trees){
       let bottom=t.y;
@@ -615,9 +626,9 @@ export async function createScene(canvas, data, onProgress = () => {}) {
           sx:length,sy:length*1.3,sz:length,q:q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(up,(random()-.5)*1.8))});
       }
     }
-    const trunk=instances(scene,new THREE.CylinderGeometry(.08,1,1,10),materials.bark,trunks);if(trunk)trunk.name='town-forest-trunks';
-    instances(scene,new THREE.CylinderGeometry(.08,1,1,6),materials.bark,branches);
-    instances(scene,boughGeometry,treeMaterial,boughs);
+    const trunk=instances(scene,new THREE.CylinderGeometry(.08,1,1,8),materials.bark,trunks);if(trunk)trunk.name='town-forest-trunks';
+    instances(scene,new THREE.CylinderGeometry(.08,1,1,5),materials.bark,branches,false);
+    instances(scene,boughGeometry,treeMaterial,boughs,false);
   }
   const shrubTexture=canvasTexture(512,(ctx,s)=>{
     for(let stem=0;stem<11;stem++){
@@ -717,7 +728,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   const fxaa=new ShaderPass(FXAAShader);composer.addPass(fxaa);
   let quality='balanced',motion=true,visibility=1;
   function resize(){
-    const ratio=quality==='low'?.75:Math.min(devicePixelRatio,quality==='high'?1.5:1.15);
+    const ratio=quality==='low'?.75:Math.min(devicePixelRatio,quality==='high'?1.25:1);
     renderer.setPixelRatio(ratio);renderer.setSize(innerWidth,innerHeight);composer.setPixelRatio(ratio);composer.setSize(innerWidth,innerHeight);
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();fxaa.uniforms.resolution.value.set(1/(innerWidth*ratio),1/(innerHeight*ratio));
   }

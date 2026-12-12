@@ -342,8 +342,10 @@ export function buildStoryWorld(scene,materials,metal,glowMap,normals,moonOffset
     });
     const flares=[game?.rescueFlare,...(game?.flares||[])];
     shows.forEach((show,i)=>{
-      const flare=flares[i];show.update(flare?{elapsed:time,flare}:null);
-      show.light.visible=flare?.state==='burning';
+      const flare=flares[i],burning=flare?.state==='burning';
+      show.group.visible=burning;
+      show.light.visible=burning;
+      if(burning)show.update({elapsed:time,flare});
     });
     const signalAge=game?.rescueFlare?time-game.rescueFlare.burstAt:-1;
     rescueSignal.visible=signalAge>=0&&signalAge<12;

@@ -447,7 +447,7 @@ export function buildArchitecture(scene,data,materials,metal,warmWindows,whitePa
   for(const g of houseGroups){
     g.traverse(o=>{
       if(!o.isMesh||o.isInstancedMesh||o.userData.dynamic)return;
-      const key=`${Math.floor(g.position.x/160)},${Math.floor(g.position.z/160)},${o.material.uuid}`;
+      const key=`${Math.floor(g.position.x/450)},${Math.floor(g.position.z/450)},${o.material.uuid}`;
       if(!batches.has(key))batches.set(key,{material:o.material,geometries:[],objects:[]});
       const batch=batches.get(key);batch.geometries.push(o.geometry.clone().applyMatrix4(o.matrixWorld));batch.objects.push(o);
     });

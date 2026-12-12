@@ -17,7 +17,10 @@ const SAVE_KEY='hollow-signal-level-3-save-v1',SETTINGS_KEY='hollow-signal-level
 const defaults={volume:65,sensitivity:50,controllerSensitivity:50,brightness:100,quality:'balanced',motion:true,scares:true,invertControllerY:false};
 let settings={...defaults},saved=null,townSaved=null,lastMode='town',world,view,game=null,menuPreview=null,paused=false,mode='keyboard',pad=null,controllerCrouch=false;
 let lastFrame=0,time=0,frames=0,subtitleUntil=0,menuReturn=null,lastMenu=null,expanded=false,endingAt=0;
-let readingReturn=false,arcadeTimer=null;
+let readingReturn=false,arcadeTimer=null,lastMapDraw=-1,lastMapAria='',lastMapCaption='';
+const domCache=new Map();
+function setText(id,val){const k='t:'+id;if(domCache.get(k)!==val){domCache.set(k,val);$(id).textContent=val;}}
+function setHidden(id,val){const b=!!val,k='h:'+id;if(domCache.get(k)!==b){domCache.set(k,b);$(id).hidden=b;}}
 function syncMenuPreview(){
   if(!$('menu-time'))return;
   if(!menuPreview)menuPreview=createTownGame();
@@ -86,11 +89,11 @@ async function start(continuing=false){
   sound.pause();game=createGame(continuing?saved:null);paused=false;endingAt=0;
   keys.clear();controller.suppress();controllerCrouch=false;
   for(const id of ['menu','ending','pause','guide','settings','capture','reading','arcade-modal'])$(id).hidden=true;
-  $('hud').hidden=false;document.activeElement?.blur();expanded=false;$('map-panel').classList.remove('expanded');
+  $('hud').hidden=false;document.activeElement?.blur();expanded=false;$('map-panel').classList.remove('expanded');lastMapDraw=-1;
   save();sound.start().catch(()=>subtitle('Audio is unavailable. Visual cues remain active.'));
   if(!(mode==='controller'&&pad?.connected)&&!await lockPointer())pause();
   subtitle(continuing?'What a peaceful night':'A full moon, with the city glow reflecting in the lake.',6);
-  refresh();
+  refresh(true);
 }
 async function startTown(continuing=false){
   sound.pause();game=createTownGame(continuing?townSaved:null);paused=false;endingAt=0;
@@ -99,10 +102,10 @@ async function startTown(continuing=false){
   }
   keys.clear();controller.suppress();controllerCrouch=false;
   for(const id of ['menu','ending','pause','guide','settings','capture','reading','arcade-modal'])$(id).hidden=true;
-  $('hud').hidden=false;document.activeElement?.blur();expanded=false;$('map-panel').classList.remove('expanded');
+  $('hud').hidden=false;document.activeElement?.blur();expanded=false;$('map-panel').classList.remove('expanded');lastMapDraw=-1;
   save();sound.start().catch(()=>subtitle('Audio is unavailable. Visual cues remain active.'));
   if(!(mode==='controller'&&pad?.connected)&&!await lockPointer())pause();
-  refresh();
+  refresh(true);
 }
 function switchMode(){
   if(!game||game.phase!=='playing')return;
@@ -265,7 +268,7 @@ function takeTownPhotoOrFlare(){
   if(!game.life)throwFlare(game,world);
 }
 function useOptics(){toggleBinoculars(game);}
-function toggleMap(){expanded=!expanded;$('map-panel').classList.toggle('expanded',expanded);}
+function toggleMap(){expanded=!expanded;$('map-panel').classList.toggle('expanded',expanded);lastMapDraw=-1;if(game)drawMap(true);}
 function poll(dt){
   const cameraWasDown=!!controller.buttons[11];
   const flareWasDown=!!controller.buttons[6];
@@ -526,9 +529,19 @@ function createMap(){
   ctx.restore();
   ctx.strokeStyle='#a1b1a044';ctx.strokeRect(12,12,396,396);ctx.fillStyle='#c2d0b6';ctx.font='10px monospace';ctx.fillText('N',210,25);
 }
-function drawMap(){
-  map.clearRect(0,0,420,420);map.drawImage(background,0,0);
+function drawMap(force=false){
   const target=objectiveTarget(game),sides=sideObjectives(game);
+  const aria=`Town survey; ${LANTERN_MARKET.name} on the south shore; ${YOKOCHO_MARKET.name} on the southwest terrace; ${PINE_SHRINE.name} on the northeast shore; passenger launch and six piers marked in teal; Stream Landing on the northwest shore; ${RIDGE_CASTLE.name} on the northwest ridge; Heron Isle in the lake; current objective: ${target.label}${!game.life&&(game.mapRead||game.workshopOpen)?'; electrical workshop marked':''}${sides.filter(s=>s.point).map(s=>`; ${s.label}`).join('')}`;
+  if(aria!==lastMapAria){lastMapAria=aria;$('map').setAttribute('aria-label',aria);force=true;}
+  const caption=game.life?'STILLWATER / MARINE DRIVE'
+    :game.banished?'STILLWATER / THE CURSE IS BROKEN':game.stage==='gargoyles'?`GUARDIANS / ${game.gargoyleTurns.filter(n=>n===0).length} OF 3 ALIGNED`
+    :game.stage==='arrival'?'STILLWATER / MARINE DRIVE'
+    :game.survey?`LAST SIGHTING / ${Math.floor(game.elapsed-game.survey.time)}s AGO`
+    :game.hasBinoculars?'NO PURSUER FIX / USE BINOCULARS':'FIELD GLASSES / WATCH ROOM';
+  if(caption!==lastMapCaption){lastMapCaption=caption;$('map-caption').textContent=caption;force=true;}
+  if(!force&&time-lastMapDraw<(expanded?0.05:0.08))return;
+  lastMapDraw=time;
+  map.clearRect(0,0,420,420);map.drawImage(background,0,0);
   function marker(target,color,size=18){
     if(!target?.point)return;
     const goal=mapPoint(target.point);map.strokeStyle=color;map.lineWidth=2;
@@ -558,80 +571,78 @@ function drawMap(){
   map.moveTo(0,-6);map.lineTo(3,-1);map.lineTo(2.5,4);map.lineTo(-2.5,4);map.lineTo(-3,-1);map.closePath();map.fill();map.stroke();map.restore();
   const p=mapPoint(game.player);map.save();map.translate(p.x,p.y);map.rotate(-game.player.yaw);
   map.fillStyle='#e3edcc';map.beginPath();map.moveTo(0,-6);map.lineTo(-4,5);map.lineTo(0,3);map.lineTo(4,5);map.closePath();map.fill();map.restore();
-  $('map').setAttribute('aria-label',`Town survey; ${LANTERN_MARKET.name} on the south shore; ${YOKOCHO_MARKET.name} on the southwest terrace; ${PINE_SHRINE.name} on the northeast shore; passenger launch and six piers marked in teal; Stream Landing on the northwest shore; ${RIDGE_CASTLE.name} on the northwest ridge; Heron Isle in the lake; current objective: ${target.label}${!game.life&&(game.mapRead||game.workshopOpen)?'; electrical workshop marked':''}${sides.filter(s=>s.point).map(s=>`; ${s.label}`).join('')}`);
-  $('map-caption').textContent=game.life?'STILLWATER / MARINE DRIVE'
-    :game.banished?'STILLWATER / THE CURSE IS BROKEN':game.stage==='gargoyles'?`GUARDIANS / ${game.gargoyleTurns.filter(n=>n===0).length} OF 3 ALIGNED`
-    :game.stage==='arrival'?'STILLWATER / MARINE DRIVE'
-    :game.survey?`LAST SIGHTING / ${Math.floor(game.elapsed-game.survey.time)}s AGO`
-    :game.hasBinoculars?'NO PURSUER FIX / USE BINOCULARS':'FIELD GLASSES / WATCH ROOM';
 }
-function refresh(){
+function refresh(forceMap=false){
   if(!game)return;
   const now=townNow(game.life);
-  $('rush-warning').hidden=paused||game.phase!=='playing'||game.encounter!=='approach'||!!game.hiding||!!now;
-  $('ingame-mode-btn').hidden=!!(game.hiding||game.operatingLens);
-  $('ingame-mode-btn').textContent=now?'START STORY & BLACKOUT':'SWITCH TO TOWN LIFE';
-  $('mode-key-label').textContent=now?'STORY':'TOWN LIFE';
+  setHidden('rush-warning',paused||game.phase!=='playing'||game.encounter!=='approach'||!!game.hiding||!!now);
+  setHidden('ingame-mode-btn',!!(game.hiding||game.operatingLens));
+  setText('ingame-mode-btn',now?'START STORY & BLACKOUT':'SWITCH TO TOWN LIFE');
+  setText('mode-key-label',now?'STORY':'TOWN LIFE');
   if(now){
     const life=game.life;
-    $('hud-eyebrow').textContent=`DAY ${now.day} · ${now.season.toUpperCase()} · ${now.weather.toUpperCase()}${now.festival?' · FESTIVAL':''}`;
-    $('objective-text').textContent=`${formatClock(now.minuteOfDay)} · ${townPeriodLabel(now.hour)}`;
-    $('objective-detail').textContent=life.recentGreeting?.text||(life.fishing?(life.fishing.bite?'A fish is biting! Press E to reel in.':'Line in the water...'):'');
-    $('side-objective').hidden=!life.helpedHana;
-    $('side-objective').textContent=life.helpedHana?'Willow Lane flowers blooming':'';
-    $('inventory').textContent=life.usualOrder?`USUAL: ${life.usualOrder.toUpperCase()}`:'';
-    $('flare-control').hidden=true;$('flare-timer').hidden=true;
-    $('read-note').hidden=$('read-scroll').hidden=$('read-paper-scroll').hidden=$('read-priest-note').hidden=true;
-    $('lens-status').hidden=true;$('optics-control').hidden=false;
+    setText('hud-eyebrow',`DAY ${now.day} · ${now.season.toUpperCase()} · ${now.weather.toUpperCase()}${now.festival?' · FESTIVAL':''}`);
+    setText('objective-text',`${formatClock(now.minuteOfDay)} · ${townPeriodLabel(now.hour)}`);
+    setText('objective-detail',life.recentGreeting?.text||(life.fishing?(life.fishing.bite?'A fish is biting! Press E to reel in.':'Line in the water...'):''));
+    setHidden('side-objective',!life.helpedHana);
+    setText('side-objective',life.helpedHana?'Willow Lane flowers blooming':'');
+    setText('inventory',life.usualOrder?`USUAL: ${life.usualOrder.toUpperCase()}`:'');
+    setHidden('flare-control',true);setHidden('flare-timer',true);
+    setHidden('read-note',true);setHidden('read-scroll',true);setHidden('read-paper-scroll',true);setHidden('read-priest-note',true);
+    setHidden('lens-status',true);setHidden('optics-control',false);
   }else{
-    $('hud-eyebrow').textContent='NIGHT WATCH / STILLWATER';
-    const [title,detail]=objective(game);$('objective-text').textContent=title;$('objective-detail').textContent=detail;
-    const sides=sideObjectives(game);$('side-objective').hidden=!sides.length;
-    $('side-objective').textContent=sides.map(side=>`${side.title} ${side.detail}`).join('\n');
-    $('inventory').textContent=[game.hasBinoculars?'FIELD GLASS / 2-20x':'PERSONAL TORCH',
+    setText('hud-eyebrow','NIGHT WATCH / STILLWATER');
+    const [title,detail]=objective(game);setText('objective-text',title);setText('objective-detail',detail);
+    const sides=sideObjectives(game);setHidden('side-objective',!sides.length);
+    setText('side-objective',sides.map(side=>`${side.title} ${side.detail}`).join('\n'));
+    setText('inventory',[game.hasBinoculars?'FIELD GLASS / 2-20x':'PERSONAL TORCH',
       game.workshopKey?'WORKSHOP KEY':game.key?'UTILITY KEY':'',game.noteRead?'LETTER':'',
       game.fuseFound&&!game.powerStable?'FEEDER FUSE':'',game.holyWaterFound&&!game.barrierCleared?'HOLY WATER':'',
       game.hasMoonstone&&!game.moonstonePlaced?'MOONSTONE':'',
-      game.pickedFlares.length?`FLARES ${game.flareStock} / 5${trapReserve(game)?' (1 SEALED)':''}`:''].filter(Boolean).join(' / ');
-    $('flare-control').hidden=!game.pickedFlares.length;
+      game.pickedFlares.length?`FLARES ${game.flareStock} / 5${trapReserve(game)?' (1 SEALED)':''}`:''].filter(Boolean).join(' / '));
+    setHidden('flare-control',!game.pickedFlares.length);
     const armed=game.flares.find(f=>f.state==='armed');
-    $('flare-timer').hidden=!armed;$('flare-timer').textContent=armed?`FLARE FUSE / ${Math.ceil(armed.detonatesAt-game.elapsed)}s`:'';
-    $('read-note').hidden=!game.noteRead;$('read-scroll').hidden=!game.scrollRead;
-    $('read-paper-scroll').hidden=!game.paperScrollRead;$('read-priest-note').hidden=!game.priestNoteRead;
-    $('lens-status').hidden=!game.moonstonePlaced||game.banished;
-    $('lens-status').textContent=`LUNAR CONTACT / ${Math.min(5,game.beamFocus).toFixed(1)} / 5s${game.operatingLens?' / E: LEAVE WHEEL':''}`;
-    $('optics-control').hidden=!game.hasBinoculars;
+    setHidden('flare-timer',!armed);setText('flare-timer',armed?`FLARE FUSE / ${Math.ceil(armed.detonatesAt-game.elapsed)}s`:'');
+    setHidden('read-note',!game.noteRead);setHidden('read-scroll',!game.scrollRead);
+    setHidden('read-paper-scroll',!game.paperScrollRead);setHidden('read-priest-note',!game.priestNoteRead);
+    setHidden('lens-status',!game.moonstonePlaced||game.banished);
+    setText('lens-status',`LUNAR CONTACT / ${Math.min(5,game.beamFocus).toFixed(1)} / 5s${game.operatingLens?' / E: LEAVE WHEEL':''}`);
+    setHidden('optics-control',!game.hasBinoculars);
   }
   const bearing=((-game.player.yaw*180/Math.PI)%360+360)%360,dirs=['N','NE','E','SE','S','SW','W','NW'];
-  $('heading').textContent=`${dirs[Math.round(bearing/45)%8]} ${Math.round(bearing).toString().padStart(3,'0')}`;
-  $('position').textContent=`${Math.round(game.player.x+MAP_SIZE/2)} E / ${Math.round(MAP_SIZE/2-game.player.z)} N`;
+  setText('heading',`${dirs[Math.round(bearing/45)%8]} ${Math.round(bearing).toString().padStart(3,'0')}`);
+  setText('position',`${Math.round(game.player.x+MAP_SIZE/2)} E / ${Math.round(MAP_SIZE/2-game.player.z)} N`);
   const action=interaction(game,world);
-  $('interaction').hidden=!action||game.binoculars;
-  if(action)$('interaction').querySelector('span').textContent=action.label;
+  setHidden('interaction',!action||game.binoculars);
+  if(action){const span=$('interaction').querySelector('span');if(span.textContent!==action.label)span.textContent=action.label;}
   const hidden=!!game.hiding,seen=ghostCanSee(game,world);
-  $('stealth').textContent=now?(game.life.seatedAt?`SEATED / ${game.life.seatedAt.toUpperCase()}`:game.life.cycling?'CYCLING STILLWATER':now.festival?'FESTIVAL DAY':'PEACEFUL SHORE')
+  setText('stealth',now?(game.life.seatedAt?`SEATED / ${game.life.seatedAt.toUpperCase()}`:game.life.cycling?'CYCLING STILLWATER':now.festival?'FESTIVAL DAY':'PEACEFUL SHORE')
     :game.banished?'THE SHORE IS SAFE':game.darkExposure>0?'LETHAL SMOKE / STEP BACK':game.ghostTrapped?'GEISHA / CAGED':
     game.power?'SHORE LIGHTS ON':hidden?'CONCEALED / KEEP STILL':game.encounter==='search'?'FOOTSTEPS INSIDE':
     game.enemy.mode==='chase'?(seen?'SEEN / BREAK SIGHT':'BREAKING SIGHT'):game.enemy.mode==='search'?'SEARCHING':
-      game.encounter==='approach'?'SOMETHING IS COMING':game.hidden?'CONCEALED':game.flashlight?'TORCH EXPOSED':'IN THE DARK';
+      game.encounter==='approach'?'SOMETHING IS COMING':game.hidden?'CONCEALED':game.flashlight?'TORCH EXPOSED':'IN THE DARK');
   const launch=aboard(game),cycling=!!game.life?.cycling;
-  $('foot-sprint').hidden=$('foot-crouch').hidden=!!game.driving;
-  $('transport-brake').hidden=!game.driving&&!cycling;$('lamp-kind').textContent=cycling?'BELL':launch?'BOW LAMP':game.driving?'HEADLIGHTS':'TORCH';
-  $('stance').textContent=cycling?`BICYCLE / ${Math.round(Math.abs(game.life.bike.speed)*3.6)} KM/H / ${game.carView==='first'?'1P':'3P'} [V]`:
+  setHidden('foot-sprint',!!game.driving);setHidden('foot-crouch',!!game.driving);
+  setHidden('transport-brake',!game.driving&&!cycling);setText('lamp-kind',cycling?'BELL':launch?'BOW LAMP':game.driving?'HEADLIGHTS':'TORCH');
+  setText('stance',cycling?`BICYCLE / ${Math.round(Math.abs(game.life.bike.speed)*3.6)} KM/H / ${game.carView==='first'?'1P':'3P'} [V]`:
     game.operatingLens?'LENS CONTROL / A-D, W-S / SHIFT: FINE':game.driving?`${launch?'LAUNCH':'DRIVING'} / ${Math.round(Math.abs(drivenVehicle(game).speed)*3.6)} KM/H / ${game.carView==='first'?(launch?'HELM':'1P'):'3P'} [V / R3]`:
     ['stairs','lantern-stairs'].includes(game.place)?`EXTERIOR STAIRS / ${Math.round(game.climb*LIGHTHOUSE.height)}m`:
-    hidden?game.hiding.type==='bed'?'BENEATH THE BED':'IN THE WARDROBE':game.player.crouching?'CROUCHED':game.player.sprinting?'SPRINTING':'STANDING';
-  $('stamina').style.width=`${game.player.stamina}%`;$('light-status').textContent=cycling?'READY':game.flashlight?'ON':'OFF';
-  $('binocular-view').hidden=!game.binoculars;document.body.classList.toggle('in-optics',game.binoculars);
-  $('zoom-readout').textContent=`${game.zoom}x`;
-  $('optics-target').textContent=now?'FIELD CAMERA / G OR CLICK TO SNAP PHOTO':game.operatingLens?`LUNAR CONTACT / ${Math.min(5,game.beamFocus).toFixed(1)} / 5s`:
+    hidden?game.hiding.type==='bed'?'BENEATH THE BED':'IN THE WARDROBE':game.player.crouching?'CROUCHED':game.player.sprinting?'SPRINTING':'STANDING');
+  const staminaW=`${game.player.stamina}%`;
+  if(domCache.get('staminaW')!==staminaW){domCache.set('staminaW',staminaW);$('stamina').style.width=staminaW;}
+  setText('light-status',cycling?'READY':game.flashlight?'ON':'OFF');
+  setHidden('binocular-view',!game.binoculars);document.body.classList.toggle('in-optics',game.binoculars);
+  setText('zoom-readout',`${game.zoom}x`);
+  setText('optics-target',now?'FIELD CAMERA / G OR CLICK TO SNAP PHOTO':game.operatingLens?`LUNAR CONTACT / ${Math.min(5,game.beamFocus).toFixed(1)} / 5s`:
     game.stage==='scout'?(game.clueFocus>0?`FIGURE / HOLD STEADY ${Math.min(5,game.clueFocus).toFixed(1)} / 5s`
     :game.zoom<20?'20x REQUIRED / INCREASE MAGNIFICATION':'SCAN THE FAR TREELINE')
     :game.stage==='signal'?(game.friendFocus?'FIGURE / WAVING FROM GALLERY':'INSPECT THE WATCHTOWER GALLERY')
-    :game.survey&&game.elapsed-game.survey.time<.3?'FIGURE / POSITION RECORDED':'SURVEY MODE';
-  $('hide-view').hidden=!hidden;$('hide-view').className=hidden?game.hiding.type:'';
-  $('hide-label').textContent=hidden?'STAY STILL / LISTEN':'';
-  drawMap();
+    :game.survey&&game.elapsed-game.survey.time<.3?'FIGURE / POSITION RECORDED':'SURVEY MODE');
+  setHidden('hide-view',!hidden);
+  const hideClass=hidden?game.hiding.type:'';
+  if(domCache.get('hideClass')!==hideClass){domCache.set('hideClass',hideClass);$('hide-view').className=hideClass;}
+  setText('hide-label',hidden?'STAY STILL / LISTEN':'');
+  drawMap(forceMap);
 }
 function frame(ms){
   requestAnimationFrame(frame);const dt=Math.min((ms-lastFrame)/1000||.016,.05);lastFrame=ms;time+=dt;frames++;

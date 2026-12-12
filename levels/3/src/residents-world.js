@@ -51,7 +51,7 @@ function printShop(){
 
 function kit(materials){
   const geo={box:new THREE.BoxGeometry(1,1,1),cyl:new THREE.CylinderGeometry(1,1,1,12),
-    disk:new THREE.CylinderGeometry(1,1,1,40),egg:new THREE.SphereGeometry(1,12,8),rock:new THREE.IcosahedronGeometry(1,0),
+    disk:new THREE.CylinderGeometry(1,1,1,40),egg:new THREE.SphereGeometry(1,12,8),rock:new THREE.IcosahedronGeometry(1,1),
     cone:new THREE.ConeGeometry(1,1,12),ring:new THREE.TorusGeometry(1,.052,6,36),
     bowl:lathe([[0,0],[.5,.04],[.76,.25],[1,.90],[.96,1],[.84,.92],[.54,.24],[0,.14]]),
     coat:lathe([[.20,0],[.22,.08],[.17,.43],[.225,.57],[.21,.65],[.105,.69]]),
@@ -345,17 +345,17 @@ function schoolyard(street,root,k){
 
 function discoveries(street,k){
   const {box,part,oval,rod,sign,ground,timber,stone,glaze}=k,rand=randomGenerator(9504);
-  const cave=ground(street,D.cave.x,D.cave.z),slates=[0x747e73,0x899083,0x9a9986,0x676f6b];
+  const cave=ground(street,D.cave.x,D.cave.z,Math.atan2(-D.cave.x,-D.cave.z)),slates=[0x747e73,0x899083,0x9a9986,0x676f6b];
   for(let i=0;i<5;i++){
     const z=-2+i*.99;
     for(const s of [-1,1]){
-      const rock=part(cave,'rock',s*(2.9+rand()*.28),.95,z,1.12,1.92+rand()*.23,1.1,slates[i%4],stone);
+      const rock=part(cave,'rock',s*(2.9+rand()*.28),.95,z,1.18,1.88+rand()*.2,1.15,slates[i%4],stone);
       rock.rotation.z=s*.19;
     }
-    part(cave,'rock',(rand()-.5)*.51,2.91+rand()*.35,z,3.55,.91,1.39,slates[(i+2)%4],stone);
+    part(cave,'rock',(rand()-.5)*.45,2.78+rand()*.3,z,3.45,.88,1.35,slates[(i+2)%4],stone);
   }
-  for(let i=0;i<4;i++)part(cave,'rock',(i-1.5)*1.5,1.0,2.75,1.35,1.65,1.03,slates[i],stone);
-  for(let i=0;i<13;i++)part(cave,'rock',-1.79+rand()*.94,.10+rand()*.15,-.6+rand()*2.2,.09,.16,.12,
+  for(let i=0;i<4;i++)part(cave,'rock',(i-1.5)*1.5,1.0,-2.75,1.35,1.65,1.03,slates[i],stone);
+  for(let i=0;i<13;i++)part(cave,'rock',-1.79+rand()*.94,.10+rand()*.15,-1.6+rand()*2.2,.09,.16,.12,
     [0x79b9a2,0x799fb1,0xc0d4c2][i%3],glaze);
   const beach=P.beach;
   for(let i=0;i<57;i++){
