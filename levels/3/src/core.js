@@ -209,7 +209,7 @@ export function createWorldData() {
       || distance(p,SHRINE)<35 || distance(p,WORKSHOP)<13
       || distance(p,YOKOCHO_MARKET.templeTop)<16 || distance(p,YOKOCHO_MARKET.center)<20
       || distance(p,PINE_SHRINE.sanctuary)<14 || pathDistance(p, [...PINE_SHRINE.paths, PINE_SHRINE.topPath, SAKURA_HOUSE.stepPath])<5.5
-      || pathDistance(p, [EAST_HIGHLANDS.passRoad])<6.5
+      || pathDistance(p, [EAST_HIGHLANDS.passRoad])<10.5
       ||moonLane
       || BUILDINGS.some((b) => distance(p, b) < 15)) continue;
     const tree = { ...p, y:heightAt(p.x,p.z), radius: .38 + random() * .43,

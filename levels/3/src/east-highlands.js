@@ -70,23 +70,25 @@ export function createEastHighlands(shorePoint,rawHeight){
     {id:'east-fishing-deck',name:'Torii Overlook Deck',x:968,z:182.5,w:6.2,d:5.6,y:66.65,bankZ:190,rampW:2.8,side:-1},
   ];
 
-  // ── 6. KYOTO-STYLED TOWNHOUSES ALONG NORTH & SOUTH RIVER STREETS (copilot-image-d6d6f2, 67a7e8) ──
+  // ── 6. KYOTO-STYLED TOWNHOUSES PACKED ALONG NORTH & SOUTH RIVER PROMENADES (copilot-image-d6d6f2, 67a7e8) ──
   const houses=[];
   const houseNames=[
     'Kiri Tea House','Kamogawa Inn','Momiji Crafts','Kyoto Noodle Parlor',
     'Yatsuhashi Bakery','Cedar Lanterns','Misty Silk Shop','Valley Rice Merchant',
+    'Sora Kimono','Tofu & Yuba','Uji Matcha Room','Takayama Pottery',
     'Highland Sake Hall','River Stone Bath','Sakura Confection','Mountain Map Room',
     'Autumn Timber Guild','Shoji Paperworks','Golden Paddy Mill','Koi Garden Villa',
+    'Gion Spice Stall','Kamo Soba House','Bamboocraft Guild','Evening Lantern Inn',
   ];
-  const northSpecs=[[620,136],[662,136],[685,136],[725,136],[746,136],[786,136],[815,136],[855,136]];
-  const southSpecs=[[620,228],[662,228],[690,228],[728,228],[752,228],[818,228],[856,228],[895,228]];
+  const northSpecs=[604,619,658,673,688,704,720,736,784,800,816,860].map(x=>[x,141]);
+  const southSpecs=[604,619,658,673,688,704,720,736,784,800,816,860].map(x=>[x,221]);
   northSpecs.forEach(([hx,hz],i)=>houses.push({
-    id:`kyoto-n-${i}`,x:hx,z:hz,w:11.6,d:9.2,yaw:0,y:level,
-    open:i%2===0,copperRoof:i%3===0,name:houseNames[i],
+    id:`kyoto-n-${i}`,x:hx,z:hz,w:12.6,d:9.2,yaw:0,y:level,
+    open:i%3===0,copperRoof:i%3===1,name:houseNames[i],
   }));
   southSpecs.forEach(([hx,hz],i)=>houses.push({
-    id:`kyoto-s-${i}`,x:hx,z:hz,w:11.6,d:9.2,yaw:Math.PI,y:level,
-    open:i%2===1,copperRoof:i%3===1,name:houseNames[i+8],
+    id:`kyoto-s-${i}`,x:hx,z:hz,w:12.6,d:9.2,yaw:Math.PI,y:level,
+    open:i%3===1,copperRoof:i%3===2,name:houseNames[i+12],
   }));
 
   // ── 7. GOLDEN RICE PADDIES / FARMLANDS FOR BIKING (copilot-image-d4c219.png) ──
@@ -213,16 +215,16 @@ export function createEastHighlands(shorePoint,rawHeight){
         }
       }
       // Gentle valley borders far outside the road & farmlands
-      if(pz>495)h+=(pz-495)*.16*eastMask;
-      if(pz<-190)h+=(-190-pz)*.20*eastMask;
+      if(pz>530)h+=(pz-530)*.14*eastMask;
+      if(pz<-210)h+=(-210-pz)*.18*eastMask;
     }
-    // Smooth ramp for East Highland Pass Road connecting TERRACE_ROADS[2] -> Highland plateau (x=475..610, z=120..195)
-    if(pz>120&&pz<200){
+    // Smooth wide pass road connecting TERRACE_ROADS[2] -> Highland plateau (x=470..615, z=105..210)
+    if(pz>105&&pz<215){
       for(let i=1;i<passRoad.length;i++){
         const a=passRoad[i-1],b=passRoad[i],dx=b.x-a.x,dz=b.z-a.z,l2=dx*dx+dz*dz||1;
         const t=clamp(((px-a.x)*dx+(pz-a.z)*dz)/l2),d=Math.hypot(px-a.x-t*dx,pz-a.z-t*dz);
-        if(d<12.5&&px>=468&&px<=612){
-          const rw=(1-ease(Math.max(0,d-4.2)/8.3))*ease((roadDistance-4.5)/2.2);
+        if(d<22.0&&px>=468&&px<=618){
+          const rw=(1-ease(Math.max(0,d-4.8)/17.2))*ease((roadDistance-4.5)/2.2);
           h=mix(h,mix(a.y,b.y,t),rw);
         }
       }

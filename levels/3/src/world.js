@@ -144,26 +144,25 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   const ridgePositions=[],ridgeUV=[],ridgeIndices=[],alpineIndices=[],ridgeTints=[],sectors=360,rings=64;
   const woods=new THREE.Color(0x43553f),shale=new THREE.Color(0x55564d),granite=new THREE.Color(0x65665e),slope=new THREE.Color();
   const peaks=[[-2120,-990,760,740],[-1700,-1610,1070,890],[-1340,-1850,820,650],[-1040,-2130,960,760],
-    [1720,-80,440,680],[1920,240,560,740],[1840,580,500,660]];
+    [1760,-220,380,1250],[2100,190,460,1500],[1880,680,410,1300]];
   for(let ring=0;ring<=rings;ring++)for(let i=0;i<=sectors;i++){
     const a=i/sectors*Math.PI*2,ang=a>Math.PI?a-Math.PI*2:a,ca=Math.cos(a),sa=Math.sin(a),t=ring/rings;
     const t1=616/Math.max(Math.abs(ca),Math.abs(sa));
-    const tEast=ca>.08?Math.min(1205/ca,sa>=0?505/Math.max(sa,1e-4):-245/Math.min(sa,-1e-4)):0;
+    const tEast=ca>.08?Math.min(1205/ca,sa>=0?590/Math.max(sa,1e-4):-255/Math.min(sa,-1e-4)):0;
     const edge=Math.max(t1,tEast),farR=Math.max(3000,edge+1600);
     const r=edge+t*(farR-edge),x=ca*r,z=sa*r;
     const boundaryHeight=heightAt(ca*edge,sa*edge);
-    const rvRaw=ang>-0.08&&ang<0.32?clamp(Math.min((ang+0.08)/0.12,(0.32-ang)/0.12),0,1):0;
-    const riverValley=rvRaw*rvRaw*(3-2*rvRaw);
-    const eastZone=ca>0&&ang>-0.35&&ang<0.65;
-    const distant=(eastZone?74:180)+Math.sin(a*7+t*4)*38+Math.cos(a*11-t*7)*22;
+    const ezRaw=ca>0?clamp(Math.min((ang+0.42)/0.18,(0.95-ang)/0.18),0,1):0;
+    const ez=ezRaw*ezRaw*(3-2*ezRaw);
+    const distant=(180+(122-180)*ez)+Math.sin(a*5+t*3)*(1-ez*.5)*35+Math.cos(a*9-t*5)*(1-ez*.5)*22;
     const lift=Math.max(0,...peaks.map(([cx,cz,h,w])=>{
-      const d=clamp(1-Math.hypot((x-cx)*1.13,z-cz)/w,0,1);
-      return eastZone?h*d*d*(3-2*d):h*d;
+      const d=clamp(1-Math.hypot((x-cx)*(ez?.95:1.13),z-cz)/w,0,1);
+      return ez?h*d*d*(3-2*d):h*d;
     }));
-    const strata=Math.sin(x*.028+z*.016)*Math.cos(z*.035)+.45*Math.sin(x*.075-z*.043);
-    const ramp=Math.min(1,t*(eastZone?1.0:3));
-    const y=(boundaryHeight-(ring===0&&eastZone?3:0))*(1-ramp)+distant*ramp+lift+strata*Math.min(45,lift*.17);
-    if(eastZone){
+    const strata=Math.sin(x*.028+z*.016)*Math.cos(z*.035)+(ez?.12:.45)*Math.sin(x*.075-z*.043);
+    const ramp=Math.min(1,t*(ez?4.5:3));
+    const y=boundaryHeight*(1-ramp)+distant*ramp+lift+strata*Math.min(ez?14:45,lift*(ez?.06:.17));
+    if(ez>.5){
       slope.setHex(0x2a4d2c).lerp(new THREE.Color(0x1b3320),clamp(lift/450+strata*.05,0,1)).multiplyScalar(.92+strata*.05);
     }else{
       slope.copy(woods).lerp(shale,clamp((lift-70)/390+strata*.05,0,1))
@@ -172,7 +171,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
     ridgeTints.push(slope.r,slope.g,slope.b);
     ridgePositions.push(x,y-1,z);ridgeUV.push(x/12,z/12);
     if(ring&&i){const stride=sectors+1,n=ring*stride+i;
-      (lift>15||eastZone?alpineIndices:ridgeIndices).push(n-stride-1,n-1,n-stride,n-stride,n-1,n);}
+      (lift>15||ez>.5?alpineIndices:ridgeIndices).push(n-stride-1,n-1,n-stride,n-stride,n-1,n);}
   }
   const ridgeGeometry=new THREE.BufferGeometry();
   ridgeGeometry.setAttribute('position',new THREE.Float32BufferAttribute(ridgePositions,3));
@@ -196,7 +195,8 @@ export async function createScene(canvas, data, onProgress = () => {}) {
        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.82,.88,.93),mSnow);`)
       .replace('#include <tonemapping_fragment>',
       `float altFade=1.-.24*smoothstep(220.,780.,vMtnSite.y);
-       gl_FragColor.rgb=mix(gl_FragColor.rgb,hazeColor,clamp(hazeAmount*altFade,0.,.92));
+       float baseMist=smoothstep(155.,66.,vMtnSite.y)*.55;
+       gl_FragColor.rgb=mix(gl_FragColor.rgb,hazeColor,clamp(hazeAmount*altFade+baseMist,0.,.94));
        #include <tonemapping_fragment>`);
   };
   alpine.customProgramCacheKey=()=>'alpine-seasonal-snow-haze';
@@ -516,7 +516,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   const market=buildMarket(scene,materials,whitePaint,data.streetLamps);
   const animateRidge=buildRidge(scene,materials,whitePaint,warmWindows,data.trees.filter(t=>t.autumn),ribbon);
   const ruralWorld=buildRuralWorld(scene,materials);
-  const eastCampusWorld=buildEastCampusWorld(scene,materials,whitePaint,ribbon);
+  const eastCampusWorld=buildEastCampusWorld(scene,materials,whitePaint,ribbon,leaf);
   const eastHighlandsWorld=buildEastHighlandsWorld(scene,materials,whitePaint,ribbon,leaf,glowMap);
   const {streetLights,lampGroup,animateStreetLighting}=buildStreetLighting(scene,data.streetLamps,materials,glowMap,[...market.emitters,...ruralWorld.emitters]);
   const polesMesh=ruralWorld.root.getObjectByName('rural-utility-poles');

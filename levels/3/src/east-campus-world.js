@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   EAST_CAMPUS, EAST_STREAM, HIGH_SCHOOL, SAKURA_HOUSE,
-  LANTERN_MARKET, YOKOCHO_MARKET, WATER_LEVEL, heightAt, walkHeightAt,
+  LANTERN_MARKET, YOKOCHO_MARKET, TERRAIN_STEP, WATER_LEVEL, heightAt, walkHeightAt,
   shorePoint, marketArc, randomGenerator, distance,
 } from './geography.js';
 import { frame, piece, batch } from './landmark-mesh.js';
@@ -30,7 +30,7 @@ function stairMesh(parent, a, b, width, steps, riserMat, treadMat, railMat) {
   }
 }
 
-export function buildEastCampusWorld(scene, materials, plaster, ribbon) {
+export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageTex) {
   const random = randomGenerator(62917);
   const root = frame(scene);
   root.name = 'stillwater-east-and-campus';
@@ -139,221 +139,334 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon) {
   const darkIron = new THREE.MeshStandardMaterial({ color: 0x262a2e, roughness: .62, metalness: .5 });
   const chalkMat = new THREE.MeshStandardMaterial({ color: 0xf4efe4, roughness: .9 });
   const sakuraMat = new THREE.MeshStandardMaterial({ color: 0xf5a9c0, emissive: 0x4b1d2b, emissiveIntensity: .14, roughness: .85 });
+  const deciduousTex = (hue1, hue2, leafCol1, leafCol2) => canvasTexture(256, (ctx, s) => {
+    ctx.strokeStyle = '#3b281c'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(s / 2, s * .95); ctx.lineTo(s / 2, s * .35);
+    ctx.moveTo(s / 2, s * .58); ctx.lineTo(s * .24, s * .32);
+    ctx.moveTo(s / 2, s * .52); ctx.lineTo(s * .76, s * .28); ctx.stroke();
+    for (let i = 0; i < 420; i++) {
+      const a = random() * pi * 2, r = Math.sqrt(random()) * s * .36;
+      const x = s / 2 + Math.cos(a) * r * 1.15, y = s * .40 + Math.sin(a) * r * .85;
+      ctx.fillStyle = i % 3 ? leafCol1 : leafCol2;
+      ctx.beginPath(); ctx.ellipse(x, y, 4 + random() * 6, 3 + random() * 5, a, 0, pi * 2); ctx.fill();
+    }
+  });
+  const sakuraLeafMat = new THREE.MeshStandardMaterial({ map: deciduousTex(0, 0, '#f5a9c0', '#fce0ea'), alphaTest: .35, side: THREE.DoubleSide, roughness: .9, emissive: 0x3b1824, emissiveIntensity: .14 });
+  const greenLeafMat = new THREE.MeshStandardMaterial({ map: deciduousTex(0, 0, '#446539', '#61824a'), alphaTest: .35, side: THREE.DoubleSide, roughness: .9, emissive: 0x101c10, emissiveIntensity: .12 });
+  const shoeRackTex = canvasTexture(256, (ctx, s) => {
+    ctx.fillStyle = '#755033'; ctx.fillRect(0, 0, s, s);
+    for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) {
+      const x = c * (s / 6) + 4, y = r * (s / 6) + 4, cw = s / 6 - 8, ch = s / 6 - 8;
+      ctx.fillStyle = '#332114'; ctx.fillRect(x, y, cw, ch);
+      if ((r + c) % 3 !== 0) {
+        ctx.fillStyle = (r + c) % 2 ? '#eef0f5' : '#4a7ab0';
+        ctx.fillRect(x + 4, y + ch - 11, cw * .38, 9);
+        ctx.fillRect(x + cw * .54, y + ch - 11, cw * .38, 9);
+      }
+    }
+  });
+  const shoeRackMat = new THREE.MeshStandardMaterial({ map: shoeRackTex, roughness: .76 });
   const bambooMat = new THREE.MeshStandardMaterial({ color: 0x628043, roughness: .76 });
   const mossyMat = materials.rock.clone(); mossyMat.color.set(0x636b5c);
 
-  // ── 1. STILLWATER HIGH SCHOOL ──
+  const naturalTree = (p, x, y, z, mat, s = 1) => {
+    const g = frame(p, x, y, z); g.scale.setScalar(s);
+    piece(g, cyl, materials.bark, 0, 1.4, 0, .20, 2.8, .20);
+    for (let i = 0; i < 4; i++) {
+      const card = piece(g, plane, mat, 0, 3.6 + (i % 2) * .3, 0, 5.4, 5.4, 1);
+      card.rotation.y = i * pi / 4;
+    }
+  };
+
+  // ── 1. HUGE STILLWATER HIGH SCHOOL (48m Wing + Genkan Shoe Rack Hall + 46m Corridor + Classrooms + Huge Gym) ──
   const hs = HIGH_SCHOOL;
+  const schoolDrive = ribbon(hs.entryPath.slice(0, 3), 12.0, materials.asphalt, .04);
+  schoolDrive.name = 'high-school-driveway';
   const schoolGroup = frame(root, hs.x, hs.level, hs.z, hs.yaw);
   schoolGroup.name = 'stillwater-high-school';
 
-  // Campus courtyard apron & dirt sports baseball field
-  block(schoolGroup, concrete, 0, .02, -5.0, 48.0, .14, 42.0);
-  block(schoolGroup, dirtMat, -6.5, .09, 4.6, 31.0, .06, 19.2);
-  // Crisp chalk baseball diamond & home plate
-  for (const [bx, bz] of [[-19.5, 11.8], [-12.5, 11.8], [-12.5, 4.8], [-19.5, 4.8]]) {
-    block(schoolGroup, chalkMat, bx, .15, bz, .56, .04, .56);
+  // Gate pillars welcoming visitors at the driveway top (v = 18.0)
+  for (const gx of [-6.8, 6.8]) {
+    block(schoolGroup, concrete, gx, 1.35, 18.0, 1.1, 2.7, 1.1, 0x9e8c78);
+    block(schoolGroup, shojiMat, gx, 2.8, 18.0, .7, .4, .7);
   }
-  rod(schoolGroup, [-19.5, .14, 11.8], [-12.5, .14, 11.8], .08, chalkMat);
-  rod(schoolGroup, [-19.5, .14, 11.8], [-19.5, .14, 4.8], .08, chalkMat);
-  rod(schoolGroup, [-12.5, .14, 11.8], [-12.5, .14, 4.8], .08, chalkMat);
-  rod(schoolGroup, [-19.5, .14, 4.8], [-12.5, .14, 4.8], .08, chalkMat);
-  block(schoolGroup, chalkMat, -16.0, .15, 8.3, 1.5, .04, 1.5);
+  const gateSign = new THREE.MeshStandardMaterial({ map: signTexture('STILLWATER HIGH', 'PUBLIC SCHOOL', '#1d2d2c', '#f4e3be', 3.4), roughness: .72 });
+  const gsMesh = piece(schoolGroup, plane, gateSign, -6.8, 1.5, 18.6, 1.9, .58, 1);
+  gsMesh.name = 'school-gate-plaque';
 
-  // Backstop net fences (corner u=-22.2 & v=14.2 keeping front walkway u=-12..+12 open!)
-  const f1 = piece(schoolGroup, plane, netMat, -22.2, 1.9, 7.5, 13.0, 3.6, 1); f1.rotation.y = pi / 2;
-  const f2 = piece(schoolGroup, plane, netMat, -17.4, 1.9, 14.2, 9.8, 3.6, 1);
-  for (const [px, pz] of [[-22.2, 1.0], [-22.2, 7.5], [-22.2, 14.2], [-17.4, 14.2], [-12.5, 14.2]]) {
-    piece(schoolGroup, cyl, darkIron, px, 1.9, pz, .07, 3.8, .07);
+  // Wide Campus Apron grounded deeply into plateau (zero overhanging thin-air slab!) & Sports Baseball Ground
+  block(schoolGroup, concrete, 7.5, -.72, -4.5, 72.0, 1.6, 50.0);
+  block(schoolGroup, dirtMat, -4.5, .09, 9.2, 42.0, .06, 17.5);
+  for (const [bx, bz] of [[-22.5, 15.6], [-13.5, 15.6], [-13.5, 6.6], [-22.5, 6.6]]) {
+    block(schoolGroup, chalkMat, bx, .15, bz, .6, .04, .6);
   }
-  // Floodlight towers
-  for (const [fx, fz] of [[-21.2, 13.6], [11.5, 13.6]]) {
-    piece(schoolGroup, cyl, darkIron, fx, 5.5, fz, .14, 11.0, .14);
-    block(schoolGroup, darkIron, fx, 10.9, fz, 1.8, .7, .4);
-    block(schoolGroup, shojiMat, fx, 10.9, fz - .22, 1.5, .5, .08);
+  rod(schoolGroup, [-22.5, .14, 15.6], [-13.5, .14, 15.6], .09, chalkMat);
+  rod(schoolGroup, [-22.5, .14, 15.6], [-22.5, .14, 6.6], .09, chalkMat);
+  rod(schoolGroup, [-13.5, .14, 15.6], [-13.5, .14, 6.6], .09, chalkMat);
+  rod(schoolGroup, [-22.5, .14, 6.6], [-13.5, .14, 6.6], .09, chalkMat);
+  block(schoolGroup, chalkMat, -18.0, .15, 11.1, 1.6, .04, 1.6);
+
+  // Backstop net corner + Floodlights
+  const f1 = piece(schoolGroup, plane, netMat, -26.5, 1.95, 10.0, 14.0, 3.8, 1); f1.rotation.y = pi / 2;
+  const f2 = piece(schoolGroup, plane, netMat, -20.5, 1.95, 17.2, 12.2, 3.8, 1);
+  for (const [px, pz] of [[-26.5, 3.0], [-26.5, 10.0], [-26.5, 17.2], [-20.5, 17.2], [-14.4, 17.2]]) {
+    piece(schoolGroup, cyl, darkIron, px, 2.0, pz, .08, 4.0, .08);
+  }
+  for (const [fx, fz] of [[-25.5, 16.6], [22.0, 16.6]]) {
+    piece(schoolGroup, cyl, darkIron, fx, 6.0, fz, .16, 12.0, .16);
+    block(schoolGroup, darkIron, fx, 11.9, fz, 2.0, .75, .4);
+    block(schoolGroup, shojiMat, fx, 11.9, fz - .22, 1.6, .52, .08);
   }
 
-  // Main 2-Story School Classroom Building (u: -20..+8, v: -15.5..-6.5, height 7.1m flush below 7.4m walkable rooftop!)
-  block(schoolGroup, schoolWallMat, -20.0, 3.55, -11.0, .4, 7.1, 9.2);
-  block(schoolGroup, schoolWallMat, 8.0, 3.55, -11.0, .4, 7.1, 9.2);
-  block(schoolGroup, schoolWallMat, -6.0, 3.55, -15.5, 28.4, 7.1, .4);
-  // 1F pierced front walls (openings at u = -12 and u = +1)
-  block(schoolGroup, schoolWallMat, -16.8, 1.8, -6.5, 6.4, 3.6, .4);
-  block(schoolGroup, schoolWallMat, -5.5, 1.8, -6.5, 9.8, 3.6, .4);
-  block(schoolGroup, schoolWallMat, 5.3, 1.8, -6.5, 5.4, 3.6, .4);
-  // Upper 2F front facade & full window ribbons
-  block(schoolGroup, schoolWallMat, -6.0, 5.35, -6.5, 28.4, 3.5, .4);
-  block(schoolGroup, schoolWinMat, -6.0, 5.2, -6.28, 26.4, 1.65, .08);
-  block(schoolGroup, schoolWinMat, -6.0, 5.2, -15.72, 26.4, 1.65, .08);
-  block(schoolGroup, schoolWinMat, -16.8, 1.9, -6.28, 4.4, 1.6, .08);
-  block(schoolGroup, schoolWinMat, -5.5, 1.9, -6.28, 7.6, 1.6, .08);
-  block(schoolGroup, schoolWinMat, 5.3, 1.9, -6.28, 3.4, 1.6, .08);
-  // Concrete entrance porticos + school signboard
-  for (const ex of [-12.0, 1.0]) {
-    block(schoolGroup, concrete, ex, 3.15, -5.6, 4.0, .25, 1.8);
-    for (const sx of [-1.7, 1.7]) piece(schoolGroup, cyl, concrete, ex + sx, 1.6, -4.9, .14, 3.2, .14);
+  // Huge 3-Story Main School Building (48m wide: u=-24..+24, v=-22..-5, 13.4m tall!)
+  block(schoolGroup, schoolWallMat, -24.0, 6.7, -13.5, .45, 13.4, 17.4);
+  block(schoolGroup, schoolWallMat, 24.0, 6.7, -13.5, .45, 13.4, 17.4);
+  block(schoolGroup, schoolWallMat, 0, 6.7, -22.0, 48.4, 13.4, .45);
+  // 1F–3F front walls flanking wide 10.6m opening into Entrance Hall
+  block(schoolGroup, schoolWallMat, -14.65, 6.7, -5.0, 18.7, 13.4, .45);
+  block(schoolGroup, schoolWallMat, 14.65, 6.7, -5.0, 18.7, 13.4, .45);
+  block(schoolGroup, schoolWallMat, 0, 9.0, -5.0, 10.8, 8.8, .45); // upper 2F-3F center span above Genkan!
+  // 3 Full Window Bands across 1F, 2F & 3F (exterior + corridor sunlit glass!)
+  for (const fy of [2.1, 6.1, 10.4]) {
+    block(schoolGroup, schoolWinMat, -15.0, fy, -4.74, 16.5, 2.1, .08);
+    block(schoolGroup, schoolWinMat, 15.0, fy, -4.74, 16.5, 2.1, .08);
+    block(schoolGroup, schoolWinMat, 0, fy, -22.25, 44.0, 2.1, .08);
   }
-  const hsSign = new THREE.MeshStandardMaterial({ map: signTexture('STILLWATER HIGH', 'LAKESIDE CAMPUS', '#203b39', '#f6e7c2', 4.5), roughness: .72 });
-  piece(schoolGroup, plane, hsSign, -5.5, 3.45, -6.22, 4.6, 1.0, 1);
-  // School roof slab + 1F ceiling (at y=7.1m cleanly beneath 7.4m rooftop overlook terrace!)
-  block(schoolGroup, concrete, -6.0, 7.1, -11.0, 28.8, .30, 9.6);
-  block(schoolGroup, concrete, -6.0, 3.6, -11.0, 27.8, .22, 8.8);
-  // 1F Tiled floor, interior corridor divider & 2 furnished classrooms!
-  block(schoolGroup, concrete, -6.0, .12, -11.0, 27.6, .12, 8.8, 0xd4ccb8);
-  block(schoolGroup, schoolWallMat, -16.8, 1.75, -10.8, 6.4, 3.4, .3);
-  block(schoolGroup, schoolWallMat, -5.5, 1.75, -10.8, 9.8, 3.4, .3);
-  block(schoolGroup, schoolWallMat, 5.3, 1.75, -10.8, 5.4, 3.4, .3);
-  block(schoolGroup, schoolWallMat, -4.0, 1.75, -13.15, .3, 3.4, 4.7);
-  // Classroom chalkboards & desk clusters
-  for (const bx of [-12.0, 1.5]) block(schoolGroup, solid, bx, 1.9, -15.25, 4.2, 1.35, .12, 0x244734);
-  for (const [cx, cz] of [[-16.5, -13.6], [-8.5, -13.6], [3.5, -13.6]]) {
-    for (const dx of [-.6, .6]) {
-      block(schoolGroup, warmWood, cx + dx, .72, cz, .72, .06, .52);
-      block(schoolGroup, darkIron, cx + dx, .36, cz, .62, .7, .44);
+  for (const fy of [6.1, 10.4]) block(schoolGroup, schoolWinMat, 0, fy, -4.74, 11.0, 2.1, .08);
+  // Vertical concrete pilasters & roof slab
+  for (let px = -24; px <= 24; px += 8) block(schoolGroup, concrete, px, 6.7, -4.7, .55, 13.4, .55);
+  block(schoolGroup, concrete, 0, 13.45, -13.5, 49.4, .4, 18.2);
+  block(schoolGroup, concrete, 0, 4.4, -13.5, 47.6, .24, 16.8);
+
+  // Grand Projecting Entrance Hall (Genkan: u=-7.5..+7.5, v=-5..+0.5) + Japanese Shoe Racks (Getabako)!
+  block(schoolGroup, schoolWallMat, -7.5, 2.3, -2.25, .4, 4.6, 5.8);
+  block(schoolGroup, schoolWallMat, 7.5, 2.3, -2.25, .4, 4.6, 5.8);
+  block(schoolGroup, schoolWallMat, -4.9, 2.3, .5, 5.2, 4.6, .4);
+  block(schoolGroup, schoolWallMat, 4.9, 2.3, .5, 5.2, 4.6, .4);
+  block(schoolGroup, schoolWallMat, 0, 3.9, .5, 4.8, 1.4, .4); // doorway header
+  block(schoolGroup, concrete, 0, 4.75, -2.0, 16.2, .35, 6.8); // wide entrance portico canopy
+  block(schoolGroup, concrete, 0, .09, -2.2, 14.8, .12, 5.4, 0xcac3b3); // polished terrazzo genkan floor
+  const hsSign = new THREE.MeshStandardMaterial({ map: signTexture('STILLWATER HIGH SCHOOL', 'MAIN ENTRANCE HALL', '#1f3633', '#f6e7c2', 5.0), roughness: .72 });
+  piece(schoolGroup, plane, hsSign, 0, 4.15, .74, 5.6, 1.1, 1);
+  // Left & Right Japanese Wooden Shoe Racks (Getabako) + lobby ceiling lights!
+  for (const sx of [-5.6, 5.6]) {
+    block(schoolGroup, warmWood, sx, .85, -2.2, 2.5, 1.65, 3.3);
+    const face = piece(schoolGroup, plane, shoeRackMat, sx + (sx < 0 ? 1.27 : -1.27), .85, -2.2, 3.2, 1.55, 1);
+    face.rotation.y = sx < 0 ? pi / 2 : -pi / 2;
+  }
+  block(schoolGroup, shojiMat, 0, 4.3, -2.2, 2.8, .12, 3.2);
+
+  // 46m Sunlit Interior Corridor (u=-23.5..+23.5, v=-10.2..-5.2) + 3 Large Furnished Classrooms (full 4.4m walls meeting clean ceiling!)
+  const whiteCeilMat = new THREE.MeshStandardMaterial({ color: 0xf0ede6, roughness: .85 });
+  block(schoolGroup, warmWood, 0, .10, -13.5, 47.4, .12, 16.8, 0xb88f60);
+  block(schoolGroup, whiteCeilMat, 0, 4.28, -13.5, 47.4, .08, 16.8);
+  block(schoolGroup, whiteCeilMat, 0, 4.28, -2.2, 14.8, .08, 5.4);
+  block(schoolGroup, schoolWallMat, -20.9, 2.2, -10.2, 6.2, 4.4, .32);
+  block(schoolGroup, schoolWallMat, -8.0, 2.2, -10.2, 12.6, 4.4, .32);
+  block(schoolGroup, schoolWallMat, 8.0, 2.2, -10.2, 12.6, 4.4, .32);
+  block(schoolGroup, schoolWallMat, 20.9, 2.2, -10.2, 6.2, 4.4, .32);
+  for (const du of [-16, 0, 16]) block(schoolGroup, schoolWallMat, du, 3.65, -10.2, 3.6, 1.5, .32); // clean doorway lintels
+  block(schoolGroup, schoolWallMat, -8.0, 2.2, -16.1, .32, 4.4, 11.6);
+  block(schoolGroup, schoolWallMat, 8.0, 2.2, -16.1, .32, 4.4, 11.6);
+  // Corridor ceiling light bars & lockers
+  for (let lu = -20; lu <= 20; lu += 8) block(schoolGroup, shojiMat, lu, 4.22, -7.6, 3.4, .06, .55);
+  for (let lu = -21; lu <= -13; lu += 1.0) block(schoolGroup, slate, lu, .95, -5.6, .85, 1.85, .5, 0x7b8c94);
+  for (let lu = 13; lu <= 21; lu += 1.0) block(schoolGroup, slate, lu, .95, -5.6, .85, 1.85, .5, 0x7b8c94);
+  // 3 Classrooms: green chalkboards, teacher podiums & 3x3 desk clusters
+  for (const cu of [-16, 0, 16]) {
+    block(schoolGroup, warmWood, cu, 1.95, -21.82, 6.5, 1.72, .08);
+    block(schoolGroup, solid, cu, 1.95, -21.74, 6.2, 1.5, .10, 0x224833);
+    block(schoolGroup, warmWood, cu, .55, -19.8, 1.8, .9, .8);
+    for (const du of [-3.6, 3.6]) for (const dv of [-17.4, -15.8, -14.2]) {
+      block(schoolGroup, warmWood, cu + du, .72, dv, 1.8, .07, .62);
+      block(schoolGroup, darkIron, cu + du, .36, dv, 1.6, .7, .52);
     }
+    block(schoolGroup, shojiMat, cu, 4.18, -16.0, 3.8, .08, 1.2);
   }
-  // School lockers along corridor
-  for (let lx = -18.5; lx <= -14.5; lx += .85) block(schoolGroup, slate, lx, .95, -7.0, .75, 1.85, .5, 0x7a8a92);
 
-  // Walkable School Rooftop Terrace Wing behind 1F hall (u: -14..+12.4, v: -21.5..-16.0, y = +7.4)
-  const rY = 7.4;
-  block(schoolGroup, concrete, -.8, rY - .22, -18.75, 26.8, .44, 5.8);
-  block(schoolGroup, concrete, -.8, rY / 2 - .2, -18.75, 26.2, rY, 5.4);
-  // Parapets, penthouse & rooftop beige water tanks (matching reference)
-  block(schoolGroup, concrete, -14.0, rY + .62, -18.75, .28, 1.25, 5.6);
-  block(schoolGroup, concrete, -.8, rY + .62, -21.4, 26.6, 1.25, .28);
-  block(schoolGroup, concrete, 12.35, rY + .62, -18.75, .28, 1.25, 5.6);
-  block(schoolGroup, concrete, -4.0, rY + .62, -16.1, 20.0, 1.25, .28);
-  block(schoolGroup, schoolWallMat, 2.5, rY + 1.25, -19.2, 4.2, 2.5, 2.2);
-  block(schoolGroup, slate, 2.5, rY + 2.55, -19.2, 4.5, .22, 2.5);
-  for (const tx of [-9.3, -7.7]) {
-    block(schoolGroup, concrete, tx, rY + .35, -19.0, 1.3, .7, 2.0);
-    block(schoolGroup, solid, tx, rY + 1.45, -19.0, 1.35, 1.6, 1.9, 0xd4ba8a);
+  // 3F Walkable Rooftop Terrace Wing behind building (v=-28.5..-22.2, y=+13.4 flush with school roof!)
+  const rY = 13.4;
+  block(schoolGroup, concrete, 2.4, rY - .22, -25.35, 49.0, .44, 6.6);
+  block(schoolGroup, concrete, 2.4, rY / 2 - .2, -25.35, 48.2, rY, 6.0);
+  block(schoolGroup, concrete, -22.0, rY + .65, -25.35, .28, 1.3, 6.4);
+  block(schoolGroup, concrete, 2.4, rY + .65, -28.4, 48.8, 1.3, .28);
+  block(schoolGroup, concrete, 26.7, rY + .65, -25.35, .28, 1.3, 6.4);
+  block(schoolGroup, concrete, -.5, rY + .65, -22.3, 43.0, 1.3, .28);
+  block(schoolGroup, schoolWallMat, 6.0, rY + 1.4, -25.6, 5.0, 2.8, 2.6);
+  block(schoolGroup, slate, 6.0, rY + 2.9, -25.6, 5.4, .24, 2.9);
+  for (const tx of [-13.0, -11.0]) {
+    block(schoolGroup, concrete, tx, rY + .4, -25.5, 1.5, .8, 2.4);
+    block(schoolGroup, solid, tx, rY + 1.6, -25.5, 1.55, 1.7, 2.3, 0xd4ba8a);
   }
-  // School Exterior Staircase & Front Road Staircase
   stairMesh(root, hs.stair.a, hs.stair.b, hs.stair.width, hs.stair.steps, concrete, concrete, darkIron);
-  stairMesh(root, hs.steps.a, hs.steps.b, hs.steps.width, hs.steps.steps, concrete, concrete, darkIron);
 
-  // Curved-Roof Basketball Gymnasium (u: +13.2..+23.8, v: -14.5..+1.5)
-  block(schoolGroup, courtMat, 18.5, .10, -6.5, 10.4, .08, 15.8);
-  block(schoolGroup, schoolWallMat, 23.8, 3.4, -6.5, .4, 6.8, 16.2);
-  block(schoolGroup, schoolWallMat, 18.5, 3.4, -14.5, 10.8, 6.8, .4);
-  block(schoolGroup, schoolWallMat, 18.5, 3.4, 1.5, 10.8, 6.8, .4);
-  block(schoolGroup, schoolWallMat, 13.2, 3.4, -10.1, .4, 6.8, 8.8);
-  block(schoolGroup, schoolWallMat, 13.2, 3.4, .2, .4, 6.8, 2.8);
-  block(schoolGroup, schoolWallMat, 13.2, 5.2, -3.5, .4, 3.2, 4.6); // lintel over wide gym door
-  // Clerestory windows & arched barrel vault roof
-  for (const gx of [12.95, 24.05]) block(schoolGroup, schoolWinMat, gx, 5.4, -6.5, .08, 1.4, 14.0);
+  // Huge Curved-Roof Basketball Gymnasium (u=+28.5..+43.5, v=-18..+4, 15m x 22m!)
+  block(schoolGroup, courtMat, 36.0, .10, -7.0, 14.6, .08, 21.6);
+  block(schoolGroup, schoolWallMat, 43.5, 4.1, -7.0, .45, 8.2, 22.2);
+  block(schoolGroup, schoolWallMat, 36.0, 4.1, -18.0, 15.4, 8.2, .45);
+  block(schoolGroup, schoolWallMat, 36.0, 4.1, 4.0, 15.4, 8.2, .45);
+  block(schoolGroup, schoolWallMat, 28.5, 4.1, -11.2, .45, 8.2, 13.6);
+  block(schoolGroup, schoolWallMat, 28.5, 4.1, 1.9, .45, 8.2, 4.2);
+  block(schoolGroup, schoolWallMat, 28.5, 6.2, -2.3, .45, 4.0, 4.6);
+  for (const gx of [28.25, 43.75]) block(schoolGroup, schoolWinMat, gx, 6.4, -7.0, .08, 1.6, 18.0);
   const archShape = new THREE.Shape();
-  archShape.absarc(0, 0, 5.6, 0, pi, false);
-  archShape.absarc(0, 0, 5.25, pi, 0, true);
-  const vaultGeo = new THREE.ExtrudeGeometry(archShape, { depth: 16.8, bevelEnabled: false, curveSegments: 16 });
-  vaultGeo.translate(0, 0, -8.4);
+  archShape.absarc(0, 0, 7.8, 0, pi, false);
+  archShape.absarc(0, 0, 7.45, pi, 0, true);
+  const vaultGeo = new THREE.ExtrudeGeometry(archShape, { depth: 23.0, bevelEnabled: false, curveSegments: 18 });
+  vaultGeo.translate(0, 0, -11.5);
   const vault = new THREE.Mesh(vaultGeo, kawaraMat);
-  vault.position.set(18.5, 6.7, -6.5);
-  vault.scale.set(1.04, .48, 1);
+  vault.position.set(36.0, 8.1, -7.0);
+  vault.scale.set(1.03, .46, 1);
   schoolGroup.add(vault);
   const gableFill = new THREE.Shape();
-  gableFill.absarc(0, 0, 5.35, 0, pi, false);
+  gableFill.absarc(0, 0, 7.5, 0, pi, false);
   gableFill.closePath();
-  const gableCap = new THREE.ExtrudeGeometry(gableFill, { depth: .36, bevelEnabled: false, curveSegments: 16 });
-  gableCap.translate(0, 0, -.18);
-  for (const gz of [-14.5, 1.5]) {
+  const gableCap = new THREE.ExtrudeGeometry(gableFill, { depth: .42, bevelEnabled: false, curveSegments: 18 });
+  gableCap.translate(0, 0, -.21);
+  for (const gz of [-18.0, 4.0]) {
     const cap = new THREE.Mesh(gableCap, schoolWallMat);
-    cap.position.set(18.5, 6.7, gz);
-    cap.scale.set(1.0, .48, 1);
+    cap.position.set(36.0, 8.1, gz);
+    cap.scale.set(1.0, .46, 1);
     schoolGroup.add(cap);
   }
-  // Basketball hoops inside gym
-  for (const hz of [-13.4, .4]) {
+  for (const hz of [-16.6, 2.6]) {
     const dir = hz < 0 ? 1 : -1;
-    piece(schoolGroup, cyl, darkIron, 18.5, 1.8, hz, .11, 3.6, .11);
-    block(schoolGroup, chalkMat, 18.5, 3.25, hz + dir * .45, 1.6, 1.0, .08);
-    piece(schoolGroup, new THREE.TorusGeometry(.26, .035, 6, 14), solid, 18.5, 2.95, hz + dir * .85, 1, 1, 1, 0xc84c28).rotation.x = pi / 2;
+    piece(schoolGroup, cyl, darkIron, 36.0, 1.9, hz, .12, 3.8, .12);
+    block(schoolGroup, chalkMat, 36.0, 3.45, hz + dir * .48, 1.8, 1.1, .08);
+    piece(schoolGroup, new THREE.TorusGeometry(.28, .038, 6, 14), solid, 36.0, 3.1, hz + dir * .9, 1, 1, 1, 0xc84c28).rotation.x = pi / 2;
   }
-  // Campus perimeter cypress trees (just outside south walkway)
-  for (const cx of [-21.0, -14.0, -6.0, 6.0, 14.0, 21.0]) {
-    piece(schoolGroup, cyl, materials.bark, cx, 2.2, 15.6, .18, 4.4, .18);
-    piece(schoolGroup, new THREE.ConeGeometry(1.1, 5.8, 8), solid, cx, 5.8, 15.6, 1, 1, 1, 0x3b5834);
+  // Real foliage campus trees (NO plastic cones!)
+  for (const [cx, cz, m, s] of [[-24, 18.2, greenLeafMat, 1.1], [-12, 18.2, sakuraLeafMat, 1.05], [12, 18.2, sakuraLeafMat, 1.05], [24, 18.2, greenLeafMat, 1.1], [38, 8.5, greenLeafMat, 1.15]]) {
+    naturalTree(schoolGroup, cx, 0, cz, m, s);
   }
   batch(schoolGroup);
 
-  // ── 2. EAST STREAM + 2-TIER STEPPED WATERFALL + TRADITIONAL JAPANESE SAKURA HOUSE ──
+  // ── 2. EAST STREAM + 2-TIER STEPPED WATERFALL + STONE CULVERTS + BRIDGES + SAKURA VILLA ──
   const eastGroup = frame(root);
   eastGroup.name = 'east-stream-and-sakura-house';
   const esPts = EAST_STREAM.points;
-  // Build East Stream water ribbon & animated waterfall plunge sheets
-  const wFlow = ribbon(esPts, 4.4, waterMat, .06);
-  wFlow.name = 'east-stream-water';
+
+  // Build East Stream 3D water mesh directly from esPts (x, p.y, z) — exact West-Stream architecture so water goes UNDER roads cleanly!
+  const esPos = [], esUV = [], esIdx = [], esTint = [];
+  let esAlong = 0;
+  for (let i = 0; i < esPts.length; i++) {
+    const p = esPts[i], a = esPts[Math.max(0, i - 1)], b = esPts[Math.min(esPts.length - 1, i + 1)];
+    const d = distance(a, b) || 1, nx = (b.z - a.z) / d, nz = (a.x - b.x) / d;
+    const width = (i >= 14 && i <= 16) ? 4.8 : (p.s < 0 ? 4.0 : 2.35);
+    if (i) esAlong += Math.hypot(distance(p, a), p.y - a.y);
+    const fall = i > 0 && a.y - p.y > distance(a, p) * .55;
+    for (const side of [-1, 1]) {
+      esPos.push(p.x + nx * width * side, p.y, p.z + nz * width * side);
+      esUV.push((side + 1) / 2, esAlong / 4.0);
+      esTint.push(...(fall ? [1, 1, 1] : [.38, .72, .78]));
+    }
+    if (i) { const k = i * 2; esIdx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
+  }
+  const esGeo = new THREE.BufferGeometry();
+  esGeo.setAttribute('position', new THREE.Float32BufferAttribute(esPos, 3));
+  esGeo.setAttribute('uv', new THREE.Float32BufferAttribute(esUV, 2));
+  esGeo.setAttribute('color', new THREE.Float32BufferAttribute(esTint, 3));
+  esGeo.setIndex(esIdx); esGeo.computeVertexNormals();
+  const esWaterMat = new THREE.MeshStandardMaterial({
+    map: waterTex, emissiveMap: waterTex, emissive: 0x387886, emissiveIntensity: .42,
+    roughness: .22, metalness: .10, vertexColors: true, side: THREE.DoubleSide,
+  });
+  const wFlow = new THREE.Mesh(esGeo, esWaterMat);
+  wFlow.name = 'east-stream-water'; wFlow.receiveShadow = true;
   eastGroup.add(wFlow);
 
-  // Tier 1 & Tier 2 stepped waterfall rock cliff drops, frothy cascade curtains & mist basins
-  const wfTiers = [
-    { top: esPts[2], bot: esPts[3] },
-    { top: esPts[4], bot: esPts[5] },
-  ];
-  const rockGeo = new THREE.IcosahedronGeometry(1, 1);
-  const darkRockMat = materials.rock.clone(); darkRockMat.color.set(0x3a4044);
-  for (const { top, bot } of wfTiers) {
-    const mx = (top.x + bot.x) / 2, mz = (top.z + bot.z) / 2, yaw = Math.atan2(bot.x - top.x, bot.z - top.z);
-    const dy = top.y - bot.y, dz = distance(top, bot);
-    const fg = frame(eastGroup, mx, (top.y + bot.y) / 2, mz, yaw);
-    // Dark wet rock step cliff + continuous luminous cascading foam sheet spilling forward across all 3 ledges
-    for (let step = 0; step < 3; step++) {
-      const sy = (1 - step) * (dy * .31), sz = (step - 1) * (dz * .31);
-      block(fg, darkRockMat, 0, sy - .8, sz - .35, 5.8, dy * .42, dz * .42);
-      const sheet = block(fg, foamMat, 0, sy + .25, sz + .65, 4.6, .32, dz * .54 + 1.3);
-      sheet.rotation.x = Math.atan2(dy, dz) + .05;
-    }
-    oval(fg, foamMat, 0, -dy / 2 + .22, dz / 2 + .8, 4.8, .48, 3.4);
-    // Natural mossy granite boulders anchored directly onto the actual ground slope (never floating!)
-    const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
-    for (const s of [-1, 1]) {
-      for (let r = 0; r < 5; r++) {
-        const lx = s * (2.9 + (r % 2) * .75), lz = (r - 2) * (dz * .25);
-        const wx = mx + lx * cosY + lz * sinY, wz = mz - lx * sinY + lz * cosY;
-        const wy = heightAt(wx, wz);
-        const rb = piece(eastGroup, rockGeo, mossyMat, wx, wy + .15, wz, 1.45 + random() * .65, .85 + random() * .4, 1.55 + random() * .65);
-        rb.rotation.set((random() - .5) * .25, random() * pi, (random() - .5) * .25);
+  // Craggy wet rock skin on steep waterfall drops (exact terrain triangles, zero floating boxes!)
+  {
+    const wfCenter = shorePoint(0.41, 168), cragPos = [], cragUV = [];
+    for (let x = wfCenter.x - 16; x < wfCenter.x + 16; x += TERRAIN_STEP) {
+      for (let z = wfCenter.z - 22; z < wfCenter.z + 22; z += TERRAIN_STEP) {
+        for (const tri of [[[x, z], [x, z + TERRAIN_STEP], [x + TERRAIN_STEP, z]], [[x + TERRAIN_STEP, z], [x, z + TERRAIN_STEP], [x + TERRAIN_STEP, z + TERRAIN_STEP]]]) {
+          const pts = tri.map(([xx, zz]) => [xx, heightAt(xx, zz) + .04, zz]), ys = pts.map(q => q[1]);
+          if (Math.max(...ys) - Math.min(...ys) < .92) continue;
+          for (const q of pts) { cragPos.push(...q); cragUV.push((q[0] + q[2] * .7) / 3.6, q[1] / 3.6); }
+        }
       }
     }
+    if (cragPos.length) {
+      const cragGeo = new THREE.BufferGeometry();
+      cragGeo.setAttribute('position', new THREE.Float32BufferAttribute(cragPos, 3));
+      cragGeo.setAttribute('uv', new THREE.Float32BufferAttribute(cragUV, 2));
+      cragGeo.computeVertexNormals();
+      const cliff = materials.rock.clone(); cliff.color.set(0x4b534f); cliff.emissive.set(0x1f282a); cliff.emissiveIntensity = .35;
+      eastGroup.add(new THREE.Mesh(cragGeo, cliff));
+    }
+  }
+
+  // Frothy mist cushions at base of Tier 1 & Tier 2 falls + terrain-anchored mossy rocks
+  const rockGeo = new THREE.IcosahedronGeometry(1, 1);
+  for (const idx of [3, 5]) {
+    const bot = esPts[idx];
+    oval(eastGroup, foamMat, bot.x, bot.y + .18, bot.z, 4.4, .45, 3.2);
   }
   // Waterfall flanking walkable bamboo-railed mossy stone stairs
   for (const fl of EAST_STREAM.waterfall.flights) {
     stairMesh(eastGroup, fl.a, fl.b, fl.width, fl.steps, mossyMat, materials.stone, bambooMat);
   }
-  // Slender olive-bamboo grove clear of the staircase (east bank + west outer margin beyond stairs)
+  // Slender olive-bamboo grove clear of the staircase & waterfall water
   const bambooCaneMat = new THREE.MeshStandardMaterial({ color: 0x4d6833, roughness: .78 });
-  const bambooLeafMat = new THREE.MeshStandardMaterial({ color: 0x3b582d, roughness: .88 });
-  for (let i = 0; i < 34; i++) {
-    const t = i / 34, side = i % 2 ? 1 : -1;
+  for (let i = 0; i < 30; i++) {
+    const t = i / 30, side = i % 2 ? 1 : -1;
     const da = side > 0 ? (.022 + random() * .016) : -(.034 + random() * .016);
     const bp = shorePoint(0.41 + da, 153 + t * 32);
-    const by = heightAt(bp.x, bp.z);
-    const bh = 6.2 + random() * 4.2;
+    const by = heightAt(bp.x, bp.z), bh = 6.2 + random() * 4.0;
     piece(eastGroup, cyl, bambooCaneMat, bp.x, by + bh / 2, bp.z, .08, bh, .08);
-    piece(eastGroup, new THREE.ConeGeometry(.95, 2.2, 7), bambooLeafMat, bp.x, by + bh + .3, bp.z, 1, 1, 1);
+    const bl = piece(eastGroup, plane, greenLeafMat, bp.x, by + bh - .4, bp.z, 1.8, 2.2, 1);
+    bl.rotation.set(-.3, random() * pi, 0);
   }
-  // East Stream stone culvert arches where TERRACE_ROADS[2], TERRACE_ROADS[1], RING_ROAD cross
+
+  // Recessed Stone Arch Culverts STRICTLY BELOW road surface for TERRACE_ROADS[2], TERRACE_ROADS[1], and RING_ROAD (0 bumps on asphalt!)
+  function stoneArchGeo(span, h, sideW, depth) {
+    const s = new THREE.Shape(), r = span / 2, k = h - r;
+    s.moveTo(-r - sideW, -2.5); s.lineTo(-r, -2.5); s.lineTo(-r, k);
+    s.absarc(0, k, r, pi, 0, true); s.lineTo(r, -2.5); s.lineTo(r + sideW, -2.5);
+    s.lineTo(r + sideW, h + .25); s.lineTo(-r - sideW, h + .25); s.closePath();
+    return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 14 });
+  }
+  const culvertArch = stoneArchGeo(4.8, 2.6, 2.6, 15.6);
   for (const crossS of [150, 90, 32]) {
     const cp = shorePoint(0.41, crossS), cp2 = shorePoint(0.41, crossS - 4);
     const cyaw = Math.atan2(cp2.x - cp.x, cp2.z - cp.z);
-    const cg = frame(eastGroup, cp.x, heightAt(cp.x, cp.z) - 2.3, cp.z, cyaw);
-    for (const s of [-3.2, 3.2]) block(cg, mossyMat, s, 1.2, 0, 1.2, 2.6, 11.4);
+    const roadY = heightAt(cp.x, cp.z);
+    const cg = frame(eastGroup, cp.x, roadY - 2.95, cp.z, cyaw);
+    piece(cg, culvertArch, mossyMat, 0, 0, -7.8);
   }
-  // Level stone bridge deck carrying the lakeside Promenade smoothly over East Stream mouth
+
+  // Arched Cedar & Stone Promenade Footbridge carrying non-road Marine Drive Promenade over East Stream mouth (s = 9)
   {
     const pb = EAST_STREAM.promBridge, pg = frame(eastGroup, pb.x, pb.y, pb.z, pb.yaw);
-    block(pg, materials.paving, 0, -.12, 0, pb.width + .4, .28, pb.len);
-    for (const s of [-pb.width / 2 - .1, pb.width / 2 + .1]) {
-      block(pg, materials.stone, s, .08, 0, .24, .22, pb.len);
+    for (let i = 0; i < 20; i++) {
+      const u0 = -1 + i / 10, u1 = u0 + .10, z0 = u0 * (pb.len / 2), z1 = u1 * (pb.len / 2);
+      const y0 = pb.arch * (1 - u0 * u0), y1 = pb.arch * (1 - u1 * u1);
+      const deck = block(pg, warmWood, 0, (y0 + y1) / 2, (z0 + z1) / 2, pb.width, .20, Math.hypot(z1 - z0, y1 - y0) + .04);
+      deck.rotation.x = -Math.atan2(y1 - y0, z1 - z0);
+    }
+    for (const s of [-1, 1]) {
+      const rx = s * (pb.width / 2 - .14);
+      for (let i = 0; i <= 8; i++) {
+        const u = -1 + i / 4, z = u * (pb.len / 2), y = pb.arch * (1 - u * u);
+        block(pg, cedar, rx, y + .55, z, .16, 1.1, .16);
+        if (i < 8) {
+          const uN = -1 + (i + 1) / 4, zN = uN * (pb.len / 2), yN = pb.arch * (1 - uN * uN);
+          rod(pg, [rx, y + 1.02, z], [rx, yN + 1.02, zN], .065, cedar);
+        }
+      }
+      block(pg, materials.stone, rx, -2.1, -3.5, .75, 4.4, 1.1);
+      block(pg, materials.stone, rx, -2.1, 3.5, .75, 4.4, 1.1);
     }
   }
-  // Wavy stream shoreline boulders & arched cedar footbridge (`eastStream.bridge`)
-  for (let i = 6; i < esPts.length - 1; i++) for (const s of [-1, 1]) {
-    if (random() > .62) continue;
-    const bx = esPts[i].x + s * (2.8 + random() * 1.4), bz = esPts[i].z + (random() - .5) * 1.8;
-    oval(eastGroup, mossyMat, bx, heightAt(bx, bz) + .1, bz, .9 + random() * .8, .65, .9 + random() * .8);
+
+  // Terrain-anchored stream bank boulders + arched cedar footbridge (`eastStream.bridge` at s = 49)
+  for (let i = 7; i < esPts.length - 1; i++) for (const s of [-1, 1]) {
+    if (random() > .55) continue;
+    const p = esPts[i];
+    if (Math.abs(p.s - 150) < 9 || Math.abs(p.s - 90) < 9 || Math.abs(p.s - 32) < 9 || Math.abs(p.s - 9) < 8) continue;
+    const bx = p.x + s * (2.6 + random() * 1.2), bz = p.z + (random() - .5) * 1.6;
+    piece(eastGroup, rockGeo, mossyMat, bx, heightAt(bx, bz) + .1, bz, .9 + random() * .6, .55, .9 + random() * .6);
   }
   const eb = EAST_STREAM.bridge, bg = frame(eastGroup, eb.x, eb.y, eb.z, eb.yaw);
   for (let i = 0; i < 20; i++) {
@@ -375,11 +488,11 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon) {
   }
   // Koi Pond wider water basin + swimming orange/white koi fish
   const kp = EAST_STREAM.pond;
-  const pondDisk = piece(eastGroup, cyl, waterMat, kp.x, EAST_STREAM.pondY + .06, kp.z, 7.6, .08, 7.6);
+  const pondDisk = piece(eastGroup, cyl, esWaterMat, kp.x, EAST_STREAM.pondY + .04, kp.z, 7.6, .08, 7.6);
   pondDisk.name = 'sakura-house-koi-pond';
   const koiFish = [];
   for (let k = 0; k < 7; k++) {
-    const kf = frame(eastGroup, kp.x, EAST_STREAM.pondY + .08, kp.z);
+    const kf = frame(eastGroup, kp.x, EAST_STREAM.pondY + .06, kp.z);
     oval(kf, solid, 0, 0, 0, .14, .10, .42, k % 2 ? 0xe8612b : 0xf2ece1);
     koiFish.push({ g: kf, r: 1.8 + (k % 3) * 1.4, a0: k * .9, sp: .42 + (k % 3) * .12 });
   }
@@ -388,28 +501,25 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon) {
   const sh = SAKURA_HOUSE;
   const houseGroup = frame(eastGroup, sh.x, sh.level, sh.z, sh.yaw);
   houseGroup.name = 'traditional-sakura-house';
-  // Granite foundation plinth, raised cedar engawa veranda & lakeside pond jetty
-  block(houseGroup, materials.stone, 0, .13, -.2, 10.6, .26, 9.4);
+  // Deep granite retaining plinth extending down into slope (never floating!) + cedar engawa & koi jetty
+  block(houseGroup, materials.stone, 0, -1.0, -.2, 11.2, 2.5, 9.8);
   block(houseGroup, warmWood, 0, .27, .2, 10.4, .08, 9.2);
   block(houseGroup, warmWood, 0, sh.jetty.y - sh.level, 6.3, 3.6, .16, 3.1);
-  // Corner timber posts & walls (open 2.8m front shoji entrance at u=0, v=+2.8!)
+  for (const sx of [-1.5, 1.5]) block(houseGroup, cedar, sx, sh.jetty.y - sh.level - 1.2, 7.5, .24, 2.4, .24);
   block(houseGroup, plaster, -4.4, 3.6, -.8, .35, 6.8, 7.4, 0xf2ead9);
   block(houseGroup, plaster, 4.4, 3.6, -.8, .35, 6.8, 7.4, 0xf2ead9);
   block(houseGroup, plaster, 0, 3.6, -4.4, 9.0, 6.8, .35, 0xf2ead9);
   block(houseGroup, plaster, -2.9, 3.6, 2.8, 3.2, 6.8, .35, 0xf2ead9);
   block(houseGroup, plaster, 2.9, 3.6, 2.8, 3.2, 6.8, .35, 0xf2ead9);
   block(houseGroup, plaster, 0, 4.8, 2.8, 2.8, 4.4, .35, 0xf2ead9);
-  // Glowing shoji sliding window panels on 1F & 2F
   for (const x of [-2.9, 2.9]) {
     block(houseGroup, shojiMat, x, 1.55, 2.98, 2.1, 1.9, .08);
     block(houseGroup, shojiMat, x, 5.1, 2.98, 2.2, 1.6, .08);
   }
   block(houseGroup, shojiMat, 0, 5.1, 2.98, 2.1, 1.6, .08);
-  // 1F warm tatami interior + low chabudai tea table & cushions
   block(houseGroup, solid, 0, .30, -.8, 8.4, .06, 6.8, 0xb2aa7e);
   block(houseGroup, cedar, -2.4, .58, -.5, 1.15, .42, 1.15);
   for (const [cx, cz] of [[-2.4, .4], [-2.4, -1.4]]) block(houseGroup, solid, cx, .38, cz, .55, .08, .55, 0x9b3135);
-  // Swept double-tier traditional curved kawara tiled roofs + crisp upturned eaves
   const gable = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-.5, 0), new THREE.Vector2(.5, 0), new THREE.Vector2(0, 1)]),
     { depth: 1, bevelEnabled: false }).translate(0, 0, -.5).rotateY(pi / 2);
   for (const [ry, rw, rd, rh] of [[3.5, 12.2, 11.4, 1.2], [7.0, 11.4, 10.6, 2.4]]) {
@@ -425,7 +535,6 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon) {
   const shSign = new THREE.MeshStandardMaterial({ map: signTexture('SAKURA VILLA', 'EAST GARDEN', '#3a2a1d', '#f5dfb3', 3.6), roughness: .75 });
   piece(houseGroup, plane, shSign, 0, 3.05, 3.05, 2.2, .62, 1);
 
-  // Irregular stone garden stepping path connecting Sakura House -> East Bridge -> roads (never sitting on bridge deck)
   for (let i = 1; i < sh.stepPath.length; i++) {
     const a = sh.stepPath[i - 1], b = sh.stepPath[i], n = Math.ceil(distance(a, b) / 1.6);
     for (let j = 0; j < n; j++) {
@@ -435,20 +544,9 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon) {
       piece(eastGroup, cyl, materials.stone, sx, sy + .03, sz, .58 + (j % 2) * .16, .10, .48);
     }
   }
-  // Delicate airy blossoming Pink Sakura Trees framing the Sakura House & Pond!
-  const puffGeo = new THREE.IcosahedronGeometry(1, 0);
-  for (const [tu, tv, sc] of [[-7.2, 2.5, 1.15], [6.8, -1.5, 1.25], [-6.5, -5.8, 1.05], [5.8, 5.4, .95]]) {
-    const trunk = piece(houseGroup, cyl, materials.bark, tu, 1.8 * sc, tv, .24 * sc, 3.6 * sc, .24 * sc);
-    trunk.rotation.z = tu < 0 ? -.10 : .10;
-    for (const [bx, by, bz, rx, rz] of [[.9, 3.3, .4, .28, -.45], [-.85, 3.5, -.3, -.22, .42], [.1, 3.7, -.8, -.45, -.12], [-.3, 3.2, .8, .35, .22]]) {
-      const br = piece(houseGroup, cyl, materials.bark, tu + bx * sc, by * sc, tv + bz * sc, .10 * sc, 2.2 * sc, .10 * sc);
-      br.rotation.set(rx, 0, rz);
-    }
-    for (let k = 0; k < 12; k++) {
-      const a = k * 2.39, r = 1.1 + (k % 3) * .85;
-      piece(houseGroup, puffGeo, sakuraMat, tu + Math.cos(a) * r * sc, (4.2 + (k % 4) * .45) * sc, tv + Math.sin(a) * r * sc,
-        (1.45 + (k % 3) * .35) * sc, (.78 + (k % 2) * .25) * sc, (1.45 + (k % 2) * .35) * sc);
-    }
+  // Real foliage pastel-pink Sakura trees framing the Sakura Villa & Koi Pond!
+  for (const [tu, tv, sc] of [[-7.2, 2.5, 1.25], [6.8, -1.5, 1.35], [-6.5, -5.8, 1.15], [5.8, 5.4, 1.05]]) {
+    naturalTree(houseGroup, tu, 0, tv, sakuraLeafMat, sc);
   }
   batch(eastGroup);
 

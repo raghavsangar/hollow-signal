@@ -234,16 +234,44 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
     }
   }
 
+  // Stone-flagged riverfront Kyoto sidewalks & embankment walkways (tiled cleanly via ribbon, never smearing or covering asphalt!)
+  const kyotoPaveMat = materials.paving.clone(); kyotoPaveMat.color.set(0xa5998c);
+  for (const [sz, sw] of [[147.2, 5.2], [163.5, 13.0], [198.5, 13.0], [216.8, 5.2]]) {
+    const p = ribbon([{ x: 595, z: sz }, { x: 938, z: sz }], sw, kyotoPaveMat, .025);
+    p.name = 'kyoto-stone-walkway';
+  }
+  // Stone steps descending river embankment walls every ~60m (copilot-image-67a7e8.png)
+  for (const sx of [612, 672, 742, 812, 882]) {
+    for (let st = 0; st < 5; st++) {
+      block(townGroup, materials.stone, sx, eh.level - .15 - st * .38, 171.2 + st * .42, 2.8, .4, .6);
+      block(townGroup, materials.stone, sx, eh.level - .15 - st * .38, 190.2 - st * .42, 2.8, .4, .6);
+    }
+  }
+
   // Kyoto-Styled Machiya & Ryokan Townhouses (copilot-image-d6d6f2.png & 67a7e8.png)
   const gable = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-.5, 0), new THREE.Vector2(.5, 0), new THREE.Vector2(0, 1)]),
     { depth: 1, bevelEnabled: false }).translate(0, 0, -.5).rotateY(pi / 2);
-  const puffGeo = new THREE.IcosahedronGeometry(1, 1);
+  const deciduousTex = (c1, c2) => canvasTexture(256, (ctx, s) => {
+    ctx.strokeStyle = '#3b281c'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(s / 2, s * .95); ctx.lineTo(s / 2, s * .35);
+    ctx.moveTo(s / 2, s * .56); ctx.lineTo(s * .24, s * .32);
+    ctx.moveTo(s / 2, s * .52); ctx.lineTo(s * .76, s * .28); ctx.stroke();
+    for (let i = 0; i < 420; i++) {
+      const a = random() * pi * 2, r = Math.sqrt(random()) * s * .36;
+      const x = s / 2 + Math.cos(a) * r * 1.15, y = s * .40 + Math.sin(a) * r * .85;
+      ctx.fillStyle = i % 3 ? c1 : c2;
+      ctx.beginPath(); ctx.ellipse(x, y, 4 + random() * 6, 3 + random() * 5, a, 0, pi * 2); ctx.fill();
+    }
+  });
+  const sakuraLeafMat = new THREE.MeshStandardMaterial({ map: deciduousTex('#f5a9c0', '#fce0ea'), alphaTest: .35, side: THREE.DoubleSide, roughness: .9, emissive: 0x3b1824, emissiveIntensity: .14 });
+  const redLeafMat = new THREE.MeshStandardMaterial({ map: deciduousTex('#c93d22', '#e8682e'), alphaTest: .35, side: THREE.DoubleSide, roughness: .9, emissive: 0x361108, emissiveIntensity: .14 });
+  const goldLeafMat = new THREE.MeshStandardMaterial({ map: deciduousTex('#d98d24', '#f2ba49'), alphaTest: .35, side: THREE.DoubleSide, roughness: .9, emissive: 0x382206, emissiveIntensity: .14 });
   const treeOrn = (p, x, y, z, mat, s = 1) => {
     const g = frame(p, x, y, z); g.scale.setScalar(s);
-    piece(g, cyl, materials.bark, 0, 1.8, 0, .22, 3.6, .22).rotation.z = .08;
-    for (let k = 0; k < 18; k++) {
-      const a = k * 2.39, r = .75 + (k % 4) * .68;
-      piece(g, puffGeo, mat, Math.cos(a) * r, 3.7 + (k % 4) * .38, Math.sin(a) * r, .95 + (k % 3) * .25, .62 + (k % 2) * .2, .95 + (k % 2) * .25);
+    piece(g, cyl, materials.bark, 0, 1.4, 0, .20, 2.8, .20);
+    for (let i = 0; i < 4; i++) {
+      const card = piece(g, plane, mat, 0, 3.6 + (i % 2) * .3, 0, 5.6, 5.6, 1);
+      card.rotation.y = i * pi / 4;
     }
   };
 
@@ -259,20 +287,21 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
     } else {
       for (const [uw, ud, ux, uz] of [
         [.35, h.d, -h.w / 2, 0], [.35, h.d, h.w / 2, 0], [h.w, .35, 0, -h.d / 2],
-        [4.8, .35, -3.4, h.d / 2], [4.8, .35, 3.4, h.d / 2],
+        [4.8, .35, -3.9, h.d / 2], [4.8, .35, 3.9, h.d / 2],
       ]) {
         block(hg, koushiMat, ux, 1.9, uz, uw, 3.0, ud);
       }
       block(hg, creamWall, 0, 4.9, 0, h.w - .1, 3.0, h.d - .1);
       block(hg, shojiMat, 0, 4.9, h.d / 2 + .02, h.w * .78, 1.35, .08);
       block(hg, cedar, 0, .34, 0, h.w - .6, .08, h.d - .6);
-      block(hg, cedar, -2.4, .75, -1.0, 1.4, .4, 1.1); // low interior table
-      // Hanging noren fabric curtain above open doorway
+      block(hg, cedar, -2.4, .75, -1.0, 1.4, .4, 1.1);
       for (const nx of [-.65, 0, .65]) block(hg, idx % 2 ? vermilion : copperRoofMat, nx, 2.7, h.d / 2 + .18, .55, .95, .05);
     }
-    // Deep lower eave skirt + upper curved Kyoto tiled roof with decorative ridge comb
+    // 2F Wooden balcony railing + shopfront bench
+    block(hg, darkTimber, 0, 3.85, h.d / 2 + .35, h.w * .76, .55, .08);
+    block(hg, cedar, 3.4, .46, h.d / 2 + .55, 1.8, .44, .55);
     for (const side of [-1, 1]) {
-      const lowerEave = block(hg, roofM, 0, 3.45, side * (h.d / 2 + .55), h.w + 1.0, .16, 1.35);
+      const lowerEave = block(hg, roofM, 0, 3.45, side * (h.d / 2 + .65), h.w + 1.0, .16, 1.45);
       lowerEave.rotation.x = side * .28;
       const upperSlope = block(hg, roofM, 0, 7.2, side * (h.d * .27), h.w + 1.2, .22, h.d * .62);
       upperSlope.rotation.x = side * .46;
@@ -282,10 +311,13 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
     for (let rx = -h.w / 2; rx <= h.w / 2; rx += 1.1) block(hg, roofM, rx, 8.50, 0, .35, .24, .52);
     const signM = new THREE.MeshStandardMaterial({ map: signTexture(h.name.toUpperCase(), 'KIRI HIGHLANDS', '#2b2019', '#f4deb3', 3.4), roughness: .76 });
     piece(hg, plane, signM, -h.w * .34, 2.55, h.d / 2 + .24, 1.6, .48, 1);
-    if (idx % 3 === 0) treeOrn(townGroup, h.x + (idx % 2 ? 7.4 : -7.4), h.y, h.z + (h.yaw ? -4.5 : 4.5), idx % 2 ? sakuraMat : autumnRed, 1.05);
   }
-  // Extra blooming Sakura & crimson Momiji maples flanking the 3 Kyoto bridges
-  for (const [tx, tz, m] of [[632, 162, sakuraMat], [648, 162, sakuraMat], [755, 164, autumnRed], [775, 164, autumnGold], [915, 158, sakuraMat], [935, 192, sakuraMat]]) {
+  // Natural alpha-masked autumn maples, ginkgos & pink cherry trees along the Kyoto riverbanks & bridges!
+  for (const [tx, tz, m] of [
+    [632, 166, sakuraLeafMat], [648, 166, sakuraLeafMat], [648, 196, sakuraLeafMat],
+    [755, 166, redLeafMat], [775, 166, goldLeafMat], [755, 196, redLeafMat], [775, 196, redLeafMat],
+    [915, 162, sakuraLeafMat], [935, 192, sakuraLeafMat], [848, 166, goldLeafMat], [692, 196, redLeafMat],
+  ]) {
     treeOrn(townGroup, tx, eh.level, tz, m, 1.25);
   }
 

@@ -216,20 +216,33 @@ test('High School, East Waterfall, Sakura House, and lakeside promenade are trav
       assert.ok(n < 2200, `walk blocked near (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
     }
   };
-  // 1) Stillwater High School: road steps -> diamond courtyard -> 1F hall & classrooms -> exterior stair -> rooftop terrace -> gymnasium
+  // 1) Stillwater High School: driveway -> Genkan Entrance Hall & shoe racks -> 46m corridor -> 3 classrooms -> 3F stair -> rooftop -> gym
   const walker = createTownGame();
   const hs = HIGH_SCHOOL;
   Object.assign(walker.player, hs.entryPath[0]);
   walkSeg(walker, [
     hs.entryPath[1], hs.entryPath[2], hs.entryPath[3],
-    hs.world(-12, -4.5), hs.world(-12, -8.5), hs.world(-12, -13.0), hs.world(-12, -8.5),
-    hs.world(1, -8.5), hs.world(1, -13.0), hs.world(1, -8.5), hs.world(1, -2.5),
-    hs.world(10.6, -2.5), hs.world(10.6, -4.2), hs.stair.b, hs.world(10.6, -18.5), hs.world(6, -19.0),
+    hs.world(0, -2.2), hs.world(0, -7.6),
+    hs.world(-16, -7.6), hs.world(-16, -15.8), hs.world(-16, -7.6),
+    hs.world(0, -7.6), hs.world(0, -15.8), hs.world(0, -7.6),
+    hs.world(16, -7.6), hs.world(16, -15.8), hs.world(16, -7.6),
+    hs.world(0, -7.6), hs.world(0, 3.0),
+    hs.world(25.4, -1.0), hs.stair.a, hs.stair.b, hs.world(25.4, -25.0), hs.world(16.0, -25.4),
   ]);
+  assert.equal(blocked(hs.world(-5.6, -2.2), world), true, 'getabako shoe rack must be solid');
   assert.ok(Math.abs(floorHeight(walker) - hs.rooftopDeck.y) < 0.05, 'school rooftop height mismatch');
-  walkSeg(walker, [hs.world(10.6, -18.5), hs.stair.b, hs.stair.a, hs.world(10.6, -2.5), hs.world(15.5, -4.0), hs.world(18.5, -6.5)]);
-  // 2) East Stream + 2-tier stepped waterfall + Sakura House + curved stream bridge
+  walkSeg(walker, [hs.world(25.4, -25.0), hs.stair.b, hs.stair.a, hs.world(25.4, -2.0), hs.world(31.0, -2.0), hs.world(36.0, -7.0)]);
+  // 2) East Stream + dry road culverts + promenade bridge + 2-tier stepped waterfall + Sakura House + curved stream bridge
   assert.ok(EAST_STREAM.points.every((p, i) => !i || p.y < EAST_STREAM.points[i - 1].y), 'east stream must fall monotonically');
+  for (const [s, ptIdx] of [[150, 6], [90, 12], [32, 19]]) {
+    const roadPt = EAST_STREAM.points[ptIdx];
+    assert.ok(walkHeightAt(roadPt.x, roadPt.z) - roadPt.y > 2.4, `east stream water at s=${s} must stay >2.4m under road surface`);
+  }
+  const pb = EAST_STREAM.promBridge, pbc = Math.cos(pb.yaw), pbs = Math.sin(pb.yaw);
+  const pbWalk = createTownGame();
+  Object.assign(pbWalk.player, { x: pb.x - pbs * 5.0, z: pb.z - pbc * 5.0 });
+  walkSeg(pbWalk, [{ x: pb.x, z: pb.z }, { x: pb.x + pbs * 5.0, z: pb.z + pbc * 5.0 }]);
+  assert.ok(walkHeightAt(pb.x, pb.z) > 8.75, 'promenade footbridge must arch cleanly over stream mouth');
   const wWalker = createTownGame();
   const fl = EAST_STREAM.waterfall.flights;
   Object.assign(wWalker.player, fl[0].a);
@@ -247,12 +260,13 @@ test('High School, East Waterfall, Sakura House, and lakeside promenade are trav
     { x: eb.x - ebs * 5.2, z: eb.z - ebc * 5.2 },
     sh.stepPath[5],
   ]);
-  // 3) Promenade remains level around Stillwater Lake (outside Lantern Quay dock basin)
+  // 3) Promenade remains level around Stillwater Lake (outside Lantern Quay dock basin, with smooth arched bridge over East Stream)
   for (let i = 0; i < PROMENADE.length; i++) {
     const p = PROMENADE[i], a = Math.atan2(p.z / 0.95, p.x);
     if (a >= 1.44 && a <= 1.74) continue;
     const h = walkHeightAt(p.x, p.z);
-    assert.ok(h > 7.4 && h < 8.4, `unexpected promenade drop/slant at idx ${i} (a=${a.toFixed(2)}): ${h}`);
+    const maxH = (a >= 0.39 && a <= 0.43) ? 9.0 : 8.4;
+    assert.ok(h > 7.4 && h < maxH, `unexpected promenade drop/slant at idx ${i} (a=${a.toFixed(2)}): ${h}`);
   }
 });
 
