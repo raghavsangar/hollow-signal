@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { instances } from './visuals.js';
 
-export function buildStreetLighting(scene,sites,materials,glowMap){
+export function buildStreetLighting(scene,sites,materials,glowMap,accentEmitters=[]){
   const group=new THREE.Group();group.name='ornamental-street-lighting';scene.add(group);
   const iron=new THREE.MeshStandardMaterial({color:0x202929,metalness:.7,roughness:.5,
     normalMap:materials.concrete.normalMap,normalScale:new THREE.Vector2(.12,.12)});
@@ -68,6 +68,7 @@ export function buildStreetLighting(scene,sites,materials,glowMap){
   const halos=new THREE.Points(haloGeometry,new THREE.PointsMaterial({map:glowMap,color:0xffe4bc,
     size:2.1,transparent:true,opacity:.2,depthWrite:false,blending:THREE.AdditiveBlending}));
   halos.name='street-lamp-halos';halos.visible=false;group.add(halos);
+  emitters.push(...accentEmitters);
   // Keep the powered light count fixed as the camera moves; drop the entire pool during the blackout.
   const streetLights=Array.from({length:16},(_,i)=>{
     const light=new THREE.PointLight(0xffdfb1,0,27,1.7);
@@ -82,9 +83,9 @@ export function buildStreetLighting(scene,sites,materials,glowMap){
     for(const [i,light]of streetLights.entries()){
       const e=emitters[i],active=power>0&&e&&e.distance<90*90;
       light.visible=power>0;
-      light.intensity=active?power*(e.kind==='promenade'?85:65):0;
+      light.intensity=active?power*(e.intensity??(e.kind==='promenade'?85:65)):0;
       light.userData.fixture=active?e.fixture:null;
-      if(active)light.position.copy(e.position);
+      if(active){light.position.copy(e.position);light.color.setHex(e.color??0xffdfb1);}
     }
   }
   return {streetLights,animateStreetLighting};

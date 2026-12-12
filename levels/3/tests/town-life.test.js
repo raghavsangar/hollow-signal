@@ -1,0 +1,203 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  ALL_DOCKS, BOAT_DOCKS, ISLAND, ISLAND_DOCK, PINE_SHRINE, YOKOCHO_MARKET, CHAPEL_STAIRS, RURAL_SITES,
+  aboard, blocked, boatBlocked, boatPoint, clamp, createTownGame, createWorldData, distance, drivingCamera,
+  floorHeight, interact, interaction, isValidSave, lakeBlocked, mooringFor, playerEye, saveGame,
+  toggleBinoculars, toggleDrivingView, updateGame, walkHeightAt,
+} from '../src/core.js';
+import { TOWN_PLACES, residentsAt, shopOpen } from '../src/residents.js';
+import { isValidTownSave, setTownPreset, townNow } from '../src/town-life.js';
+import {
+  BIKE_DOCK, DISCOVERIES, ISLAND_BENCH, NIGHT_STALL, PIER_BENCH,
+  catchFish, snapPhoto,
+} from '../src/town-activities.js';
+
+const world = createWorldData();
+
+function tick(g, seconds, input = {}) {
+  for (let i = 0; i < Math.round(seconds / 0.05); i++) updateGame(g, input, 0.05, world);
+}
+
+test('Heron Isle is reachable by Mere Star, dry ashore, and prevents hull beaching', () => {
+  const g = createTownGame();
+  assert.equal(g.ghostActive, false);
+  assert.equal(g.stage, 'town-life');
+  assert.ok(!isValidSave(saveGame(g)), 'Town Life save never masquerades as a campaign save');
+  assert.ok(isValidTownSave(saveGame(g)));
+
+  // Walk onto Lantern Quay pier, board Mere Star, and sail to Heron Isle berth
+  const quay = ALL_DOCKS[0];
+  Object.assign(g.player, quay.board);
+  assert.equal(interaction(g, world)?.type, 'boat-enter');
+  assert.ok(interact(g, world));
+  assert.ok(aboard(g));
+
+  // Verify island shore prevents hull beaching
+  assert.ok(boatBlocked({ x: ISLAND.x, z: ISLAND.z, yaw: 0 }));
+
+  // Steer from open water onto Heron Isle berth (approaching east into the berth from x=20)
+  Object.assign(g.boat, boatPoint(ISLAND_DOCK.berth, 4, -40), { yaw: ISLAND_DOCK.yaw + Math.PI, speed: 0, rudder: 0 });
+  for (let i = 0; i < 800 && distance(g.boat, ISLAND_DOCK.berth) > 1.2; i++) {
+    const b = g.boat, angle = Math.atan2(b.x - ISLAND_DOCK.berth.x, b.z - ISLAND_DOCK.berth.z) - b.yaw;
+    const r = clamp(4 * Math.atan2(Math.sin(angle), Math.cos(angle)), -1, 1);
+    tick(g, 0.05, { forward: 0.7, left: Math.max(0, r), right: Math.max(0, -r) });
+    assert.ok(!boatBlocked(b));
+  }
+  assert.equal(mooringFor(g.boat)?.id, 'heron-isle');
+  if (Math.abs(g.boat.speed) > 0.45) assert.equal(interact(g, world), false); // brake
+  assert.ok(interact(g, world)); // moor and step ashore
+  assert.equal(aboard(g), false);
+  assert.equal(g.boat.moored, 'heron-isle');
+
+  // Walk from jetty onto Heron Isle dry ground and inspect island discovery
+  Object.assign(g.player, { x: ISLAND.x - 1.6, z: ISLAND.z + 1.8 });
+  assert.equal(lakeBlocked(g.player), false);
+  assert.equal(blocked(g.player, world), false);
+  assert.ok(floorHeight(g) > 2.5);
+  assert.equal(interaction(g, world)?.type, 'town-discovery');
+  assert.ok(interact(g, world));
+  assert.ok(g.life.finds.includes('island'));
+});
+
+test('town bicycle pedals smoothly, supports 1P/3P camera, and parks cleanly', () => {
+  const g = createTownGame();
+  Object.assign(g.player, BIKE_DOCK);
+  assert.equal(interaction(g, world)?.type, 'bike-enter');
+  assert.ok(interact(g, world));
+  assert.ok(g.life.cycling);
+  assert.ok(playerEye(g) > floorHeight(g) + 1.4);
+
+  const start = { x: g.player.x, z: g.player.z };
+  tick(g, 2.0, { forward: 1, sprint: true });
+  assert.ok(distance(g.player, start) > 10);
+  assert.ok(g.life.bike.speed > 5);
+
+  assert.equal(drivingCamera(g, world), null);
+  assert.ok(toggleDrivingView(g));
+  assert.ok(drivingCamera(g, world));
+
+  assert.equal(interaction(g, world)?.type, 'bike-exit');
+  assert.ok(interact(g, world));
+  assert.equal(g.life.cycling, false);
+  assert.equal(blocked(g.player, world), false);
+});
+
+test('time-gated shops, cafe memory, Hana favor, pier sitting/fishing, discoveries, and photography work', () => {
+  const g = createTownGame();
+  setTownPreset(g, { hour: 8.2, season: 'summer', weather: 'sunny' });
+
+  // Bakery open at 08:12 -> collect Warm Country Loaf
+  Object.assign(g.player, TOWN_PLACES.bakery);
+  assert.equal(shopOpen('bakery', townNow(g.life)), true);
+  assert.equal(interaction(g, world)?.type, 'town-shop');
+  assert.ok(interact(g, world));
+  assert.ok(g.life.inventory.includes('Warm Country Loaf'));
+
+  // Bakery closed at 15:10
+  setTownPreset(g, { hour: 15.16 });
+  assert.equal(shopOpen('bakery', townNow(g.life)), false);
+
+  // Cafe remembers usual order on repeat visits
+  setTownPreset(g, { hour: 10 });
+  Object.assign(g.player, TOWN_PLACES.cafe);
+  assert.ok(interact(g, world));
+  assert.ok(g.life.usualOrder);
+  const firstOrder = g.life.usualOrder;
+  assert.ok(interact(g, world));
+  assert.equal(g.life.usualOrder, firstOrder);
+  assert.equal(g.life.visits.cafe, 2);
+
+  // Deliver bread to Elder Hana -> flowers bloom outside Willow Lane
+  const hana = residentsAt(townNow(g.life)).find(r => r.id === 'hana');
+  assert.ok(hana);
+  Object.assign(g.player, { x: hana.x, z: hana.z });
+  const talkAct = interaction(g, world);
+  assert.equal(talkAct?.type, 'town-talk');
+  assert.ok(interact(g, world));
+  assert.equal(g.life.helpedHana, true);
+  assert.equal(g.life.helpedDay, g.life.day);
+
+  // Pier sitting & fishing variants by time/weather
+  Object.assign(g.player, PIER_BENCH);
+  g.player.crouching = false;
+  assert.equal(interaction(g, world)?.type, 'town-sit');
+  assert.ok(interact(g, world));
+  assert.ok(g.life.seatedAt);
+  assert.ok(interact(g, world)); // stand
+  assert.equal(g.life.seatedAt, null);
+
+  Object.assign(g.player, ISLAND_BENCH);
+  g.player.crouching = true;
+  assert.equal(interaction(g, world)?.type, 'town-fish');
+  assert.ok(interact(g, world));
+  tick(g, 2.6);
+  assert.equal(interaction(g, world)?.type, 'fish-reel');
+  assert.ok(interact(g, world));
+  assert.ok(g.life.fishCaught['Heron Isle Koi'] === 1);
+  assert.equal(catchFish(g, { ...townNow(g.life), weather: 'rainy', hour: 12 }).species, 'Rainy Mirror Carp');
+  assert.equal(catchFish(g, { ...townNow(g.life), season: 'winter', hour: 8 }).species, 'Winter Ice Smelt');
+
+  // Night food stall opens after sunset
+  setTownPreset(g, { hour: 19.5, festival: true });
+  Object.assign(g.player, NIGHT_STALL);
+  assert.equal(interaction(g, world)?.type, 'town-night-stall');
+  assert.ok(interact(g, world));
+
+  // Collect camp discovery -> Orin visits Ember Clearing Camp in late afternoon
+  const campDisc = DISCOVERIES.find(d => d.id === 'camp');
+  Object.assign(g.player, campDisc.point);
+  assert.equal(interaction(g, world)?.type, 'town-discovery');
+  assert.ok(interact(g, world));
+  assert.ok(residentsAt(townNow({ ...g.life, minuteOfDay: 18 * 60 })).some(r => r.id === 'orin'));
+
+  // Camera snapshot saves scenic photo
+  toggleBinoculars(g);
+  Object.assign(g.player, { x: 0, z: 310, yaw: 0, pitch: 0.04 });
+  const shot = snapPhoto(g, townNow(g.life), world, () => true, () => true);
+  assert.ok(shot.total >= 1 && g.life.photos.length >= 1);
+
+  // Round-trip save restores Town Life progress
+  const savedTown = saveGame(g);
+  const restored = createTownGame(JSON.parse(JSON.stringify(savedTown)));
+  assert.equal(restored.life.helpedHana, true);
+  assert.equal(restored.life.usualOrder, firstOrder);
+  assert.ok(restored.life.finds.includes('camp'));
+});
+
+test('six boat docks, Komorebi Yokocho market alley, Torii stall steps, and rural stairways are all walkable and clear', () => {
+  assert.ok(BOAT_DOCKS.length >= 5 && ALL_DOCKS.length >= 6);
+  const g = createTownGame();
+  for (const dock of ALL_DOCKS) {
+    assert.equal(blocked(dock.board, world), false, `${dock.id} board blocked`);
+    assert.equal(boatBlocked(dock.berth), false, `${dock.id} berth blocked`);
+    Object.assign(g.boat, dock.berth);
+    assert.equal(mooringFor(g.boat)?.id, dock.id, `${dock.id} mooring failed`);
+    Object.assign(g.player, dock.board);
+    g.boat.moored = dock.id;
+    g.driving = null;
+    assert.equal(interaction(g, world)?.type, 'boat-enter', `${dock.id} board prompt`);
+    assert.ok(interact(g, world), `${dock.id} board`);
+    assert.ok(interact(g, world), `${dock.id} disembark`);
+    assert.equal(blocked(boatPoint(dock, 0, 2.2), world), false, `${dock.id} shore exit blocked`);
+  }
+
+  // Walk Komorebi Yokocho alley -> Torii stalls -> Temple crest & Pine Cove -> Pine Cedar Shrine
+  for (const path of [YOKOCHO_MARKET.paths.flat(), PINE_SHRINE.paths.flat(), CHAPEL_STAIRS]) {
+    const walker = createTownGame();
+    Object.assign(walker.player, path[0]);
+    for (const p of path.slice(1)) {
+      let n = 0;
+      while (distance(walker.player, p) > 0.04 && n++ < 2200) {
+        walker.player.yaw = Math.atan2(walker.player.x - p.x, walker.player.z - p.z);
+        tick(walker, 0.05, { forward: Math.min(1, distance(walker.player, p) / 0.16) });
+      }
+      assert.ok(n < 2200, `stair walk blocked at ${JSON.stringify(p)}`);
+    }
+  }
+  for (const s of YOKOCHO_MARKET.shops) assert.equal(blocked(s, world), true, `${s.name} shop must be solid`);
+  for (const st of YOKOCHO_MARKET.stalls) assert.equal(blocked(st, world), true, `${st.name} stall must be solid`);
+  assert.ok(walkHeightAt(YOKOCHO_MARKET.templeTop.x, YOKOCHO_MARKET.templeTop.z) > 50);
+  assert.ok(walkHeightAt(PINE_SHRINE.sanctuary.x, PINE_SHRINE.sanctuary.z) > 30);
+  assert.ok(RURAL_SITES.length >= 25);
+});

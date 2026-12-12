@@ -43,6 +43,9 @@ The lake has brick promenades, natural hillsides, hairpin roads and stone stairs
 Blue map squares mark cars. E / A enters or exits; WASD / left stick drives.
 Space / LB brakes. V / right-stick click toggles first/third-person driving.
 Cars reach 50km/h; the ghost patrols and searches at 6m/s in this level.
+Board the cream passenger launch at the west end of Lantern Quay Market.
+It uses the same controls. Teal piers mark the market and northwest Stream
+Landing: stop alongside and press E / A to go ashore. No exit in open water.
 Climb to the forest fire and recover the utility key. Follow the ridge trail
 to the forest substation about 260m east, unlock its gate and reset the feeder.
 The reset opens the locked service hut, allowing you to collect its workshop

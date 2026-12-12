@@ -265,6 +265,15 @@ driving; mouse/right stick looks around and F/X controls the headlights.
 Binoculars brake the car and temporarily use the driver's eye position.
 Cars are not safehouses and cannot drive through water, buildings or stairs.
 
+The glazed timber launch **Mere Star** starts at the west end of **Lantern Quay
+Market**. Walk down the gangway and press **E / A** to take the helm. Car
+controls also operate its throttle, rudder, brake, bow lamp and chase camera.
+Teal survey marks show the launch and both piers. Approach the open side of
+either pontoon, stop, and press **E / A** to tie up; exits in open water are
+blocked. **Stream Landing**, beside the northwest castle stream, has a dry
+gangway back to Marine Drive. Like cars, the launch resets to its home berth
+when resuming a story checkpoint; existing saves need no migration.
+
 Progress saves after the first search, after taking the key, and after
 opening the substation, then after the rescue and clue discoveries.
 Documents, workshop access, discovered locations, the finite flare reserve

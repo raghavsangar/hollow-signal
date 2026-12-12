@@ -24,6 +24,38 @@ async function pressPad(page,id) {
   await page.evaluate(id=>window.testPad.buttons[id]={pressed:false,value:0},id);await frames(page);
 }
 
+test('Lantern Quay, the alpine castle and the lakeshore chapel render in the playable survey',async({page})=>{
+  test.setTimeout(300000);
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+  await boot(page);await page.locator('#start').click();
+  for(const place of ['lantern-quay','crown-bridge','lake-gallery','chapel']){
+    await page.evaluate(async place=>{
+      const c=await import('/levels/3/src/core.js'),{game:g}=window.__hollow,r=c.RIDGE_CASTLE,m=c.LANTERN_MARKET;
+      const locations={
+        'lantern-quay':[m.path[1],m.path[13],m.deck+2.55],
+        'crown-bridge':[r.trail[9],r,r.level+16],
+        'lake-gallery':[{x:r.gallery.x+r.gallery.w/2-.75,z:r.gallery.z+r.gallery.d/2-.8},{x:0,z:0},1],
+        chapel:[c.shorePoint(-2.165,8.5),c.LAKE_CHAPEL,c.heightAt(c.LAKE_CHAPEL.x,c.LAKE_CHAPEL.z)+8],
+      };
+      const [p,q,y]=locations[place];g.stage='complete';g.restoredAt=null;g.power=true;
+      Object.assign(g.player,{x:p.x,z:p.z,towerY:null,yaw:Math.atan2(p.x-q.x,p.z-q.z),
+        pitch:Math.atan2(y-(c.walkHeightAt(p.x,p.z)+1.7),c.distance(p,q))});
+    },place);
+    await frames(page,4);
+    await page.screenshot({path:`test-results/town-${place}.png`,style:'body > :not(#scene) { visibility:hidden !important; }'});
+  }
+  const lights=await page.evaluate(()=>{
+    const {view,game:g}=window.__hollow,m=view.scene.getObjectByName('lantern-quay-market');
+    let silk;m.traverse(o=>{if(o.material?.emissiveMap)silk=o.material;});
+    const on=silk.emissiveIntensity;view.animate(g.elapsed,{...g,power:false});
+    return {on,off:silk.emissiveIntensity,stream:!!view.scene.getObjectByName('spring-to-lake-cascade')};
+  });
+  expect(lights.on).toBeGreaterThan(0);expect(lights.off).toBe(0);expect(lights.stream).toBe(true);
+  await expect(page.locator('#map')).toHaveAttribute('aria-label',/Lantern Quay Market.*Highmere Castle/);
+  expect(errors).toEqual([]);
+});
+
 test('ornamental globe lamps light the promenade and town, black out and return with the power',async({page})=>{
   test.setTimeout(300000);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));

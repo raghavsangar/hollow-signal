@@ -17,6 +17,17 @@ The top-floor gallery overlooks the lake. Its open doorway leads into a
 separate keeper's room, with a bed, wardrobe, books and candlelit desk.
 Collect the binoculars from that desk using E / A.
 
+AROUND STILLWATER
+Follow Marine Drive east from the starting point to Lantern Quay Market.
+Walk west through the stalls with the shophouses on your left and boats on
+your right. The lanterns go dark with the town and relight with its power.
+The northwest upper road has a signed footpath to Highmere Castle. Cross
+Maple Bridge, follow the switchback, then cross Crown Bridge into the gate.
+The great hall is ahead. Take the east courtyard stair to the lake gallery,
+then follow the wall stair to the round lookout turret above the valley.
+A spring spills below the west wall and runs under the bridges to the lake.
+These are optional landmarks, not mission objectives.
+
 FIELD GLASS
 Once collected, B / right mouse / RT raises the binoculars. Wheel or + / - changes zoom;
 controller D-pad up / down also adjusts it. Magnification ranges from 2x
@@ -77,6 +88,17 @@ Binoculars remain available: raising them brakes and uses the driver's
 eye position; lowering them restores your chosen driving view.
 Cars stay on roads and cannot cross water, enter buildings or climb stairs.
 They are transport, not hiding places; the geisha can catch an exposed driver.
+
+The cream passenger launch Mere Star is moored at the western end of Lantern
+Quay Market on the south shore. Walk out along its signed timber gangway.
+E / A boards at the pontoon. Use the same throttle, steering, brake, lamp and
+view controls as a car. The wheel faces the bow; mouse / right stick looks
+around without changing course. The hull needs open water and cannot pass
+through skiffs or piers. Find the teal launch and both piers on the survey.
+Stream Landing lies immediately east of the castle stream on the northwest
+bank. Approach the open side of either pontoon slowly; stop and press E / A
+to tie up. If moving, the first press brakes. There is no open-water exit.
+Follow the gangway ashore or board again for the return crossing.
 
 THE NORTH FEEDER
 After the watch-room search, climb through town to the northern forest trail.
@@ -169,7 +191,7 @@ The 1200 x 1200m valley holds a roughly 690m-wide lake. Colorful urban
 streets follow natural slopes; hairpin roads and stone stairs connect them.
 Brick waterfront promenades have white railings, benches and planters.
 Black smoky flames coil around the geisha without obscuring her face.
-The upper forest surrounds an open fire clearing. The lake is impassable.
+The upper forest surrounds an open fire clearing. Open water is impassable on foot.
 The map shows your position,
 open houses and the current objective. Watching the roaming geisha through
 binoculars records a visible position and timestamp. Looking away leaves an
@@ -185,6 +207,7 @@ progress also persist. Older checkpoints remain compatible.
 Retry and RESUME THE NIGHT restore the latest
 checkpoint at a safe restart position with a brief grace period.
 Cars return to their marked parking spots when a checkpoint is reloaded.
+The launch likewise returns to Lantern Quay, never leaving you stranded.
 Starting a new night replaces only this level's checkpoint.
 Level 1 and Level 2 progress and settings remain separate.
 
@@ -196,3 +219,20 @@ All materials and recordings are local. New town textures and source/license
 notes are in public\town. Shared forest and face credits are in public\assets;
 the supplied alert recording retains the caveats in public\audio\CREDITS.txt.
 The face and supplied recording do not have verified redistribution licenses.
+
+TOWN LIFE MODE
+Select Time of Day, Season, and Weather on the title screen, then click
+ENTER STILLWATER to arrive in a separately saved daytime and seasonal
+slice of Stillwater without the blackout pursuit. Use the in-game switch
+button, press K, or open Pause (Esc) anytime to initiate the Blackout Story
+or switch back to Town Life. Sixteen scheduled residents follow daily
+routines between Clockwater Square, the bakery, cafe, ramen shop,
+bookstore, South Quay School, Stillwater Halt station, Willow Lane homes,
+and Lantern Pier. Pause (Esc) also offers quick clock, weather, season, and
+festival previews, plus the Family Album (J).
+Sail Mere Star between six piers: Lantern Quay Market, Cedar Bay Pier,
+West Esplanade Pier, Pine Cove Pier (beneath the Pine Cedar Forest Shrine
+stairway), Stream Landing, and Heron Isle. Visit Komorebi Yokocho on the
+southwest terrace—a lantern-lit timber alley rising through torii market
+stalls and the grand stone stairway to Komorebi Temple—plus rural utility
+poles, postboxes, vending machines, bicycle rides, fishing, and Tide Runner.

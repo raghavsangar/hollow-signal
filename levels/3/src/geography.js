@@ -1,5 +1,8 @@
+import { createRidge } from './ridge.js';
+
 export const MAP_SIZE = 1200, BOUNDARY = 598, WATER_LEVEL = 0, TERRAIN_SIZE = 1240, TERRAIN_STEP = 2;
 export const LAKE_STRETCH = .95;
+export const ISLAND={x:85,z:38,radius:17,peak:4.4,name:'Heron Isle'};
 export const clamp = (n,min,max) => Math.max(min,Math.min(max,n));
 export const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const lerp = (a,b,t) => a+(b-a)*t;
@@ -71,10 +74,29 @@ export const RING_ROAD = TERRACE_ROADS[0];
 export const PROMENADE = Array.from({length:513},(_,i)=>shorePoint(i/512*Math.PI*2,9));
 export const MARINE_STRETCHES = [[.1,.68],[1.45,2.05],[2.5,2.95],[-2.65,-2.15]];
 export function marineAngle(a) {return MARINE_STRETCHES.some(([from,to])=>a>=from&&a<=to);}
+export const LANTERN_MARKET=(()=>{
+  const from=1.484,to=1.689,deck=1.55,point=(t,offset)=>shorePoint(lerp(from,to,t),offset);
+  const shops=[
+    [.065,8.1,6.5,'Citrus Wharf','fruit'],[.182,7.8,7.4,'Blue Willow','pottery'],
+    [.30,8.2,6.8,'Lantern House','silk'],[.46,8.6,6.4,'Quayside Tea','tea'],
+    [.59,8.4,7.2,'Plum Blossom','fruit'],[.727,8.5,6.6,'River Clay','pottery'],
+    [.91,8.8,7.1,'The Last Lantern','silk'],
+  ].map(([t,w,h,name,wares],i)=>({...point(t,20.8),w,d:6.8,h,name,wares,turn:2,
+    counter:{x:i%2?1.05:-1.05,z:5.65,w:wares==='tea'?2.4:2.75,d:1.05}}));
+  return {name:'Lantern Quay Market',from,to,deck,...point(.5,10),shops,
+    path:Array.from({length:33},(_,i)=>point(i/32,10)),
+    posts:Array.from({length:11},(_,i)=>point(i/10,4.35)),
+    trees:[point(.383,5.6),point(.815,5.6)],
+    boats:[[.07,-5,.18],[.32,-12,-.16],[.58,-5.7,.12],[.85,-9,-.26]].map(([t,s,yaw])=>({...point(t,s),yaw})),
+  };
+})();
+export const marketArc=a=>a>=LANTERN_MARKET.from&&a<=LANTERN_MARKET.to;
+const marketReach=distance(LANTERN_MARKET.path[0],LANTERN_MARKET.path.at(-1))/2+32;
 export const WATERFRONT_PROPS=MARINE_STRETCHES.flatMap(([from,to],stretch)=>{
   const props=[],count=Math.ceil((to-from)*355/2.5);
   for(let i=4;i<=count;i+=9){
     const a=from+(to-from)*i/count,p=shorePoint(a,16),water=shorePoint(a,6.5);
+    if(marketArc(a)||marketArc(a+.012)||Math.abs(a-.235)<.032||Math.abs(a-2.588)<.032)continue;
     const angle=Math.atan2(water.x-p.x,water.z-p.z);
     props.push({...p,angle,kind:'bench',w:2.4,d:1,height:1.3},
       {...shorePoint(a+.012,17),angle:0,kind:'planter',w:2,d:2,height:1.4},
@@ -247,13 +269,18 @@ export const BUILDINGS = (() => {
     const choice=choices[0];
     Object.assign(b,{turn:choice.turn,w:choice.w,d:choice.d,frontRoad:choice.p});
   }
-  // The western processional stair replaces this closed infill lot.
-  return buildings.filter(b=>b.id!=='block-2-57');
+  // Closed infill lots cleared for the western shrine stair and the Komorebi temple ascent.
+  return buildings.filter(b=>b.id!=='block-2-57'&&b.id!=='block-1-43'&&b.id!=='block-2-43');
 })();
 export const HIDDEN_HOUSE={...BUILDINGS.find(b=>b.open&&!b.shop&&b.tier===1&&b.x<0&&b.z>0),address:'17 WILLOW LANE'};
 export const HOLY_WATER=localPoint(HIDDEN_HOUSE,1.5,-1.8);
 export const PRIEST_NOTE=localPoint(HIDDEN_HOUSE,2.2,-1.35);
 export function rawHeight(x,z) {
+  const islandDist=Math.hypot(x-ISLAND.x,z-ISLAND.z);
+  if(islandDist<ISLAND.radius+10){
+    if(islandDist<ISLAND.radius)return lerp(.1,ISLAND.peak,smooth(1-islandDist/ISLAND.radius));
+    return lerp(-24,.1,smooth(1-(islandDist-ISLAND.radius)/10));
+  }
   const s=shoreDistance(x,z);
   if(s<0)return lerp(-24,.5,smooth((s+22)/22));
   if(s<12){
@@ -268,6 +295,89 @@ export function rawHeight(x,z) {
     smooth(h/65)*(Math.sin(a*4+.7)*3+Math.sin(x*.018)*Math.cos(z*.014)*3);
 }
 const gradeCells=new Map();
+export const RIDGE_CASTLE=createRidge(shorePoint,rawHeight);
+export const LAKE_CHAPEL={...shorePoint(-2.24,51),w:11,d:14,turn:0,name:'Lakeshore Chapel'};
+function rayRoadHit(base,u,road,minD=4){
+  const far={x:base.x+u.x*220,z:base.z+u.z*220};
+  const denom=(far.x-base.x);
+  for(let i=1;i<road.length;i++){
+    const a=road[i-1],b=road[i];
+    const den=(far.x-base.x)*(b.z-a.z)-(far.z-base.z)*(b.x-a.x);
+    if(Math.abs(den)<1e-8)continue;
+    const t=((a.x-base.x)*(b.z-a.z)-(a.z-base.z)*(b.x-a.x))/den;
+    const s=((a.x-base.x)*(far.z-base.z)-(a.z-base.z)*(far.x-base.x))/den;
+    if(t>=0&&t<=1&&s>=0&&s<=1){
+      const d=t*220;if(d>=minD)return d;
+    }
+  }
+  return null;
+}
+export const YOKOCHO_MARKET=(()=>{
+  const base=shorePoint(2.29,32),far=shorePoint(2.29,174),len=distance(base,far);
+  const u={x:(far.x-base.x)/len,z:(far.z-base.z)/len};
+  const yaw=Math.atan2(-u.x,-u.z);
+  const at=(d,s=0)=>({x:base.x+u.x*d+u.z*s,z:base.z+u.z*d-u.x*s});
+  const d1=rayRoadHit(base,u,TERRACE_ROADS[1],20)??58;
+  const d2=rayRoadHit(base,u,TERRACE_ROADS[2],d1+15)??118;
+  const road0Y=rawHeight(base.x,base.z),alleyY0=road0Y+.2,alleyY1=road0Y+3.0;
+  const pRoad1=at(d1),road1Y=rawHeight(pRoad1.x,pRoad1.z);
+  const pRoad2=at(d2),road2Y=rawHeight(pRoad2.x,pRoad2.z);
+  const mid1=(d1+7.4+d2-7.4)/2,mid1Y=lerp(road1Y,road2Y,.5);
+  const topD=Math.max(d2+24,142),templeTop={...at(topD),y:rawHeight(at(topD).x,at(topD).z)};
+  const shops=[];
+  const shopNames=[
+    ['Komorebi Tea','tea'],['Tsukimi Soba','noodles'],['Akari Paper','lanterns'],['Hana Florist','flowers'],
+    ['Miso & Hearth','ramen'],['Cedar Craft','craft'],['Night Sake','sake'],['Koi Confection','sweets'],
+  ];
+  for(let i=0;i<4;i++)for(const side of [-1,1]){
+    const d=11+i*6.4,p=at(d,side*6.3),y=lerp(alleyY0,alleyY1,(d-7)/27);
+    const [name,kind]=shopNames[i*2+(side>0?1:0)];
+    shops.push({...p,y,w:5.4,d:5.0,side,yaw:yaw+(side>0?Math.PI/2:-Math.PI/2),name,kind});
+  }
+  const stalls=[];
+  const stallNames=[
+    ['Yatai Ramen','ramen',0xc94263],['Kitsune Masks','masks',0x2b7e86],['Dango Sweets','dango',0x2e4e85],
+    ['Yakisoba','yakisoba',0xb63e38],['Matcha Ice','tea',0xd1942c],['Goldfish Scoop','festival',0x467963],
+  ];
+  for(let i=0;i<3;i++)for(const side of [-1,1]){
+    const d=36.8+i*5.2,p=at(d,side*4.6),y=lerp(alleyY1,road1Y,(d-34)/(d1-7.4-34));
+    const [name,kind,color]=stallNames[i*2+(side>0?1:0)];
+    stalls.push({...p,y,w:4.0,d:2.4,side,yaw:yaw+(side>0?Math.PI/2:-Math.PI/2),name,kind,color});
+  }
+  const paths=[
+    [{...at(0),y:road0Y},{...at(7),y:alleyY0},{...at(34),y:alleyY1},{...at(d1-7.4),y:road1Y},{...at(d1),y:road1Y}],
+    [{...at(d1),y:road1Y},{...at(d1+7.4),y:road1Y},{...at(mid1-1.6),y:mid1Y},{...at(mid1+1.6),y:mid1Y},{...at(d2-7.4),y:road2Y},{...at(d2),y:road2Y}],
+    [{...at(d2),y:road2Y},{...at(d2+7.4),y:road2Y},{...at(topD-6),y:templeTop.y},{...templeTop}],
+  ];
+  const torii=[34.8,d1-8.8,mid1,topD-7.5].map(d=>({...at(d),y:rawHeight(at(d).x,at(d).z),yaw}));
+  return {name:'Komorebi Yokocho',base,u,yaw,center:at(28),alleyEnd:at(34),marketEntry:at(35),templeTop,
+    alleyY0,alleyY1,road1Y,d1,d2,topD,shops,stalls,torii,paths,at};
+})();
+export const PINE_SHRINE=(()=>{
+  const base=shorePoint(-0.95,8),far=shorePoint(-0.95,128),len=distance(base,far);
+  const u={x:(far.x-base.x)/len,z:(far.z-base.z)/len},yaw=Math.atan2(-u.x,-u.z);
+  const at=(d,s=0)=>({x:base.x+u.x*d+u.z*s,z:base.z+u.z*d-u.x*s});
+  const d0=rayRoadHit(base,u,TERRACE_ROADS[0],6)??24.0;
+  const d1=rayRoadHit(base,u,TERRACE_ROADS[1],d0+20)??82.0;
+  const mid=(d0+7.2+d1-7.2)/2;
+  const p0=at(0),pR0=at(d0),pR1=at(d1),pTop=at(len);
+  const y0=rawHeight(p0.x,p0.z),yR0=rawHeight(pR0.x,pR0.z),yR1=rawHeight(pR1.x,pR1.z),yMid=lerp(yR0,yR1,.5),yTop=rawHeight(pTop.x,pTop.z);
+  const paths=[
+    [{...p0,y:y0},{...at(d0-6.8),y:yR0},{...pR0,y:yR0}],
+    [{...pR0,y:yR0},{...at(d0+7.2),y:yR0},{...at(mid-1.5),y:yMid},{...at(mid+1.5),y:yMid},{...at(d1-7.2),y:yR1},{...pR1,y:yR1}],
+    [{...pR1,y:yR1},{...at(d1+7.2),y:yR1},{...at(len-5.5),y:yTop},{...pTop,y:yTop}],
+  ];
+  const torii=[d0+10,mid,d1+11,len-7].map(d=>({...at(d),y:rawHeight(at(d).x,at(d).z),yaw}));
+  return {name:'Pine Cedar Shrine',base,u,yaw,at,d0,d1,len,sanctuary:{...pTop,y:yTop},torii,paths};
+})();
+export const CHAPEL_STAIRS=(()=>{
+  const end={x:LAKE_CHAPEL.x,z:LAKE_CHAPEL.z+7.8};
+  let best=RING_ROAD[0];
+  for(const p of RING_ROAD)if(p.z>end.z&&Math.abs(p.x-end.x)<Math.abs(best.x-end.x))best=p;
+  const start={x:end.x,z:best.z},len=distance(start,end),curb=7.2;
+  const y0=rawHeight(start.x,start.z),y1=rawHeight(LAKE_CHAPEL.x,LAKE_CHAPEL.z);
+  return [{...start,y:y0},{x:end.x,z:lerp(start.z,end.z,curb/len),y:y0},{...end,y:y1}];
+})();
 for(const path of [...ROADS,...VALLEY_FLIGHTS.map(f=>[f.a,f.b]),FOREST_PATH,GRID_ROAD]){
   for(let i=1;i<path.length;i++){
     const start=path[i-1],end=path[i],stair=!ROADS.includes(path),flight=stair&&path!==FOREST_PATH&&path!==GRID_ROAD;
@@ -366,7 +476,31 @@ function baseHeight(x,z) {
     if(inside)edge=0;
     value=lerp(value,landing.y,(1-smooth(edge/2))*smooth((grade.distance-5.5)/2));
   }
-  return value;
+  // The old quay sits below Marine Drive. Ease back to the existing promenade at both ends.
+  const m=LANTERN_MARKET;
+  if(Math.abs(x-m.x)<marketReach&&Math.abs(z-m.z)<marketReach){
+    const a=Math.atan2(z/LAKE_STRETCH,x),s=shoreDistance(x,z);
+    const cut=smooth((a-m.from+.045)/.045)*smooth((m.to+.045-a)/.045)*
+      smooth((s+7)/6)*(1-smooth((s-17.5)/8));
+    value=lerp(value,lerp(-1.4,m.deck,smooth((s-.6)/3)),cut);
+  }
+  const chapelEdge=Math.max(Math.abs(x-LAKE_CHAPEL.x)-9,Math.abs(z-LAKE_CHAPEL.z)-8);
+  if(chapelEdge<4)value=lerp(value,rawHeight(LAKE_CHAPEL.x,LAKE_CHAPEL.z),
+    (1-smooth(chapelEdge/4))*smooth((grade.distance-5.8)/3.2));
+  const yk=YOKOCHO_MARKET;
+  if(Math.abs(x-yk.center.x)<55&&Math.abs(z-yk.center.z)<55){
+    const dx=x-yk.base.x,dz=z-yk.base.z,along=dx*yk.u.x+dz*yk.u.z,across=Math.abs(dx*yk.u.z-dz*yk.u.x);
+    if(along>6.5&&along<52&&across<12.5){
+      const target=along<=34?lerp(yk.alleyY0,yk.alleyY1,smooth((along-7)/27)):lerp(yk.alleyY1,yk.road1Y,smooth((along-34)/18));
+      const w=smooth((12.5-across)/3.5)*smooth((grade.distance-5.4)/1.6);
+      value=lerp(value,target,w);
+    }
+  }
+  const topDist=distance({x,z},yk.templeTop);
+  if(topDist<15)value=lerp(value,yk.templeTop.y,(1-smooth(Math.max(0,topDist-9)/6))*smooth((grade.distance-5.4)/1.6));
+  const pineDist=distance({x,z},PINE_SHRINE.sanctuary);
+  if(pineDist<14)value=lerp(value,PINE_SHRINE.sanctuary.y,(1-smooth(Math.max(0,pineDist-8)/6))*smooth((grade.distance-5.4)/1.6));
+  return RIDGE_CASTLE.terrain(x,z,value,grade.distance);
 }
 export const CAR_SPAWNS=[
   [1.84,93],[1.35,35],[.75,35],[.15,35],[-.25,93],[-.9,93],[-1.3,147],
@@ -420,11 +554,14 @@ export const WORKSHOP_APPROACH=(()=>{
   return [{...start,y:baseHeight(start.x,z)},{...curb,y:baseHeight(curb.x,z)},
     {...porch,y:rawHeight(WORKSHOP.x,WORKSHOP.z)},{...WORKSHOP_DOOR,y:rawHeight(WORKSHOP.x,WORKSHOP.z)}];
 })();
-TRAILS.push(SHRINE_APPROACH,WORKSHOP_APPROACH);
+TRAILS.push(SHRINE_APPROACH,WORKSHOP_APPROACH,...YOKOCHO_MARKET.paths,...PINE_SHRINE.paths,CHAPEL_STAIRS);
 export const ENTRANCE_PATHS=[...HOUSE_ACCESS,{id:'watchtower-front-approach',width:3.2,path:TOWER_APPROACH},
   {id:'feeder-road-approach',width:3.2,path:GRID_APPROACH,landings:true},
-  {id:'shrine-approach',width:4.4,path:SHRINE_APPROACH,landings:true},
-  {id:'workshop-approach',width:2.6,path:WORKSHOP_APPROACH}];
+  {id:'shrine-approach',width:4.4,path:SHRINE_APPROACH,landings:true,rural:true},
+  {id:'workshop-approach',width:2.6,path:WORKSHOP_APPROACH},
+  ...YOKOCHO_MARKET.paths.map((path,i)=>({id:`yokocho-temple-${i}`,width:i===0?5.6:5.0,path,landings:i===1,rural:true})),
+  ...PINE_SHRINE.paths.map((path,i)=>({id:`pine-shrine-${i}`,width:4.2,path,landings:i===1,rural:true})),
+  {id:'chapel-approach',width:4.0,path:CHAPEL_STAIRS,rural:true}];
 const entranceCells=new Map();
 for(const access of ENTRANCE_PATHS)for(let i=1;i<access.path.length;i++){
   const a=access.path[i-1],b=access.path[i],pad=access.width/2+3.4;
@@ -520,6 +657,8 @@ export function walkHeightAt(x,z){
       l.outline.every((a,i)=>{const b=l.outline[(i+1)%l.outline.length];return (b.x-a.x)*(z-a.z)-(b.z-a.z)*(x-a.x)>=0;}))
       y=Math.max(y,l.y+.08);
   }
+  if(Math.abs(x-RIDGE_CASTLE.x)<68&&Math.abs(z-RIDGE_CASTLE.z)<85)
+    y=Math.max(y,RIDGE_CASTLE.deckHeight(x,z));
   return y;
 }
 export const SHRINE_TORII=[SHRINE_APPROACH[2],SHRINE_APPROACH[6],SHRINE_APPROACH[10],SHRINE_ENTRY]
@@ -581,5 +720,26 @@ export function streetLampSites(){
     Array.from({length:129},(_,j)=>shorePoint(lerp(from,to,j/128),7.9)),16,'promenade',`marine-${i}`));
   TERRACE_ROADS.forEach((path,i)=>along(path,28,'street',`terrace-${i}`));
   HILL_ROADS.forEach((path,i)=>along(path,24,'street',`hairpin-${i}`));
+  const ruralSites=[];
+  {
+    const path=TERRACE_ROADS[0];let travelled=0,next=18,idx=0;
+    for(let i=1;i<path.length;i++){
+      const a=path[i-1],b=path[i],length=distance(a,b),dx=(b.x-a.x)/length,dz=(b.z-a.z)/length;
+      while(next<=travelled+length){
+        const t=(next-travelled)/length,center={x:lerp(a.x,b.x,t),z:lerp(a.z,b.z,t)};
+        const p={x:center.x+dz*6.05,z:center.z-dx*6.05};
+        const yaw=Math.atan2(dx,dz);
+        if(clear(p)&&sites.every(l=>distance(p,l)>3.4)&&distance(p,SHRINE)>25&&
+          pathDistance(p,[YOKOCHO_MARKET.paths[0],PINE_SHRINE.paths[0],CHAPEL_STAIRS])>5.5){
+          ruralSites.push({...p,y:terrainHeight(p.x,p.z),yaw,kind:'pole',mirror:idx%5===2,
+            prop:idx%4===1?'postbox':idx%6===3?'vending':idx%7===4?'notice':null});
+        }
+        next+=34;idx++;
+      }
+      travelled+=length;
+    }
+  }
+  sites.ruralSites=ruralSites;
   return sites;
 }
+export const RURAL_SITES=streetLampSites().ruralSites;

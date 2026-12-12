@@ -9,11 +9,20 @@ import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { LIGHTHOUSE, FIRE, FIRST_SIGHTING, KEY, GRID, GRID_GATE, SWITCH, RING_ROAD, PROMENADE, TERRACE_ROADS,
   ROADS, FOREST_PATH, WATER_LEVEL, TERRAIN_SIZE, TERRAIN_STEP, VALLEY_STAIRS, HILL_ROADS, STAIR_PATHS,
   pathDistance, actorFloor, carPoint, CAR_SPEED, roadGrade, heightAt, strobeActive, shorePoint, shoreDistance, randomGenerator, clamp } from './core.js';
-import { MARINE_STRETCHES, WATERFRONT_PROPS, ENTRANCE_PATHS, VALLEY_LANDINGS, STAIR_TREADS, GRID_ROAD, walkHeightAt, distance } from './geography.js';
+import { MARINE_STRETCHES, WATERFRONT_PROPS, LANTERN_MARKET, marketArc, ENTRANCE_PATHS, VALLEY_LANDINGS, STAIR_TREADS, GRID_ROAD, walkHeightAt, distance } from './geography.js';
 import { canvasTexture, signTexture, glowTexture, isolateFace, foliageTexture, mesh, instances } from './visuals.js';
 import { buildArchitecture } from './architecture.js';
+import { dockFloor } from './boat.js';
+import { buildLaunch } from './boat-world.js';
 import { buildStreetLighting } from './lighting.js';
+import { buildMarket } from './market-world.js';
+import { buildRidge } from './ridge-world.js';
 import { buildStoryWorld } from './story-world.js';
+import { buildTownAtmosphere } from './town-atmosphere.js';
+import { buildResidents } from './residents-world.js';
+import { buildTownWorld } from './town-world.js';
+import { buildRuralWorld } from './rural-world.js';
+import { townNow } from './town-life.js';
 
 export async function createScene(canvas, data, onProgress = () => {}) {
   const random = randomGenerator(96123), up = new THREE.Vector3(0, 1, 0);
@@ -64,18 +73,41 @@ export async function createScene(canvas, data, onProgress = () => {}) {
     roughnessMap: materials.plaster.roughnessMap, color: 0xb9b8a5 });
   const moonOffset = new THREE.Vector3(300,390,-1800);
   const moonlight = new THREE.DirectionalLight(0xabc8e0, 1.7); moonlight.position.copy(moonOffset); scene.add(moonlight);
-  scene.add(new THREE.HemisphereLight(0x829fb9, 0x3e4638, 1.3));
-  const skyUniforms = { time: { value: 0 } };
+  const hemisphere = new THREE.HemisphereLight(0x829fb9, 0x3e4638, 1.3); scene.add(hemisphere);
+  const skyUniforms = { time: { value: 0 }, shoreGlow:{value:0} };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(3500, 40, 20), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyUniforms,
     vertexShader: 'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 dir;uniform float time;
+    fragmentShader: `varying vec3 dir;uniform float time;uniform float shoreGlow;
       float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+      vec2 hash2(vec2 p){return vec2(hash(p+1.7),hash(p+9.3));}
       float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+      float starLayer(vec2 uv,float scale,float thresh,float radius,float t){
+        vec2 g=uv*scale,id=floor(g),f=fract(g)-(.22+.56*hash2(id));
+        float h=hash(id+3.1),on=step(thresh,h),tw=.74+.26*sin(t*(1.4+h*2.3)+h*62.8);
+        float d=length(f)/radius;
+        return exp(-d*d*4.5)*on*tw*smoothstep(thresh,1.,h);
+      }
       void main(){vec3 d=normalize(dir);float h=max(d.y,0.);vec2 p=d.xz/(h+.22)*2.+time*.001;
       float clouds=noise(p)*.5+noise(p*3.1)*.25+noise(p*9.)*.125;
-      vec3 c=mix(vec3(.09,.145,.17),vec3(.006,.015,.03),pow(h,.5));
-      c=mix(c,vec3(.06,.08,.105),smoothstep(.3,.72,clouds)*.8);gl_FragColor=vec4(c,1.);}`,
+      float cloudCover=smoothstep(.42,.80,clouds)*.68;
+      vec3 c=mix(vec3(.065,.11,.15),vec3(.004,.010,.025),pow(max(h,1e-4),.5));
+      vec3 ad=abs(d);
+      vec2 suv=ad.x>ad.y&&ad.x>ad.z?d.yz/ad.x:ad.y>ad.z?d.xz/ad.y:d.xy/ad.z;
+      float fid=ad.x>ad.y&&ad.x>ad.z?(d.x>0.?1.:2.):ad.y>ad.z?(d.y>0.?3.:4.):(d.z>0.?5.:6.);
+      vec2 fuv=suv+vec2(fid*13.7,fid*7.1);
+      float band=pow(max(0.,1.-abs(dot(d,normalize(vec3(.38,.48,-.78))))*2.2),2.);
+      float dust=noise(fuv*3.2)*.60+noise(fuv*7.8)*.40;
+      float clearSky=smoothstep(.02,.2,h)*(1.-cloudCover*.85);
+      c+=vec3(.055,.085,.17)*band*(.35+.65*dust)*clearSky;
+      float s1=starLayer(fuv,230.,.83-band*.05,.16,time);
+      float s2=starLayer(fuv+29.,125.,.89-band*.04,.17,time*1.3);
+      float s3=starLayer(fuv+57.,64.,.955,.19,time*.9);
+      vec3 tint1=mix(vec3(.75,.86,1.),vec3(1.,.91,.76),hash(floor(fuv*125.)));
+      c+=(vec3(.8,.9,1.)*s1*.9+tint1*s2*1.5+vec3(1.,.97,.9)*s3*2.4)*clearSky;
+      c=mix(c,vec3(.05,.07,.095),cloudCover);
+      vec3 dusk=mix(vec3(.095,.12,.19),vec3(.027,.043,.15),smoothstep(0.,.55,h));
+      c=mix(c,dusk*(.82+clouds*.32),shoreGlow*.72);gl_FragColor=vec4(c,1.);}`,
   })); scene.add(sky);
   const moonTexture=canvasTexture(1024,(ctx,s)=>{
     ctx.beginPath();ctx.arc(s/2,s/2,s*.485,0,Math.PI*2);ctx.clip();
@@ -105,22 +137,34 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   for (const texture of [materials.ground.map, materials.ground.normalMap, materials.ground.roughnessMap]) texture.repeat.set(310, 310);
   materials.ground.vertexColors = true;
   const ground = mesh(scene, terrain, materials.ground, 0, 0, 0); ground.name = 'town-terrain'; ground.castShadow = false;
-  const ridgePositions=[],ridgeUV=[],ridgeIndices=[];
-  for(let ring=0;ring<=20;ring++)for(let i=0;i<=128;i++){
-    const a=i/128*Math.PI*2,edge=616/Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a))),t=ring/20;
+  const ridgePositions=[],ridgeUV=[],ridgeIndices=[],alpineIndices=[],ridgeTints=[],sectors=360,rings=64;
+  const peaks=[[-2120,-990,760,740],[-1700,-1610,1070,890],[-1340,-1850,820,650],[-1040,-2130,960,760]];
+  for(let ring=0;ring<=rings;ring++)for(let i=0;i<=sectors;i++){
+    const a=i/sectors*Math.PI*2,edge=616/Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a))),t=ring/rings;
     const r=edge+t*(3000-edge),x=Math.cos(a)*r,z=Math.sin(a)*r;
     const boundaryHeight=heightAt(Math.cos(a)*edge,Math.sin(a)*edge);
     const distant=180+Math.sin(a*7+t*4)*85+Math.cos(a*11-t*7)*44;
-    const y=boundaryHeight*(1-Math.min(1,t*3))+distant*Math.min(1,t*3);
+    const lift=Math.max(0,...peaks.map(([cx,cz,h,w])=>h*(1-Math.hypot((x-cx)*1.13,z-cz)/w)));
+    const strata=Math.sin(x*.028+z*.016)*Math.cos(z*.035)+.45*Math.sin(x*.075-z*.043);
+    const y=boundaryHeight*(1-Math.min(1,t*3))+distant*Math.min(1,t*3)+lift+strata*Math.min(45,lift*.17);
+    const color=new THREE.Color(0x53615b);
+    if(lift>0)color.lerp(new THREE.Color(0x93979a),clamp((lift-125)/340,0,1))
+      .lerp(new THREE.Color(0xe4e9e9),clamp((lift-460)/270+strata*.25,0,1));
+    ridgeTints.push(color.r,color.g,color.b);
     ridgePositions.push(x,y-1,z);ridgeUV.push(x/12,z/12);
-    if(ring&&i){const n=ring*129+i;ridgeIndices.push(n-130,n-1,n-129,n-129,n-1,n);}
+    if(ring&&i){const stride=sectors+1,n=ring*stride+i;
+      (lift>15?alpineIndices:ridgeIndices).push(n-stride-1,n-1,n-stride,n-stride,n-1,n);}
   }
   const ridgeGeometry=new THREE.BufferGeometry();
   ridgeGeometry.setAttribute('position',new THREE.Float32BufferAttribute(ridgePositions,3));
   ridgeGeometry.setAttribute('uv',new THREE.Float32BufferAttribute(ridgeUV,2));
-  ridgeGeometry.setIndex(ridgeIndices);ridgeGeometry.computeVertexNormals();
-  const ridgeMaterial=materials.rock.clone();ridgeMaterial.color.set(0x53615b);ridgeMaterial.side=THREE.DoubleSide;
-  mesh(scene,ridgeGeometry,ridgeMaterial,0,0,0).castShadow=false;
+  ridgeGeometry.setAttribute('color',new THREE.Float32BufferAttribute(ridgeTints,3));
+  ridgeGeometry.setIndex(ridgeIndices.concat(alpineIndices));ridgeGeometry.computeVertexNormals();
+  ridgeGeometry.addGroup(0,ridgeIndices.length,0);ridgeGeometry.addGroup(ridgeIndices.length,alpineIndices.length,1);
+  const ridgeMaterial=materials.rock.clone();ridgeMaterial.vertexColors=true;ridgeMaterial.side=THREE.DoubleSide;
+  const alpine=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:1,
+    normalMap:materials.rock.normalMap,normalScale:new THREE.Vector2(.30,.30),emissive:0x263244,emissiveIntensity:.38,fog:false});
+  mesh(scene,ridgeGeometry,[ridgeMaterial,alpine],0,0,0).castShadow=false;
   function surfaceHeight(x,z) {
     const step=TERRAIN_STEP,stride=TERRAIN_SIZE/step+1;
     const x0=Math.floor(x/step)*step,z0=Math.floor(z/step)*step,u=(x-x0)/step,v=(z-z0)/step;
@@ -320,7 +364,9 @@ export async function createScene(canvas, data, onProgress = () => {}) {
       }
     }
     const steps=instances(group,box,materials.stone,treads);if(steps)steps.name='entrance-stair-treads';
-    const handrails=instances(group,box,metal,edges);if(handrails)handrails.name='entrance-handrails';
+    if(!access.id.startsWith('pine-shrine-')&&access.id!=='chapel-approach'){
+      const handrails=instances(group,box,metal,edges);if(handrails)handrails.name='entrance-handrails';
+    }
     group.userData.stairCount=treads.length;
   }
   const waterfront=new THREE.Group();waterfront.name='marine-drive';scene.add(waterfront);
@@ -331,6 +377,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
     const count=Math.ceil((to-from)*355/2.5);
     for(let i=0;i<=count;i++){
       const a=from+(to-from)*i/count,p=shorePoint(a,6.5),y=heightAt(p.x,p.z);
+      if(marketArc(a)||dockFloor(p.x,p.z,1.35)!==null)continue;
       shoreRails.push({x:p.x,z:p.z,y:y+.65,sx:.09,sy:1.3,sz:.09});
       if(i<count){
         const next=shorePoint(from+(to-from)*(i+1)/count,6.5),ny=heightAt(next.x,next.z);
@@ -381,6 +428,8 @@ export async function createScene(canvas, data, onProgress = () => {}) {
     }
   }
   const railPaint=whitePaint.clone();railPaint.color.set(0xd8dcd1);
+  const flagstones=materials.paving.clone();flagstones.color.set(0xc3b09e);
+  ribbon(LANTERN_MARKET.path,15.2,flagstones,.18).name='market-flagstone-quay';
   instances(waterfront,box,railPaint,shoreRails);
   instances(waterfront,box,materials.wood,benchWood);instances(waterfront,box,metal,benchFrames);
   instances(waterfront,cylinder,materials.stone,planters);
@@ -405,13 +454,14 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   const normals = new THREE.DataTexture(normalData, 256, 256);
   normals.wrapS = normals.wrapT = THREE.RepeatWrapping; normals.needsUpdate = true;
   const lake = new Water(lakeGeometry, { textureWidth: 768, textureHeight: 768, waterNormals: normals,
-    sunDirection: moonOffset.clone().normalize(), sunColor: 0xcee2ee, waterColor: 0x0a252d, distortionScale: .45, fog: true });
+    sunDirection: moonOffset.clone().normalize(), sunColor: 0xcee2ee, waterColor: 0x174340, distortionScale: .45, fog: true });
   lake.name = 'stillwater-lake'; lake.rotation.x = -Math.PI / 2; lake.position.y = WATER_LEVEL; scene.add(lake);
   lake.material.uniforms.size.value = 1.1;
   const stoneEdges = [];
   for (let i = 0; i < 280; i++) {
     const p = shorePoint(i / 280 * Math.PI * 2, 3 + random() * 2);
-    stoneEdges.push({ ...p, y: heightAt(p.x, p.z) - 0.25, sx: 1.1 + random(), sy: 0.7 + random() * 0.5, sz: 1.1 + random(), ry: random() * 6.28 });
+    const stone={ ...p, y: heightAt(p.x, p.z) - 0.25, sx: 1.1 + random(), sy: 0.7 + random() * 0.5, sz: 1.1 + random(), ry: random() * 6.28 };
+    if(!marketArc(i/280*Math.PI*2)&&dockFloor(p.x,p.z,1.8)===null)stoneEdges.push(stone);
   }
   instances(scene, new THREE.IcosahedronGeometry(1, 1), materials.rock, stoneEdges);
   function label(parent, text, subtitle, x, y, z, w, h, color) {
@@ -426,7 +476,13 @@ export async function createScene(canvas, data, onProgress = () => {}) {
     transparent:true,opacity:.8,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
   strobeHalo.name='lighthouse-strobe-halo';strobeHalo.position.copy(strobe.position);strobeHalo.scale.set(85,85,1);
   strobeHalo.visible=false;scene.add(strobeHalo);
-  const {streetLights,animateStreetLighting}=buildStreetLighting(scene,data.streetLamps,materials,glowMap);
+  const market=buildMarket(scene,materials,whitePaint,data.streetLamps);
+  const animateRidge=buildRidge(scene,materials,whitePaint,warmWindows,data.trees.filter(t=>t.autumn),ribbon);
+  const ruralWorld=buildRuralWorld(scene,materials);
+  const {streetLights,animateStreetLighting}=buildStreetLighting(scene,data.streetLamps,materials,glowMap,[...market.emitters,...ruralWorld.emitters]);
+  const animateTownAtmosphere=buildTownAtmosphere({scene,camera,sky,moon,moonGlow,moonlight,hemisphere,lake,materials,glowMap,motionEnabled:()=>motion});
+  const animateResidents=buildResidents(scene,data,materials);
+  const townWorld=buildTownWorld(scene,camera,materials,glowMap);
   for(const p of data.props){
     const group=new THREE.Group();group.position.set(p.x,heightAt(p.x,p.z),p.z);scene.add(group);
     mesh(group,box,metal,0,.65,0,p.w,1.3,p.d);
@@ -482,6 +538,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   }
   const headlights=new THREE.SpotLight(0xffe6ba,110,85,.48,.6,1.1);
   headlights.visible=false;scene.add(headlights,headlights.target);
+  const launch=buildLaunch(scene,materials);
   const fenceTex=canvasTexture(512,(ctx,s)=>{
     ctx.strokeStyle='#7d9191';ctx.lineWidth=3;
     for(let i=-s;i<s*2;i+=32){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i+s,s);ctx.moveTo(i,s);ctx.lineTo(i+s,0);ctx.stroke();}
@@ -538,7 +595,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   for(let i=0;i<boughPositions.count;i++)boughPositions.setZ(i,-(boughPositions.getX(i)**2)*.6);
   boughGeometry.computeVertexNormals();
   for(let gx=0;gx<10;gx++)for(let gz=0;gz<10;gz++){
-    const trees=data.trees.filter(t=>Math.floor((t.x+600)/120)===gx&&Math.floor((t.z+600)/120)===gz);
+    const trees=data.trees.filter(t=>!t.autumn&&Math.floor((t.x+600)/120)===gx&&Math.floor((t.z+600)/120)===gz);
     const trunks=[],branches=[],boughs=[];
     for(const t of trees){
       let bottom=t.y;
@@ -672,7 +729,10 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   addEventListener('resize',resize);resize();
   let frame=0;
   function animate(time,game){
-    frame++;const t=game?.elapsed??time,power=game?.power?(game.restoredAt===null?1:clamp((t-game.restoredAt)/3,0,1)):0;
+    frame++;const t=game?.elapsed??time,now=townNow(game?.life);
+    const power=now
+      ?(now.hour>=17.5||now.hour<6.2?clamp(1.15-now.daylight*.65,.35,1):now.weather==='rainy'||now.weather==='foggy'?.35:0)
+      :(game?.power?(game.restoredAt===null?1:clamp((t-game.restoredAt)/3,0,1)):0);
     const flashing=strobeActive(game);
     animateArchitecture(t,camera,power);
     pickup.visible=!!game&&!game.hasBinoculars;
@@ -690,15 +750,18 @@ export async function createScene(canvas, data, onProgress = () => {}) {
         headlights.target.position.set(target.x,heightAt(target.x,target.z)+.6,target.z);
       }
     }
+    launch.animate(t,game,headlights,motion);
     headlights.visible=!!(game?.driving&&game.flashlight&&!game.binoculars&&game.phase==='playing');
-    sky.position.copy(camera.position);skyUniforms.time.value=t;
+    sky.position.copy(camera.position);skyUniforms.time.value=t;skyUniforms.shoreGlow.value=power;
     moon.position.copy(camera.position).add(moonOffset);moonGlow.position.copy(moon.position);
     scene.fog.density=game?.binoculars ? .0003 : .00065;
     lake.material.uniforms.time.value=t*.35;lake.material.uniforms.eye.value.copy(camera.position);
     warmWindows.emissiveIntensity=power*2.2;animateStreetLighting(camera,power);
+    market.animate(t,power,game);
+    animateRidge(t);
     lensMaterial.emissiveIntensity=flashing?30:power*4;
     strobe.visible=strobeHalo.visible=flashing;strobe.intensity=flashing?5000:0;
-    beaconSpot.visible=power>0||flashing;beaconSpot.intensity=flashing?12000:power*2800;
+    beaconSpot.visible=!now&&(power>0||flashing);beaconSpot.intensity=flashing?12000:power*2800;
     const a=t*.12,lunar=!!game?.moonstonePlaced;
     const target=flashing?new THREE.Vector3(FIRST_SIGHTING.x,heightAt(FIRST_SIGHTING.x,FIRST_SIGHTING.z)+2.35,FIRST_SIGHTING.z)
       :lunar?beaconSpot.position.clone().add(new THREE.Vector3(Math.sin(game.lensYaw)*Math.cos(game.lensPitch),
@@ -706,7 +769,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
         :new THREE.Vector3(LIGHTHOUSE.x+Math.cos(a)*650,15,LIGHTHOUSE.z+Math.sin(a)*650);
     beaconSpot.target.position.copy(target);
     beaconSpot.color.set(lunar?0xc0e7ff:0xffe7b0);beaconSpot.angle=lunar?.01:.16;
-    beaconBeam.visible=power>0||flashing;beaconBeam.material.opacity=flashing?.18:power*(lunar?.15:.025);
+    beaconBeam.visible=!now&&(power>0||flashing);beaconBeam.material.opacity=flashing?.18:power*(lunar?.15:.025);
     beaconBeam.material.color.set(lunar?0x9dcfea:0xd9ddb2);beaconBeam.scale.set(lunar?.14:1,1,lunar?.14:1);
     const direction=target.clone().sub(beaconSpot.position).normalize();
     beaconBeam.position.copy(beaconSpot.position).addScaledVector(direction,550);
@@ -714,7 +777,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
     gatePivot.rotation.y=game?.gateOpen?-Math.PI*.48:0;lock.visible=!game?.gateOpen;
     leverPivot.rotation.x=power?-.8:.8;indicatorMat.color.set(power?0x8ced9c:0x722f24);
     keyGroup.visible=!!game&&!game.key&&['forest','grid','restore'].includes(game.stage);
-    fireGroup.visible=fireLight.visible=!!game&&game.stage!=='arrival';
+    fireGroup.visible=fireLight.visible=!!game&&!now&&game.stage!=='arrival';
     flames.forEach((sprite,i)=>{
       const age=(t*(.65+i%3*.1)+i*.21)%1;
       sprite.position.set(Math.sin(i*2.4+age)*(.3+age),.4+age*(4.7+i%4*.4),Math.cos(i*2.4)*(.4+age*.4));
@@ -733,7 +796,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
     fireLight.intensity=55+Math.sin(t*9)*7+Math.sin(t*17)*4;
     const enemy=game?.enemy;
     const burn=game?.banished?clamp((t-game.banishedAt)/2.8,0,1):0;
-    monster.visible=!!game&&(!game.power||game.ghostTrapped)&&burn<1;
+    monster.visible=!!game&&!now&&(!game.power||game.ghostTrapped)&&burn<1;
     if(enemy){
       monster.position.set(enemy.x+(game.ghostTrapped?Math.sin(t*21)*.08:0),
         actorFloor(enemy)+2.35+Math.sin(t*(game.ghostTrapped?17:2.3))*.14,enemy.z);
@@ -749,16 +812,21 @@ export async function createScene(canvas, data, onProgress = () => {}) {
       sprite.material.rotation=Math.sin(t*.8+i)*.3;
       sprite.material.opacity=Math.sin(age*Math.PI)*(i<16?.85:.32)*(1-burn);
     });
-    flash.visible=!!(game?.flashlight&&!game.binoculars&&!game.hiding&&!game.driving);flash.intensity=flash.visible?90:0;
-    handLamp.visible=!!game&&!game.hiding&&!game.binoculars&&!game.driving;
+    flash.visible=!!(game?.flashlight&&!game.binoculars&&!game.hiding&&!game.driving&&!game.life?.cycling);flash.intensity=flash.visible?90:0;
+    handLamp.visible=!!game&&(!now||!!game.flashlight)&&!game.hiding&&!game.binoculars&&!game.driving&&!game.life?.cycling&&!game.life?.fishing&&!game.life?.seatedAt;
     binocularModel.visible=!!game&&game.binoculars;
     handLamp.rotation.z=motion&&game?.player.moving?Math.sin(t*8)*.025:0;
     for(const [id,group]of furnitureGroups){
       const door=group.getObjectByName('wardrobe-door');
       if(door)door.rotation.y=game?.hiding?.id===id?0:-.6;
     }
-    mist.forEach(({sprite,p},i)=>{sprite.position.x=p.x+Math.sin(t*.04+i)*3;sprite.visible=quality!=='low';});
-    storyWorld.animate(t,game,camera);composer.render();
+    mist.forEach(({sprite,p},i)=>{sprite.position.x=p.x+Math.sin(t*.04+i)*3;sprite.visible=!now&&quality!=='low';});
+    storyWorld.animate(t,game,camera);
+    animateTownAtmosphere(t,game,now);
+    animateResidents(t,game,now);
+    townWorld.animate(t,game,now);
+    ruralWorld.animate(t,power,game);
+    composer.render();
   }
-  return {scene,camera,renderer,composer,configure,animate,faceURL:face.url,monster,ghostSmoke,lake,ground,fireGroup,tower,gatePivot,materials,streetLights,carGroups,headlights,storyWorld};
+  return {scene,camera,renderer,composer,configure,animate,faceURL:face.url,monster,ghostSmoke,lake,ground,fireGroup,tower,gatePivot,materials,streetLights,carGroups,headlights,storyWorld,townWorld};
 }

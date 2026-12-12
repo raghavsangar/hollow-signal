@@ -1,18 +1,24 @@
 import { NavigationGrid, SpatialIndex } from '../../2/src/navigation.js';
-import { MAP_SIZE, BOUNDARY, LIGHTHOUSE, KEEPER, BINOCULAR_PICKUP, SPAWN, FIRE, FIRST_SIGHTING, GRID, GRID_GATE, SWITCH, KEY,
-  BUILDINGS, WATERFRONT_PROPS, CAR_SPAWNS, ENTRANCE_PATHS, streetLampSites, roadGrade, RING_ROAD, TERRACE_ROADS, HILL_ROADS, FOREST_PATH, GRID_ROAD, TOWER_APPROACH, ROADS, TRAILS, heightAt, walkHeightAt, shoreDistance,
+import { BOAT_DECK, aboard, boatAction, createBoat, dockFloor, dockWalkBlocked, driveBoat, useBoat } from './boat.js';
+import { MAP_SIZE, BOUNDARY, WATER_LEVEL, LIGHTHOUSE, KEEPER, BINOCULAR_PICKUP, SPAWN, FIRE, FIRST_SIGHTING, GRID, GRID_GATE, SWITCH, KEY, ISLAND,
+  BUILDINGS, WATERFRONT_PROPS, LANTERN_MARKET, RIDGE_CASTLE, YOKOCHO_MARKET, PINE_SHRINE, CHAPEL_STAIRS, RURAL_SITES,
+  CAR_SPAWNS, ENTRANCE_PATHS, streetLampSites, roadGrade, RING_ROAD, TERRACE_ROADS, HILL_ROADS, FOREST_PATH, GRID_ROAD, TOWER_APPROACH, ROADS, TRAILS, heightAt, rawHeight, walkHeightAt as terrainWalkHeight, shoreDistance,
   shorePoint, localPoint, randomGenerator, clamp, distance, segmentDistance, pathDistance } from './geography.js';
 import { TOWER_PATH, TOWER_TRAVEL, TOWER_DECK, ROOM_WALLS, ROOM_DOOR, LOOKOUT,
   LANTERN_HEIGHT, LANTERN_DECK, LANTERN_WALLS, LANTERN_LENS, lanternSurface, lanternStairHeight, onLanternDeck,
   towerPosition, towerTravelAt, towerSurface, insideTower, onTowerDeck, insideWatchRoom } from './tower.js';
-import { FEEDER_HUT, WORKSHOP_KEY, WORKSHOP, WORKSHOP_DOOR, SHRINE, SHRINE_ENTRY, SHRINE_SCROLL, SHRINE_POOL,
+import { FEEDER_HUT, WORKSHOP_KEY, WORKSHOP, WORKSHOP_DOOR, LAKE_CHAPEL, SHRINE, SHRINE_ENTRY, SHRINE_SCROLL, SHRINE_POOL,
   POOL_EDGE, PAPER_SCROLL, POND_ROCKS, SHRINE_TORII, SHRINE_LANTERNS, FRIEND, RESCUE_FLARE, FRIEND_NOTE, FRIEND_FLARES, KEEPER_MAP, HIDDEN_HOUSE,
   GRID_APPROACH, GARGOYLES, MOONSTONE_POINT, CAGE, CAGE_ROPE, CAGE_POSTS } from './geography.js';
 import { RESTORED_SECONDS, FLARE, FLARE_IDS, STORY_FLAGS, storyStage } from './story.js';
 import { darkBarrierActive, underCage, trapReserve, finaleInteraction, useFinaleInteraction, moveLens,
   updateFinale, finaleSpawn, finaleObjective, finaleTarget } from './finale.js';
+import { townFixtureBlocked } from './residents.js';
+import { createTownLife, saveTownLife, townNow, updateTownLife } from './town-life.js';
+import { driveTownBike, ensureTownBike, townInteraction, updateTownActivities, useTownInteraction } from './town-activities.js';
 export * from './geography.js';
 export * from './tower.js';
+export * from './boat.js';
 export * from './story.js';
 export * from './finale.js';
 export const STAGES = ['arrival', 'blackout', 'equip', 'scout', 'approach', 'hide', 'forest', 'grid', 'restore', 'complete',
@@ -24,8 +30,15 @@ export const SPEED = { roam: 6, chase: 6, search: 6, rush: 18 };
 export const SIGHT_RANGE = 50, SEARCH_SECONDS = 30, SEARCH_RADIUS = 10;
 const KEEPER_SEARCH_ENTRY={x:KEEPER.x+1,z:KEEPER.z+4,towerY:40};
 const lerp = (a, b, t) => a + (b - a) * t;
-export function lakeBlocked(p, radius = 0) { return shoreDistance(p.x, p.z) < 3.5 + radius; }
+export function lakeBlocked(p, radius = 0) {
+  const dock = dockWalkBlocked(p, radius);
+  if (dock !== null) return dock;
+  if (distance(p, ISLAND) < ISLAND.radius - 1.1 - radius && rawHeight(p.x, p.z) > WATER_LEVEL + 0.35) return false;
+  return shoreDistance(p.x, p.z) < 3.5 + radius;
+}
+export function walkHeightAt(x,z){return dockFloor(x,z)??terrainWalkHeight(x,z);}
 export function floorHeight(game) {
+  if(aboard(game))return BOAT_DECK;
   if (game.player.towerY != null) return heightAt(LIGHTHOUSE.x, LIGHTHOUSE.z) + game.player.towerY + .17;
   for (const b of BUILDINGS) if (b.open) {
     const w = b.turn % 2 ? b.d : b.w, d = b.turn % 2 ? b.w : b.d;
@@ -36,6 +49,8 @@ export function floorHeight(game) {
   return walkHeightAt(game.player.x, game.player.z);
 }
 export function playerEye(game) {
+  if(game.life?.cycling)return floorHeight(game)+1.55;
+  if(game.life?.seatedAt)return floorHeight(game)+.95;
   if(game.driving)return floorHeight(game)+1.35;
   if (game.hiding) return floorHeight(game) + (game.hiding.type === 'bed' ? 0.3 : 1.45);
   return floorHeight(game) + (game.player.crouching ? 0.95 : 1.7);
@@ -163,7 +178,14 @@ export function createWorldData() {
     obstacles.push({x,z,radius:.4,height:6.4,y:heightAt(x,z),type:'circle',solid:true,kind:'torii'});
   }
   obstacles.push(box(FIRE.x + 3.3, FIRE.z + 1.4, 1.5, 1.1, 1.2, heightAt(FIRE.x, FIRE.z), 'crate'));
-  for (let i = 0; i < 48000 && trees.length < 7600; i++) {
+  const church=LAKE_CHAPEL,cy=heightAt(church.x,church.z);
+  for(const [x,z,w,d]of[[-5.5,0,.4,14],[5.5,0,.4,14],[0,-7,11,.4],[-3.4,7,4.2,.4],[3.4,7,4.2,.4]])
+    obstacles.push(box(church.x+x,church.z+z,w,d,7,cy,'chapel-wall'));
+  for(const x of [-5.9,5.9])obstacles.push({x:church.x+x,z:church.z+3,radius:2.05,height:14,y:cy,type:'circle',solid:true,kind:'chapel-tower'});
+  obstacles.push(...RIDGE_CASTLE.solids);
+  const hall=RIDGE_CASTLE.hall;
+  visibilityObstacles.push(box(hall.x,hall.z,hall.w,hall.d,hall.h-5,RIDGE_CASTLE.level+5,'upper-building'));
+  for (let i = 0,grown=0; i < 48000 && grown < 7600; i++) {
     const p = { x: (random() - 0.5) * 1180, z: (random() - 0.5) * 1180 }, shore = shoreDistance(p.x, p.z);
     const moonDistance=POOL_EDGE.z-p.z,moonLane=moonDistance>0&&moonDistance<560
       &&Math.abs(p.x-(POOL_EDGE.x+moonDistance/6))<12+moonDistance*.065
@@ -174,10 +196,15 @@ export function createWorldData() {
       || (distance(p,FIRE)<130&&segmentDistance(p,LANTERN_LENS,CAGE)<10)
       || (distance(p,GRID)<130&&segmentDistance(p,GRID_GATE,FRIEND)<8)
       || distance(p,SHRINE)<35 || distance(p,WORKSHOP)<13
+      || distance(p,YOKOCHO_MARKET.templeTop)<16 || distance(p,YOKOCHO_MARKET.center)<20
+      || distance(p,PINE_SHRINE.sanctuary)<14 || pathDistance(p, PINE_SHRINE.paths)<5.5
       ||moonLane
       || BUILDINGS.some((b) => distance(p, b) < 15)) continue;
     const tree = { ...p, y:heightAt(p.x,p.z), radius: .38 + random() * .43,
       height: 21 + random() * 13, angle: random() * 6.28, dead: random() < .035 };
+    grown++;
+    if(RIDGE_CASTLE.reserved(p.x,p.z))continue;
+    if(RIDGE_CASTLE.autumn(p.x,p.z)&&tree.angle<5.4){tree.autumn=true;tree.height*=.47;}
     trees.push(tree);
     obstacles.push({ ...p, radius: tree.radius, height: tree.height, y: heightAt(p.x, p.z), type: 'circle', solid: true, kind: 'tree' });
   }
@@ -187,7 +214,9 @@ export function createWorldData() {
     const radius=1.8+random()*1.1;
     if (pathDistance(p) < radius*1.15+2.8 || pathDistance(p,entrancePaths)<radius*1.15+2.8 ||
       distance(p, FIRE) < 12 || distance(p, GRID) < 25 || distance(p, LIGHTHOUSE) < 22
-      ||distance(p,SHRINE)<33||distance(p,WORKSHOP)<13) continue;
+      ||distance(p,SHRINE)<33||distance(p,WORKSHOP)<13
+      ||distance(p,YOKOCHO_MARKET.templeTop)<15||distance(p,PINE_SHRINE.sanctuary)<13
+      ||RIDGE_CASTLE.reserved(p.x,p.z)) continue;
     bushes.push({ ...p, radius, height: 1.5 });
   }
   for (let i = 0; i < RING_ROAD.length - 1; i += 5) {
@@ -204,15 +233,67 @@ export function createWorldData() {
     const cos=Math.abs(Math.cos(p.angle)),sin=Math.abs(Math.sin(p.angle));
     obstacles.push(box(p.x,p.z,p.w*cos+p.d*sin,p.d*cos+p.w*sin,p.height,heightAt(p.x,p.z),p.kind));
   }
+  const market=LANTERN_MARKET;
+  for(const shop of market.shops){
+    obstacles.push(box(shop.x,shop.z,shop.w,shop.d,shop.h,market.deck,'market-shop'));
+    const t=shop.counter,p=localPoint(shop,t.x,t.z);
+    obstacles.push(box(p.x,p.z,t.w,t.d,1.1,market.deck,'market-counter'));
+  }
+  for(const [sites,radius,height,kind]of[[market.posts,.3,.75,'quay-post'],[market.trees,.24,4.2,'quay-tree']])
+    for(const p of sites)obstacles.push({...p,radius,height,y:market.deck,type:'circle',solid:true,kind});
+  for(const s of YOKOCHO_MARKET.shops)
+    obstacles.push({...box(s.x,s.z,s.w,s.d,6.4,s.y,'yokocho-shop'),yaw:s.yaw});
+  for(const s of YOKOCHO_MARKET.stalls)
+    obstacles.push({...box(s.x,s.z,s.w,s.d,3.1,s.y,'yokocho-stall'),yaw:s.yaw});
+  for(const g of YOKOCHO_MARKET.torii)for(const side of [-1,1]){
+    const p={x:g.x+Math.cos(g.yaw)*side*3.15,z:g.z-Math.sin(g.yaw)*side*3.15};
+    obstacles.push({...p,radius:.36,height:6.2,y:heightAt(p.x,p.z),type:'circle',solid:true,kind:'torii'});
+  }
+  for(const side of [-1,1]){
+    const gP=YOKOCHO_MARKET.at(YOKOCHO_MARKET.topD,side*3.25);
+    obstacles.push({...gP,radius:.65,height:9,y:YOKOCHO_MARKET.templeTop.y,type:'circle',solid:true,kind:'temple-pillar'});
+    const sW=YOKOCHO_MARKET.at(YOKOCHO_MARKET.topD+1.5,side*5.5);
+    obstacles.push({...sW,radius:1.4,height:6,y:YOKOCHO_MARKET.templeTop.y,type:'circle',solid:true,kind:'temple-wall'});
+  }
+  for(const g of PINE_SHRINE.torii)for(const side of [-1,1]){
+    const p={x:g.x+Math.cos(g.yaw)*side*2.6,z:g.z-Math.sin(g.yaw)*side*2.6};
+    obstacles.push({...p,radius:.34,height:5.8,y:heightAt(p.x,p.z),type:'circle',solid:true,kind:'torii'});
+  }
+  for(const [d0,d1,step] of [[PINE_SHRINE.d0+8,PINE_SHRINE.d1-8,11],[PINE_SHRINE.d1+8,PINE_SHRINE.len-9,10]]){
+    for(let d=d0;d<=d1;d+=step)for(const side of [-1,1]){
+      const lp=PINE_SHRINE.at(d,side*2.75);
+      if(roadGrade(lp.x,lp.z).distance<6.0)continue;
+      obstacles.push({...lp,radius:.48,height:2.4,y:heightAt(lp.x,lp.z),type:'circle',solid:true,kind:'stone-lantern'});
+    }
+  }
+  for(const side of [-1,1]){
+    const sp=PINE_SHRINE.at(PINE_SHRINE.len+1.5,side*3.2);
+    obstacles.push({...sp,radius:.45,height:4.2,y:PINE_SHRINE.sanctuary.y,type:'circle',solid:true,kind:'shrine-column'});
+  }
+  {
+    const back=PINE_SHRINE.at(PINE_SHRINE.len+4.2,0);
+    obstacles.push({...box(back.x,back.z,6.8,1.2,4.5,PINE_SHRINE.sanctuary.y,'shrine-back'),yaw:PINE_SHRINE.yaw});
+  }
+  for(const r of RURAL_SITES){
+    obstacles.push({...r,radius:.24,height:8.5,y:r.y,type:'circle',solid:true,kind:'utility-pole'});
+    if(r.prop){
+      const px=r.x+Math.sin(r.yaw)*1.15,pz=r.z+Math.cos(r.yaw)*1.15;
+      obstacles.push({x:px,z:pz,radius:r.prop==='vending'?.75:.48,height:2.1,y:heightAt(px,pz),type:'circle',solid:true,kind:r.prop});
+    }
+  }
   const roadsideObstacles=obstacles.filter(o=>o.kind!=='tree');
-  const streetLamps=streetLampSites().filter(p=>!roadsideObstacles.some(o=>intersects(p,o,p.radius+.45)));
+  const streetLamps=streetLampSites().filter(p=>!roadsideObstacles.some(o=>intersects(p,o,p.radius+.45))&&
+    distance(p,RIDGE_CASTLE.trail[0])>3.7);
   for(const p of streetLamps)obstacles.push({...p,type:'circle',height:1.25*p.scale,solid:true,kind:'street-lamp'});
   const world = { buildings: BUILDINGS, obstacles, upperObstacles, lanternObstacles, visibilityObstacles, gate, workshopDoor, feederHutDoor, furniture, interiors, hides, trees, bushes, props,
     darkGate:box(GRID_GATE.x,GRID_GATE.z,5.6,3.2,5,gridY,'dark-magic'),
     cage:box(CAGE.x,CAGE.z,CAGE.w,CAGE.d,4.7,heightAt(FIRE.x,FIRE.z),'cage'),
     streetLamps,cars:CAR_SPAWNS.map(car=>({...car})),driving:null };
   world.spatial = new SpatialIndex(obstacles);
+  world.skipTownFixtures = true;
   world.navigation = new NavigationGrid((p) => blocked(p, world, 0.82, false), BOUNDARY);
+  world.baseNavigation = world.navigation;
+  world.skipTownFixtures = false;
   for(const h of hides){
     h.entries=h.entries.filter(p=>withinHideRoom(p,h)&&
       !(h.towerY!=null?upperBlocked(p,world):blocked(p,world)));
@@ -224,7 +305,12 @@ export function createWorldData() {
 function intersects(p, o, radius) {
   if(o.type==='ellipse')return Math.hypot((p.x-o.x)/(o.radiusX+radius),(p.z-o.z)/(o.radiusZ+radius))<1;
   if (o.type === 'box') {
-    const x = Math.max(Math.abs(p.x - o.x) - o.w / 2, 0), z = Math.max(Math.abs(p.z - o.z) - o.d / 2, 0);
+    let lx = p.x - o.x, lz = p.z - o.z;
+    if (o.yaw) {
+      const c = Math.cos(o.yaw), s = Math.sin(o.yaw);
+      [lx, lz] = [lx * c - lz * s, lx * s + lz * c];
+    }
+    const x = Math.max(Math.abs(lx) - o.w / 2, 0), z = Math.max(Math.abs(lz) - o.d / 2, 0);
     return x * x + z * z < radius * radius;
   }
   return distance(p, o) < o.radius + radius;
@@ -275,12 +361,16 @@ function playerMove(game,dx,dz,world) {
 export function carPoint(car,x,z) {
   return {x:car.x+x*Math.cos(car.yaw)+z*Math.sin(car.yaw),z:car.z-x*Math.sin(car.yaw)+z*Math.cos(car.yaw)};
 }
+export function drivenVehicle(game){
+  return aboard(game)?game.boat:game.cars.find(car=>car.id===game.driving);
+}
 function carIntersects(p,car,radius) {
   if(Math.abs(p.x-car.x)>3+radius||Math.abs(p.z-car.z)>3+radius)return false;
   return segmentDistance(p,carPoint(car,0,-1.25),carPoint(car,0,1.25))<1.1+radius;
 }
 export function blocked(p, world, radius = 0.34, gateOpen = world.gateOpen || false, ignoreCar = world.driving) {
   if (Math.abs(p.x) > BOUNDARY || Math.abs(p.z) > BOUNDARY || lakeBlocked(p, radius)) return true;
+  if (!world.skipTownFixtures && townFixtureBlocked(p, radius)) return true;
   if (!gateOpen && intersects(p, world.gate, radius)) return true;
   if(world.workshopDoor&&!world.workshopOpen&&intersects(p,world.workshopDoor,radius))return true;
   if(world.feederHutDoor&&!world.feederHutOpen&&intersects(p,world.feederHutDoor,radius))return true;
@@ -296,7 +386,7 @@ function rebuildNavigation(world) {
 function bindCars(game,world) {
   if(world.carGame===game)return;
   const dirty=world.carsMoved||world.driving;
-  world.cars=game.cars;world.driving=game.driving;world.carGame=game;world.carsMoved=false;
+  world.cars=game.cars;world.driving=aboard(game)?null:game.driving;world.carGame=game;world.carsMoved=false;
   if(dirty)rebuildNavigation(world);
 }
 export function carBlocked(car,world) {
@@ -355,23 +445,24 @@ function driveCar(game,input,dt,world) {
   if(travelled)world.carsMoved=true;
 }
 export function toggleDrivingView(game) {
-  if(!game.driving||game.phase!=='playing')return false;
+  if((!game.driving&&!game.life?.cycling)||game.phase!=='playing')return false;
   game.carView=game.carView==='first'?'third':'first';
   return true;
 }
 export function drivingCamera(game,world) {
-  if(!game.driving||game.carView!=='third'||game.binoculars)return null;
-  const p=game.player,pitch=clamp(p.pitch,-.8,.65);
-  const target={x:p.x,y:floorHeight(game)+1.15,z:p.z};
-  const offset={x:Math.sin(p.yaw)*8*Math.cos(pitch),y:2.5-Math.sin(pitch)*5,z:Math.cos(p.yaw)*8*Math.cos(pitch)};
+  const cycling=!!game.life?.cycling;
+  if((!game.driving&&!cycling)||game.carView!=='third'||game.binoculars)return null;
+  const p=game.player,pitch=clamp(p.pitch,-.8,.65),launch=aboard(game),subject=launch?game.boat:cycling?game.life.bike:p,reach=launch?13:cycling?4.6:8;
+  const target={x:subject.x,y:floorHeight(game)+(cycling?1.35:1.15),z:subject.z};
+  const offset={x:Math.sin(p.yaw)*reach*Math.cos(pitch),y:(launch?4.7:cycling?1.85:2.5)-Math.sin(pitch)*(cycling?3.2:5),z:Math.cos(p.yaw)*reach*Math.cos(pitch)};
   const length=Math.hypot(offset.x,offset.y,offset.z),steps=Math.ceil(length/.2);
   let clear=0;
   for(let i=1;i<=steps;i++){
     const t=i/steps,q={x:target.x+offset.x*t,y:target.y+offset.y*t,z:target.z+offset.z*t};
-    if(q.y<heightAt(q.x,q.z)+.35)break;
+    if(q.y<heightAt(q.x,q.z)+.35||launch&&q.y<(dockFloor(q.x,q.z)??BOAT_DECK)+.35)break;
     const obstacles=[...world.spatial.query(q.x,q.z,.3),...(world.upperObstacles||[]),world.gateOpen?null:world.gate];
     if(obstacles.some(o=>o&&q.y>o.y-.3&&q.y<o.y+o.height+.3&&intersects(q,o,.3)))break;
-    if((world.cars||[]).some(car=>car.id!==game.driving&&q.y<heightAt(car.x,car.z)+2&&carIntersects(q,car,.3)))break;
+    if((world.cars||[]).some(car=>car.id!==game.driving&&carIntersects(q,car,.3)&&q.y<heightAt(car.x,car.z)+2))break;
     clear=t;
   }
   return {position:{x:target.x+offset.x*clear,y:target.y+offset.y*clear,z:target.z+offset.z*clear},target};
@@ -386,13 +477,21 @@ export function move(p, dx, dz, world, radius = 0.34, gateOpen = false) {
   }
 }
 function rayBox(a, b, o, margin) {
+  let ax = a.x, az = a.z, bx = b.x, bz = b.z, ox = o.x, oz = o.z;
+  if (o.yaw) {
+    const c = Math.cos(o.yaw), s = Math.sin(o.yaw);
+    const dax = ax - ox, daz = az - oz, dbx = bx - ox, dbz = bz - oz;
+    ax = dax * c - daz * s; az = dax * s + daz * c;
+    bx = dbx * c - dbz * s; bz = dbx * s + dbz * c;
+    ox = 0; oz = 0;
+  }
   let lo = 0, hi = 1;
-  for (const [key, half] of [['x', o.w / 2 + margin], ['z', o.d / 2 + margin]]) {
-    const delta = b[key] - a[key];
+  for (const [a0, b0, c0, half] of [[ax, bx, ox, o.w / 2 + margin], [az, bz, oz, o.d / 2 + margin]]) {
+    const delta = b0 - a0;
     if (Math.abs(delta) < 1e-8) {
-      if (a[key] < o[key] - half || a[key] > o[key] + half) return null;
+      if (a0 < c0 - half || a0 > c0 + half) return null;
     } else {
-      const v0 = (o[key] - half - a[key]) / delta, v1 = (o[key] + half - a[key]) / delta;
+      const v0 = (c0 - half - a0) / delta, v1 = (c0 + half - a0) / delta;
       lo = Math.max(lo, Math.min(v0, v1)); hi = Math.min(hi, Math.max(v0, v1));
       if (hi < lo) return null;
     }
@@ -492,7 +591,7 @@ export function createGame(saved = null) {
     hiding: null, hidden: false, threat: 0, key: ['grid', 'restore'].includes(checkpoint),
     gateOpen: checkpoint === 'restore', gridSeen: checkpoint !== 'blackout', power: arrival, restoredAt: null,
     encounter: active ? 'done' : 'dormant', searchRemaining: 30, searchStarted: null, searchRoom: true, survey: null,
-    cars:CAR_SPAWNS.map(car=>({...car})),driving:null,driven:0,carView:'first',
+    cars:CAR_SPAWNS.map(car=>({...car})),boat:createBoat(),driving:null,driven:0,carView:'first',
     rescued:false,rescueAt:null,rescueLeaving:false,rescueUntil:null,rescueFlare:null,fuseFailedAt:null,
     friendFocus:0,poolRevealAt:null,flareStock:0,pickedFlares:[],flares:[],
     gargoyleTurns:GARGOYLES.map(g=>g.initialTurn),darkExposure:0,barrierContact:false,cleansedAt:null,
@@ -559,12 +658,45 @@ export function createGame(saved = null) {
   }
   return game;
 }
+export function createTownGame(saved = null) {
+  const game = createGame();
+  const life = createTownLife(saved);
+  game.life = life;
+  ensureTownBike(life);
+  game.stage = 'town-life';
+  game.checkpoint = 'town-life';
+  game.ghostActive = false;
+  game.enemy.mode = 'retreat';
+  game.enemy.visible = false;
+  game.power = true;
+  game.hasBinoculars = true;
+  game.key = true;
+  game.gateOpen = true;
+  game.workshopKey = true;
+  game.workshopOpen = true;
+  game.feederHutOpen = true;
+  game.lanternOpen = true;
+  game.grace = 999999;
+  if (saved?.player && Number.isFinite(saved.player.x) && Number.isFinite(saved.player.z)) {
+    Object.assign(game.player, {
+      x: saved.player.x,
+      z: saved.player.z,
+      yaw: Number.isFinite(saved.player.yaw) ? saved.player.yaw : 0,
+      pitch: Number.isFinite(saved.player.pitch) ? saved.player.pitch : 0,
+      towerY: Number.isFinite(saved.player.towerY) ? saved.player.towerY : null,
+    });
+  } else {
+    Object.assign(game.player, { ...SPAWN, yaw: Math.atan2(SPAWN.x, SPAWN.z), pitch: -0.02, towerY: null });
+  }
+  return game;
+}
 export function isValidSave(saved){
   return saved?.version===1&&['blackout','forest','grid','restore'].includes(saved.checkpoint)
     ||[2,3].includes(saved?.version)&&['rescue','keeper','shrine',...(saved.version===3?['priest','workshop','trap','feeder','lantern']:[])]
       .includes(saved.checkpoint)&&!!saved.story&&typeof saved.story==='object'&&!Array.isArray(saved.story);
 }
 export function saveGame(game) {
+  if(game.life)return saveTownLife(game);
   if(game.rescued)return{version:3,checkpoint:game.checkpoint,story:Object.fromEntries(STORY_FLAGS.map(key=>[key,game[key]])),
     gargoyleTurns:[...game.gargoyleTurns],lensYaw:game.lensYaw,lensPitch:game.lensPitch,
     captive:game.ghostTrapped?{x:game.enemy.x,z:game.enemy.z}:null,
@@ -615,7 +747,15 @@ export function leaveHide(game, world) {
 }
 export function interaction(game, world) {
   if (game.phase !== 'playing') return null;
+  if(aboard(game))return boatAction(game);
   if(game.driving)return {type:'car-exit',label:'Stop / leave the car'};
+  if(game.life&&!game.life.seatedAt&&!game.life.cycling&&!game.life.fishing){
+    const launch=boatAction(game);if(launch)return launch;
+  }
+  if(game.life){
+    const townAct=townInteraction(game,townNow(game.life),world);
+    if(townAct)return townAct;
+  }
   if (game.hiding) return { type: 'unhide', label: game.hiding.type === 'bed' ? 'Leave cover' : 'Open the wardrobe' };
   const finale=finaleInteraction(game);if(finale)return finale;
   const atKeeper=game.player.towerY!==null&&Math.abs(game.player.towerY-40)<.3&&insideWatchRoom(game.player);
@@ -623,16 +763,17 @@ export function interaction(game, world) {
     &&distance(game.player,BINOCULAR_PICKUP)<2)return {type:'binocular-pickup',label:"Take the keeper's binoculars"};
   if(game.rescued&&atKeeper){
     const paper=distance(game.player,FRIEND_NOTE)<2.1,stock=distance(game.player,FRIEND_FLARES)<1.9;
-    if(paper&&(!game.noteRead||!stock))return{type:'note',label:game.noteRead?'Read the long letter':'Read the letter on the desk'};
+    if(paper&&(!game.noteRead||!stock))return{type:'note',label:game.noteRead?'Read the letter':'Read the letter on the desk'};
     const remaining=[0,1].filter(id=>!game.pickedFlares.includes(id)).length;
     if(stock&&remaining)return{type:'flare-pickup',label:`Take a flare / ${remaining} remaining`};
     if(distance(game.player,KEEPER_MAP)<2.2)return{type:'keeper-map',label:'Examine the wall survey'};
-    if(paper)return{type:'note',label:'Read the long letter'};
+    if(paper)return{type:'note',label:'Read the letter'};
   }
   const spot = world.hides.find(hide => (hide.towerY==null?game.player.towerY==null:game.player.towerY!==null&&Math.abs(game.player.towerY-hide.towerY)<.3)
     &&withinHideRoom(game.player,hide)&&hide.entries.some(entry=>distance(game.player,entry)<1.65));
   if (spot) return { type: 'hide', spot, label: spot.type === 'bed' ? 'Hide beneath the bed' : 'Step into the wardrobe' };
   if (game.place !== 'town') return null;
+  const launch=boatAction(game);if(launch)return launch;
   if(game.feederHutOpen&&game.player.towerY===null&&!game.workshopKey&&distance(game.player,WORKSHOP_KEY)<2.1
     &&Math.abs(game.player.x-FEEDER_HUT.x)<2.7&&Math.abs(game.player.z-FEEDER_HUT.z)<2.2)
     return{type:'workshop-key',label:'Take the electrical workshop key'};
@@ -652,8 +793,12 @@ export function interaction(game, world) {
   return null;
 }
 export function interact(game, world) {
+  if(aboard(game))return useBoat(game,world,blocked);
   const action = interaction(game, world);
   if (!action) return false;
+  if(action.type==='boat-enter')return useBoat(game,world,blocked);
+  if(game.life&&(action.type.startsWith('town-')||action.type.startsWith('bike-')||action.type.startsWith('fish-')||action.type==='boathouse'))
+    return useTownInteraction(game,action,townNow(game.life),world,blocked);
   if(action.type==='finale'){
     if(action.id==='cage-signal'){
       if(game.binoculars)return false;
@@ -770,7 +915,7 @@ function targetEnemy(enemy, p) { enemy.target = { ...p }; enemy.route = []; enem
 function rushSpeed(game,world,ground){
   if(game.openingRushSpeed!==null)return game.openingRushSpeed;
   const top=TOWER_PATH.at(-1);
-  ground??=world.navigation.find(FIRST_SIGHTING,TOWER_PATH[0]);
+  ground??=(world.baseNavigation||world.navigation).find(FIRST_SIGHTING,TOWER_PATH[0]);
   const from={x:top.x-LIGHTHOUSE.x,z:top.z-LIGHTHOUSE.z};
   const to={x:KEEPER_SEARCH_ENTRY.x-LIGHTHOUSE.x,z:KEEPER_SEARCH_ENTRY.z-LIGHTHOUSE.z};
   const upper=world.upperNavigation.find(from,to);
@@ -800,7 +945,7 @@ function beginSearch(game) {
   e.target = null; e.route = []; e.patrolPlan = []; e.replan = 0; game.events.push({ type: 'lost' });
 }
 function catchPlayer(game) {
-  const car=game.cars.find(car=>car.id===game.driving);if(car)car.speed=0;
+  const vehicle=drivenVehicle(game);if(vehicle)vehicle.speed=0;
   game.phase = 'dead'; game.binoculars = false; game.threat = 1; game.events.push({ type: 'death' });
 }
 function enemyStep(game, dt, world) {
@@ -1042,6 +1187,7 @@ export function updateGame(game, input, dt, world) {
   if (game.phase !== 'playing') return;
   bindCars(game,world);
   world.lanternOpen=game.lanternOpen;
+  world.townLife=!!game.life;
   if (!!world.gateOpen !== game.gateOpen||!!world.workshopOpen!==game.workshopOpen||!!world.feederHutOpen!==game.feederHutOpen
     ||!!world.darkBarrier!==darkBarrierActive(game)||!!world.cageClosed!==game.ghostTrapped) {
     world.gateOpen = game.gateOpen;world.workshopOpen=game.workshopOpen;world.feederHutOpen=game.feederHutOpen;
@@ -1050,7 +1196,9 @@ export function updateGame(game, input, dt, world) {
     game.enemy.route = []; game.enemy.replan = 0;
   }
   dt = clamp(dt, 0, 0.05); game.elapsed += dt; game.grace -= dt;
-  if(game.stage==='arrival'&&game.elapsed>=BLACKOUT_DELAY){
+  const now = game.life ? updateTownLife(game, dt) : null;
+  if(game.life)updateTownActivities(game,now);
+  if(!game.life&&game.stage==='arrival'&&game.elapsed>=BLACKOUT_DELAY){
     game.stage=game.place==='lookout'?'equip':'blackout';game.power=false;
     game.events.push({type:'blackout'});
   }
@@ -1059,12 +1207,18 @@ export function updateGame(game, input, dt, world) {
   let f = clamp(input.forward || 0, 0, 1) - clamp(input.backward || 0, 0, 1);
   let r = clamp(input.right || 0, 0, 1) - clamp(input.left || 0, 0, 1);
   const amount = Math.hypot(f, r);
-  if (amount > 1 && !game.driving) { f /= amount; r /= amount; }
+  if (amount > 1 && !game.driving && !game.life?.cycling) { f /= amount; r /= amount; }
   p.moving = false; p.sprinting = false;
   if(game.operatingLens){
     moveLens(game,input,dt);p.stamina=clamp(p.stamina+dt*13,0,100);
+  }else if(aboard(game)){
+    driveBoat(game,f,-r,input.brake,dt);
+  }else if(game.life?.cycling){
+    driveTownBike(game,{...input,forward:f>0?f:0,backward:f<0?-f:0,left:r<0?-r:0,right:r>0?r:0},dt,world,blocked);
   }else if(game.driving){
     driveCar(game,{...input,forward:f>0?f:0,backward:f<0?-f:0,left:r<0?-r:0,right:r>0?r:0},dt,world);
+  } else if (game.life?.seatedAt) {
+    p.crouching = true; p.stamina = clamp(p.stamina + dt * 13, 0, 100);
   } else if (game.hiding) {
     p.crouching = true; game.flashlight = false;
   } else {
@@ -1078,37 +1232,42 @@ export function updateGame(game, input, dt, world) {
     const before = { x: p.x, z: p.z };
     playerMove(game,dx,dz,world);
     const travelled = distance(p, before); p.moving = travelled > 0.001; game.walked += travelled;
+    if(game.life?.fishing&&travelled>.05)game.life.fishing=null;
     p.stamina = clamp(p.stamina + dt * (p.sprinting ? -12 : p.crouching ? 18 : 13), 0, 100);
     game.stepClock += travelled / (p.crouching ? 1.4 : p.sprinting ? 2.2 : 1.7);
     if (game.stepClock > 1) { game.stepClock %= 1; game.events.push({ type: 'step' }); }
   }
   game.hidden = !!game.hiding || (!game.driving && !game.flashlight && p.crouching && world.bushes.some((b) => distance(p, b) < b.radius));
-  if (!game.gridSeen && distance(p, GRID_GATE) < 20) { game.gridSeen = true; game.events.push({ type: 'grid-seen' }); }
-  updateStory(game,dt,world);updateFinale(game,dt,world,lineOfSight);
-  if(game.phase==='playing'){updateScouting(game, dt, world);enemyStep(game, dt, world);}
+  if (!game.life) {
+    if (!game.gridSeen && distance(p, GRID_GATE) < 20) { game.gridSeen = true; game.events.push({ type: 'grid-seen' }); }
+    updateStory(game,dt,world);updateFinale(game,dt,world,lineOfSight);
+    if(game.phase==='playing'){updateScouting(game, dt, world);enemyStep(game, dt, world);}
+  }
 }
 export function objective(game) {
+  if(game.life)return['Stillwater',''];
   return finaleObjective(game)||{
-    arrival: ['Lights across the water.', 'Take in the view from Marine Drive.'],
-    blackout: ['The shore goes dark.', 'Smoke rises beyond the lake. Reach South Quay Watchtower for a clearer view.'],
-    equip: ["The keeper's field glasses.", 'Collect the binoculars from the desk inside the watch room.'],
-    scout: ['A figure on the ridge.', 'Survey the smoke from the gallery. Use 20x magnification and hold the figure in view for five seconds.'],
-    approach: ['The beacon betrayed you.', 'The keeper’s room opens off the gallery. Find cover inside.'],
-    hide: ['Something is inside.', 'Stay concealed until the footsteps recede.'],
-    forest: ['Beyond the far shore.', 'Reach the burned clearing along the upper forest trail.'],
-    grid: ['A way through the fence.', 'Follow the ridge trail east to the forest substation.'],
-    restore: ['Bring the town back.', 'Reset the feeder inside the substation.'],
-    complete: ['The current returns.', 'Wait for the town to answer.'],
-    'feeder-danger':['The fuse has burned out.','The lights are gone. Something is coming through the trees.'],
-    signal:['A signal across the water.','Flares are rising from the road in front of the lighthouse. Use your binoculars to inspect its upper gallery.'],
-    return:['Someone was watching.','Return to the keeper\'s room and find the person who signalled you.'],
+    arrival: ['The South Ridge', 'Lights across the water. A relaxing view, What a peaceful night'],
+    blackout: ['Blackout', 'What happened? Smoke rises beyond the lake. Need to take a better look. Reach South Quay Watchtower for a clearer view.'],
+    equip: ["Forest fire", 'Collect the binoculars from the desk inside the watch room.'],
+    scout: ['Inspect the smoke.', 'Survey the smoke from the gallery. Zoom in at the fire spot'],
+    approach: ['Geisha', 'The keeper’s room opens off the gallery. Find cover inside.'],
+    hide: ['Geisha', 'Stay concealed until the footsteps recede.'],
+    forest: ['Beyond the far shore.', 'The Geisha is gone for now but in the city. Reach the burned clearing along the upper forest trail without being caught.'],
+    grid: ['Restore the town\'s power.', 'Follow the ridge trail east to the forest substation.'],
+    restore: ['Restore the town\'s power.', 'Reset the feeder inside the substation.'],
+    complete: ['---', ''],
+    'feeder-danger':['The Geisha is coming','The fuse has blown off and the Geisha is alerted.'],
+    signal:['A Stranger\'s Grace','Someone set off flares from near the lighthouse. Use your binoculars to inspect what happened.'],
+    return:['A Stranger\'s Grace','Return to the keeper\'s room and find the person who signalled you.'],
     shrine:['A prayer between the lines.','Visit the old shrine above the western road. Keep the unusually long letter.'],
-    moonstone:['Locate the moonstone.','Read the second rolled scroll beside the rock pond. The blank part of the letter may not be blank at all.'],
+    moonstone:['Locate the moonstone.','Read the second rolled scroll beside the rock pond.'],
     'reveal-note':['Words beneath the surface.','Moonlight is drawing the hidden ink out of the paper.'],
     house:['Locate the moonstone.',`A concealed address points to ${HIDDEN_HOUSE.address}. The house is marked on your map.`],
   }[game.stage];
 }
 export function objectiveTarget(game){
+  if(game.life)return{point:null,label:'STILLWATER'};
   const finale=finaleTarget(game);if(finale)return finale;
   const targets={
     arrival:[SPAWN,'MARINE DRIVE'],blackout:[LIGHTHOUSE,'SOUTH QUAY WATCHTOWER'],
@@ -1123,17 +1282,18 @@ export function objectiveTarget(game){
   const [point,label]=targets[game.stage];return {point,label};
 }
 export function sideObjective(game){
-  if(game.fuseFound)return null;
+  if(game.life||game.fuseFound)return null;
   if(!game.workshopKey&&!game.mapRead)return null;
   return{title:game.workshopOpen?'Find the replacement fuse.':'Find the electrical workshop.',
-    detail:game.workshopOpen?'Check the workbench and the three signal flares.':game.mapRead?'Location marked on the survey.':'Location unknown. The key bears a workshop tag.',
+    detail:game.workshopOpen?'Check the workbench.':game.mapRead?'Location marked on the survey.':'Location unknown. The key to an electrical workshop.',
     point:game.mapRead||game.workshopOpen?WORKSHOP:null,label:'ELECTRICAL WORKSHOP'};
 }
 export function sideObjectives(game){
+  if(game.life)return [];
   const result=[],workshop=sideObjective(game);
   if(workshop&&!game.powerStable)result.push(workshop);
   if(game.barrierSeen&&!game.barrierCleared&&game.stage!=='purify')result.push({
-    title:'Get Rid of the Dark Magic',detail:game.holyWaterFound?'Holy water can cleanse the feeder gate.':'Find the priest\'s holy water.',
+    title:'Get Rid of the Dark Magic',detail:game.holyWaterFound?'Holy water can undo the barrier at the feeder gate.':'Find a way to undo the Dark Magic seal',
     point:GRID_GATE,label:'DARK SEAL / FEEDER'});
   if(game.hasMoonstone&&!game.moonstonePlaced&&game.stage!=='lantern')result.push({
     title:'Go to the lighthouse and place the moonstone.',detail:'First cage the Geisha and restore the feeder.',

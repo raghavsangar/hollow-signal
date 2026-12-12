@@ -43,7 +43,18 @@
 #hide-view.wardrobe{background:linear-gradient(90deg,#090b0a 0 35%,transparent 47% 54%,#090b0a 65%);box-shadow:inset 0 0 60px 30px #040606}
 #hide-label{position:absolute;left:50%;top:21%;transform:translateX(-50%);font:10px Consolas,monospace;letter-spacing:3px;color:#c5c6b0}
 .coordinates strong{max-width:240px}
-body.in-optics #crosshair,body.in-optics #map-panel,body.in-optics .bottom-controls{display:none}
+#menu-atmosphere{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 4px;font:9px Consolas,monospace;letter-spacing:1.5px;color:#b2c4bc}
+#menu-atmosphere label{display:flex;align-items:center;gap:6px}
+#menu-atmosphere select{background:#0b171cdb;color:#ece1c3;border:1px solid #76959366;padding:4px 7px;font:10px Consolas,monospace;border-radius:2px}
+#town-life-panel{margin:12px 0;padding:10px 0;border-top:1px solid #8ea69a33;border-bottom:1px solid #8ea69a33}
+.town-controls{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+.town-controls .text-button{font-size:10px;padding:6px 8px;text-align:left;border:1px solid #7f9a9544}
+#mode-switch{margin:8px 0;width:100%}
+.hud-mode-btn{position:absolute;right:35px;top:90px;pointer-events:auto;background:#0a1719cc;color:#e3e5d8;border:1px solid #9fae9c55;padding:7px 12px;font:9px Consolas,monospace;letter-spacing:1.5px;border-radius:2px;transition:background .15s,border-color .15s}
+.hud-mode-btn:hover{background:#152c31e6;border-color:#d5cca2}
+#arcade-canvas{display:block;width:100%;max-width:320px;margin:12px auto;background:#08161a;border:1px solid #6c9699}
+#arcade-score{font:12px Consolas,monospace;color:#f3d996}
+body.in-optics #crosshair,body.in-optics #map-panel,body.in-optics .bottom-controls,body.in-optics #ingame-mode-btn{display:none}
 #ending{background:radial-gradient(ellipse at 50% 40%,#203039b8,#03090df5)}
 @media(max-height:780px){.title-block{top:17%}.title-block h1{font-size:74px}.menu-actions{gap:5px}.synopsis{line-height:1.6}.tagline{margin-bottom:12px}#controller-status{margin-top:8px}}
 @media(max-width:850px){.optics-readout{gap:12px;font-size:8px}.objective{max-width:48%}#objective-text{font-size:17px}#objective-detail{font-size:10px}.transmission{display:none}}

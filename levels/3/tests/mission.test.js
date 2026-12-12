@@ -82,6 +82,39 @@ test('natural hillside roads, hairpins, public stairs and forest connect the lar
   for(const p of c.WATERFRONT_PROPS)assert.equal(c.blocked(p,world),true);
 });
 
+test('the market is a continuous walk from Marine Drive, with solid stalls and water beyond the quay',()=>{
+  const m=c.LANTERN_MARKET,g=c.createGame();g.stage='complete';
+  walk(g,[...Array.from({length:12},(_,i)=>c.shorePoint(1.82+(m.to-1.82)*(i+1)/12,10)),...m.path.toReversed()]);
+  assert.ok(c.distance(g.player,m.path[0])<.03);
+  for(const p of m.path)assert.ok(Math.abs(c.walkHeightAt(p.x,p.z)-m.deck)<.15);
+  for(const s of m.shops){
+    const t=s.counter;
+    assert.ok(c.blocked(s,world)&&c.blocked(c.localPoint(s,t.x,t.z),world));
+    assert.equal(c.blocked(c.localPoint(s,t.x,t.z+t.d/2+.65),world),false,'counter can be approached');
+  }
+  for(const p of m.boats)assert.ok(c.lakeBlocked(p));
+});
+
+test('the ridge road reaches both bridges, the great hall and the lake gallery on foot and back',()=>{
+  const r=c.RIDGE_CASTLE,g=c.createGame();g.stage='complete';Object.assign(g.player,r.trail[0]);
+  walk(g,r.trail.slice(1));
+  const court=r.trail.at(-1),door={x:r.hall.x,z:r.hall.z+r.hall.d/2+1},approach={x:r.stair.a.x,z:r.stair.a.z+3};
+  walk(g,[door,r.hall,door,court,approach,r.stair.a,r.stair.b,r.gallery]);
+  assert.ok(Math.abs(c.floorHeight(g)-r.gallery.y)<.03);
+  walk(g,[r.upperLanding,r.wallStair.a,r.wallStair.b,r.lookout]);
+  assert.ok(Math.abs(c.floorHeight(g)-r.lookout.y)<.03);
+  walk(g,[r.wallStair.b,r.wallStair.a,r.upperLanding,r.gallery]);
+  for(const b of r.bridges){
+    const x=b.a.x,z=(b.a.z+b.b.z)/2,h=c.walkHeightAt(x,z);
+    assert.ok(Math.abs(h-(b.a.y+b.b.y)/2)<.05&&h>c.terrainHeight(x,z)+3,b.name);
+    assert.ok(c.blocked({x:x+b.width/2-.14,z},world),'cannot step through the bridge rail');
+  }
+  walk(g,[r.stair.b,r.stair.a,approach,court,...r.trail.toReversed().slice(1)]);
+  assert.ok(c.distance(g.player,r.trail[0])<.03);
+  assert.ok(r.stream.every((p,i)=>!i||p.y<r.stream[i-1].y));
+  assert.ok(c.shoreDistance(r.stream.at(-1).x,r.stream.at(-1).z)<0&&r.stream.at(-1).y<.1);
+});
+
 test('ornamental lamps cover the waterfront and every road tier without obstructing access',()=>{
   const lamps=world.streetLamps;
   for(const [prefix,count]of[['marine',c.MARINE_STRETCHES.length],['terrace',c.TERRACE_ROADS.length],['hairpin',c.HILL_ROADS.length]])

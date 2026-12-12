@@ -353,7 +353,7 @@ export function buildArchitecture(scene,data,materials,metal,warmWindows,whitePa
   mesh(room,box,paper,2.3,.885,-2.5,.55,.035,.7);
   for(let i=0;i<3;i++)mesh(room,box,bookColors[i],2.95,.9+i*.07,-2.6,.4,.06,.55);
   mesh(room,box,materials.wood,-3.9,2.3,-5.66,3.5,1.5,.08);
-  const logBoard=sign(room,'WATCH LOG / 02:17','NORTH FEEDER: NO RESPONSE',-3.9,2.3,-5.605,3.3,1.3);
+  const logBoard=sign(room,'GOOD THINGS','TAKE TIME',-3.9,2.3,-5.605,3.3,1.3);
   logBoard.name='keeper-log-board';logBoard.userData.dynamic=true;
   const mapTexture=canvasTexture(1536,(ctx,s)=>{
     ctx.scale(s/1024,s/1024);ctx.fillStyle='#c9bb96';ctx.fillRect(0,0,1024,1024);

@@ -1,6 +1,8 @@
-import { distance, actorFloor, floorHeight, FIRE, GRID, shoreDistance, clamp } from './core.js';
+import { distance, actorFloor, floorHeight, FIRE, GRID, shoreDistance, clamp, aboard, drivenVehicle } from './core.js';
 import { fireworkCuesBetween } from '../../2/src/fireworks.js';
 import { burningFlares } from './story.js';
+import { townNow } from './town-life.js';
+import { stopTownAmbience, townStep, updateTownAmbience } from './town-ambience.js';
 
 export class Soundscape {
   constructor() {
@@ -53,11 +55,12 @@ export class Soundscape {
     for(const voice of this.fireworkVoices){voice.stop();voice.disconnect();}this.fireworkVoices.clear();
   }
   pause() {
-    this.requested=false;this.active=false;this.stopVoices();
+    this.requested=false;this.active=false;this.stopVoices();stopTownAmbience(this);
     if(this.ctx){this.master.gain.setTargetAtTime(0,this.ctx.currentTime,.08);this.engine.gain.setValueAtTime(0,this.ctx.currentTime);}
   }
   configure(settings) {
     this.volume=settings.volume/100;this.scares=settings.scares;
+    if(!this.volume)stopTownAmbience(this);
     if(!this.volume||!this.scares)this.stopVoices();
     if(this.ctx)this.master.gain.setTargetAtTime(this.active?this.volume*.6:0,this.ctx.currentTime,.08);
   }
@@ -131,6 +134,18 @@ export class Soundscape {
   }
   event(type,game) {
     if(!this.active)return;
+    if(game?.life){
+      if(type==='step')townStep(this,game,townNow(game.life));
+      else if(type==='bike-bell'){this.tone(1980,.06,.28);setTimeout(()=>this.active&&this.tone(2460,.05,.24),110);}
+      else if(type==='shrine-bell'){this.tone(440,.065,1.8);this.tone(660,.04,1.5);this.tone(880,.02,1.2);}
+      else if(type==='photo-snap'){this.rustle(.11,.06,0,2.2);this.tone(1320,.03,.04);}
+      else if(type==='fish-cast'){this.rustle(.09,.25,0,1.4);this.tone(360,.03,.14,0,180);}
+      else if(type==='fish-bite'){this.tone(620,.05,.14,0,440);}
+      else if(['fish-catch','town-discovery'].includes(type)){this.tone(660,.045,.35);this.tone(990,.03,.5);}
+      else if(['town-talk','town-shop'].includes(type)){this.tone(540,.02,.14);}
+      else if(['bike-enter','bike-exit'].includes(type)){this.rustle(.08,.12,0,1.2);}
+      if(!['flashlight','binoculars','car-enter','car-exit','car-brake'].includes(type))return;
+    }
     if(['revealed','spotted'].includes(type))this.alert(game);
     else if(type==='step'){this.rustle(game.player.crouching?.055:game.player.sprinting?.22:.12,.17,0,.8);this.tone(64,.035,.12);}
     else if(type==='flashlight'||type==='binoculars'||type==='optics-collected')this.rustle(.08,.07,0,1.8);
@@ -172,12 +187,14 @@ export class Soundscape {
   }
   update(game) {
     if(!this.ctx||!this.active)return;
-    const now=this.ctx.currentTime,t=game.elapsed,d=Math.hypot(distance(game.player,game.enemy),floorHeight(game)-actorFloor(game.enemy));
-    const car=game.phase==='playing'&&game.cars.find(car=>car.id===game.driving);
-    this.engine.gain.setTargetAtTime(car ? .035+Math.abs(car.speed)*.006 : 0,now,.12);
-    this.engineOsc.frequency.setTargetAtTime(car?45+Math.abs(car.speed)*9:45,now,.15);
+    const now=this.ctx.currentTime,t=game.elapsed;
+    const vehicle=game.phase==='playing'&&drivenVehicle(game),launch=aboard(game);
+    this.engine.gain.setTargetAtTime(vehicle ? .035+Math.abs(vehicle.speed)*.006 : 0,now,.12);
+    this.engineOsc.frequency.setTargetAtTime(vehicle?(launch?36:45)+Math.abs(vehicle.speed)*(launch?5:9):45,now,.15);
+    if(updateTownAmbience(this,game,townNow(game.life)))return;
+    const d=Math.hypot(distance(game.player,game.enemy),floorHeight(game)-actorFloor(game.enemy));
     this.wind.gain.setTargetAtTime(game.hiding?.045:.14,now,.4);
-    this.water.gain.setTargetAtTime(clamp(1-Math.abs(shoreDistance(game.player.x,game.player.z))/40,0,1)*.12,now,.5);
+    this.water.gain.setTargetAtTime(launch?.08+Math.abs(game.boat.speed)*.013:clamp(1-Math.abs(shoreDistance(game.player.x,game.player.z))/40,0,1)*.12,now,.5);
     this.electric.gain.setTargetAtTime(game.power?.035*(.3+.7*clamp(1-distance(game.player,GRID)/100,0,1)):0,now,1);
     this.drones.forEach(({level,gain},i)=>level.gain.setTargetAtTime(gain*(game.power?.3:1)*(1+Math.sin(t*.07+i)*.15),now,.5));
     if(this.lastGame!==game){this.lastGame=game;this.nextGrowl=0;this.nextFootstep=0;this.fireworkTime=t-.05;}

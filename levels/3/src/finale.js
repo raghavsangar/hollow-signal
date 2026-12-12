@@ -25,7 +25,7 @@ export function finaleInteraction(game){
   const action=(id,label,extra={})=>({type:'finale',id,label,...extra});
   if(game.operatingLens)return action('lens-leave','Leave the lens controls');
   if(keeperFloor(game)&&game.finalBlackout&&near({x:KEEPER.x-5.7,z:KEEPER.z+1},2.8))
-    return action(game.celebrating?'finish':'bed-wait',game.celebrating?'Rest in the keeper bed / end this level':'Check the balcony before resting');
+    return action(game.celebrating?'finish':'bed-wait',game.celebrating?'Rest in the keeper bed / end this level':'Check the balcony.');
   if(p.towerY!==null&&Math.abs(p.towerY-40)<.3&&near(LANTERN_ENTRY,2.1))
     return action('lantern-door',game.lanternOpen?'Lantern access open':lanternReady(game)?'Open the main lighthouse room':'Main lantern / locked');
   if(p.towerY>=LANTERN_HEIGHT-.3){
@@ -35,7 +35,7 @@ export function finaleInteraction(game){
   }
   if(p.towerY!==null)return null;
   if(darkBarrierActive(game)&&near(GRID_GATE,5.3))
-    return action('cleanse',game.holyWaterFound?'Pour holy water over the dark seal':'Get Rid of the Dark Magic / holy water needed');
+    return action('cleanse',game.holyWaterFound?'Pour holy water over the dark seal':'Get Rid of the Dark Magic');
   if(game.workshopOpen&&within(p,WORKSHOP)){
     if(!game.fuseFound&&near(WORKSHOP_FUSE,2.2))return action('fuse','Take the replacement feeder fuse');
     const remaining=[2,3,4].filter(id=>!game.pickedFlares.includes(id));
@@ -44,11 +44,11 @@ export function finaleInteraction(game){
   }
   if(game.houseRevealed&&within(p,HIDDEN_HOUSE)){
     if(!game.holyWaterFound&&near(HOLY_WATER,2.2))return action('holy-water','Take the sealed holy water');
-    if(near(PRIEST_NOTE,2.2))return action('priest-note','Read the priest\'s cryptic note');
+    if(near(PRIEST_NOTE,2.2))return action('priest-note','Read the priest\'s note');
   }
   const guardian=GARGOYLES.find(site=>near(site,3.2));
   if(guardian)return action('gargoyle',game.gargoylesSolved?'The guardian holds the moonlight':
-    game.priestNoteRead?'Turn the gargoyle toward the moon':'Inspect the stone guardian',{guardian:guardian.id});
+    game.priestNoteRead?'Turn the gargoyle':'Inspect the stone guardian',{guardian:guardian.id});
   if(game.gargoylesSolved&&!game.hasMoonstone&&near(MOONSTONE_POINT,2.5))
     return action('moonstone','Take the moonstone');
   if(game.hasMoonstone&&!game.ghostTrapped&&near(CAGE_ROPE,2.4)){

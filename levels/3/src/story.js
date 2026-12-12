@@ -7,15 +7,15 @@ export const STORY_FLAGS=['friendSeen','noteRead','feederHutOpen','workshopKey',
   'fuseFound','barrierRaised','barrierSeen','barrierCleared','holyWaterFound','priestNoteRead','gargoylesSolved','hasMoonstone',
   'cageArmed','cageLured','ghostTrapped','trapSignalUsed','powerStable','lanternOpen','moonstonePlaced','banished',
   'finalBlackout','celebrating'];
-export const FRIEND_LETTER="Dear friend, the Geisha is back and she wants revenge. I can't go back home so I am going into hiding. Leaving you with 2 flares, it helps distract the ghost. May the kami be with us and guide you to enlightenment";
+export const FRIEND_LETTER="Dear friend, the Geisha is back and she wants revenge. I can't go back home so I am going into hiding. Leaving you with 2 flares, it helps distract the ghost. May the kami guide you to enlightenment";
 export const POOL_INSCRIPTION="Under the lunar rays, the water can reveal what's written";
-export const PRIEST_CLUE='The moonstone can be found by anyone who shows the lunar light to the city gargoyles';
+export const PRIEST_CLUE='When the lunar light meets the gaze of stone gargoyles, the moonstone will appear';
 export function documentText(id,game){
   if(id==='paper-scroll')return{
     title:'The scroll beside the lunar pond',
-    body:'What is hidden in plain sight may still answer the sky. Carry the paper to the still water. Lay its empty length across the moon\'s reflection, and wait without disturbing the surface.',
+    body:'What is hidden in plain sight may still answer the sky. The lunar rays reflected from the pond may reveal hidden secrets on paper',
     inscription:POOL_INSCRIPTION,
-    thought:'The unusually long letter may contain a second message. The other scroll rests beside the guardian statue.',
+    thought:'The unusually long letter may contain a second message.',
   };
   if(id==='priest-note')return{
     title:'The priest\'s last instruction',
@@ -31,8 +31,8 @@ export function documentText(id,game){
     title:game.houseRevealed?'The letter beneath the letter':"A friend's letter",
     body:FRIEND_LETTER,
     hidden:game.houseRevealed?`${HIDDEN_HOUSE.address}\n\nThe house is marked below. Follow this lead in your search for the moonstone. Keep the paper out of other hands.`:'',
-    thought:game.houseRevealed?'The concealed address is now marked on your survey.'
-      :'The message fills only the top of an unusually long sheet. The rest looks blank. Kami. Enlightenment. Perhaps the old shrine above the western road holds an answer.',
+    thought:game.houseRevealed?'I know this place, location updated on map'
+      :'The message appears incomplete and too short for this paper. Could there be more. Kami. Enlightenment. Perhaps the old shrine above the western road holds an answer.',
   };
 }
 export function storyStage(game){
