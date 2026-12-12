@@ -87,12 +87,13 @@ export function createEastCampus(shorePoint,rawHeight){
     stair:schoolStair,rooftopDeck,steps:schoolSteps,entryPath:schoolEntryPath,solids:sSolids,
     center:{...sc,y:slevel},gym:{...sw(36.0,-7),y:slevel}};
 
-  // ── 2. EAST STREAM + COURTYARD STEPPED WATERFALL + SAKURA VILLA (terrain-matched with West-stream style culverts!) ──
+  // ── 2. EAST STREAM STEPPED WATERFALL + SAKURA COURTYARD KOI POND (stream itself forms stepped cascades!) ──
   const esSpec=[
-    [0.410,194,65.00],[0.410,186,59.95],[0.410,178,55.50],[0.410,170,51.30],[0.410,162,47.30],[0.410,156,39.90],
+    [0.410,194,65.00],[0.410,185,58.60],[0.410,181.5,55.60],[0.410,175.5,55.10],[0.410,172.5,50.80],[0.410,166.5,50.20],[0.410,163.5,46.20],[0.410,159,45.60],[0.410,155.5,39.90],
     [0.407,150,39.20],[0.411,144,37.60],[0.416,136,35.40],[0.419,126,31.65],[0.420,116,28.10],[0.416,106,24.90],
-    [0.410,98,21.80],[0.410,96,18.10],[0.410,90,17.45],[0.410,84,16.80],[0.410,78,16.10],
-    [0.415,70,13.60],[0.415,64,12.18],[0.415,57,12.10],[0.414,49,9.85],
+    [0.410,98,21.80],[0.410,96,18.10],[0.410,90,17.45],[0.410,85,17.20],
+    [0.410,82,17.05],[0.411,80.3,15.55],[0.412,77.0,15.40],[0.413,75.3,13.85],[0.414,72.0,13.70],[0.415,70.2,12.18],
+    [0.415,64,12.14],[0.415,57,12.10],[0.414,49,9.85],
     [0.410,40,8.40],[0.410,38,5.30],[0.410,32,4.85],[0.410,25,4.35],[0.410,16,3.00],[0.410,9,1.80],[0.410,3,.55],[0.410,-6,.04],
   ];
   const esPoints=esSpec.map(([a,s,y])=>({...shorePoint(a,s),a,s,y}));
@@ -150,10 +151,12 @@ export function createEastCampus(shorePoint,rawHeight){
     {...shorePoint(0.415,39),y:9.2},
     {...r0Cross,y:rawHeight(r0Cross.x,r0Cross.z)},
   ];
-  // Mossy stone staircase rising alongside the 3-tier Sakura Courtyard Stepped Waterfall (copilot-image-4ced15.png)
+  // Ground-hugging winding bank flagstone path rising alongside the courtyard stepped waterfall (a = 0.391, s = 62..87)
   const courtyardSteps=[
-    {a:{...hw(-3.8,11.5),y:12.40},b:{...hw(-4.8,18.2),y:16.1},width:2.4,steps:16},
-    {a:{...hw(-4.8,18.2),y:16.1},b:{...hw(-5.6,24.5),y:19.6},width:2.4,steps:16},
+    {...shorePoint(0.391,62),y:rawHeight(shorePoint(0.391,62).x,shorePoint(0.391,62).z)},
+    {...shorePoint(0.391,71),y:15.2},
+    {...shorePoint(0.391,79),y:17.4},
+    {...shorePoint(0.391,87),y:rawHeight(shorePoint(0.391,87).x,shorePoint(0.391,87).z)},
   ];
 
   const sakuraHouse={name:'Sakura Garden Villa',x:hp.x,z:hp.z,yaw:hyaw,level:hlevel,world:hw,local:hl,
@@ -172,7 +175,8 @@ export function createEastCampus(shorePoint,rawHeight){
       }
   }
   for(let i=0;i<esPoints.length-1;i++){
-    const pond=(i>=17&&i<=19),mouth=(i>=22);
+    const sA=esPoints[i].s,sB=esPoints[i+1].s;
+    const pond=(sA<=72&&sB>=56),mouth=(sA<=38);
     indexSeg(esPoints[i],esPoints[i+1],pond?4.6:mouth?2.0:2.45,pond?5.2:mouth?3.2:4.6);
   }
   const esNear=(px,pz)=>esCells.get(Math.floor(px/cell)+','+Math.floor(pz/cell));
@@ -209,7 +213,15 @@ export function createEastCampus(shorePoint,rawHeight){
           y=mix(y,mix(a.y,b.y,t),w);
         }
       }
-      for(const f of [...wfFlights,...courtyardSteps]){
+      for(let i=1;i<courtyardSteps.length;i++){
+        const a=courtyardSteps[i-1],b=courtyardSteps[i],dx=b.x-a.x,dz=b.z-a.z,l2=dx*dx+dz*dz||1;
+        const t=clamp(((px-a.x)*dx+(pz-a.z)*dz)/l2),d=Math.hypot(px-a.x-t*dx,pz-a.z-t*dz);
+        if(d<3.2){
+          const w=(1-ease((d-1.3)/1.9))*ease((roadDistance-5.2)/2.0);
+          y=mix(y,mix(a.y,b.y,t),w);
+        }
+      }
+      for(const f of wfFlights){
         const dx=f.b.x-f.a.x,dz=f.b.z-f.a.z,l2=dx*dx+dz*dz||1;
         const t=clamp(((px-f.a.x)*dx+(pz-f.a.z)*dz)/l2),d=Math.hypot(px-f.a.x-t*dx,pz-f.a.z-t*dz);
         if(d<3.8){
@@ -223,7 +235,7 @@ export function createEastCampus(shorePoint,rawHeight){
         const d=Math.hypot(px-seg.a.x-t*seg.dx,pz-seg.a.z-t*seg.dz);
         if(d>=seg.width+seg.blend)continue;
         const w=1-ease((d-seg.width)/seg.blend),w2=w*w;
-        const gy=mix(seg.a.y,seg.b.y,t)-.88;
+        const gy=mix(seg.a.y,seg.b.y,t)-1.08;
         wSum+=gy*w2;wWeight+=w2;wMax=Math.max(wMax,w);
       }
       if(wWeight>0){
@@ -258,7 +270,7 @@ export function createEastCampus(shorePoint,rawHeight){
       if(Math.abs(plx)<=promBridge.width/2&&Math.abs(plz)<=promBridge.len/2){
         const u=plz/(promBridge.len/2);return promBridge.y+promBridge.arch*(1-u*u);
       }
-      for(const fl of [...wfFlights,...courtyardSteps]){
+      for(const fl of wfFlights){
         const dx=fl.b.x-fl.a.x,dz=fl.b.z-fl.a.z,len=Math.hypot(dx,dz)||1,ux=dx/len,uz=dz/len;
         const along=(px-fl.a.x)*ux+(pz-fl.a.z)*uz,across=(px-fl.a.x)*uz-(pz-fl.a.z)*ux,t=along/len;
         if(Math.abs(across)<=fl.width/2&&t>=0&&t<=1)return mix(fl.a.y,fl.b.y,Math.ceil(t*fl.steps)/fl.steps);

@@ -15,7 +15,7 @@ function stairMesh(parent, a, b, width, steps, riserMat, treadMat, railMat) {
   const run = len / steps, rise = (b.y - a.y) / steps, box = new THREE.BoxGeometry(1, 1, 1);
   for (let i = 0; i < steps; i++) {
     const zc = (i + .5) * run, yc = (i + .5) * rise;
-    piece(g, box, riserMat, 0, yc / 2, zc, width - .14, Math.max(.2, yc), run + .02);
+    piece(g, box, riserMat, 0, yc / 2 - 1.2, zc, width - .14, Math.max(.2, yc) + 2.4, run + .02);
     piece(g, box, treadMat, 0, (i + 1) * rise - .03, zc, width, .08, run + .04);
   }
   if (railMat) {
@@ -346,19 +346,33 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
   eastGroup.name = 'east-stream-and-sakura-house';
   const esPts = EAST_STREAM.points;
 
-  // Build East Stream 3D water mesh directly from esPts (x, p.y, z) — exact West-Stream architecture so water goes UNDER roads cleanly!
+  // Build East Stream 3D water mesh directly from subdivided esPts so every waterfall drop curves gracefully over rock shelves!
+  const subPts = [];
+  for (let i = 0; i < esPts.length; i++) {
+    const p = esPts[i];
+    if (i > 0) {
+      const a = esPts[i - 1], dy = a.y - p.y;
+      if (dy > 0.65 && Math.abs(p.s - a.s) < 6) {
+        for (let k = 1; k < 4; k++) {
+          const t = k / 4, st = t * t * (3 - 2 * t);
+          subPts.push({ x: a.x + (p.x - a.x) * t, z: a.z + (p.z - a.z) * t, y: a.y - dy * st, s: a.s + (p.s - a.s) * t });
+        }
+      }
+    }
+    subPts.push(p);
+  }
   const esPos = [], esUV = [], esIdx = [], esTint = [];
   let esAlong = 0;
-  for (let i = 0; i < esPts.length; i++) {
-    const p = esPts[i], a = esPts[Math.max(0, i - 1)], b = esPts[Math.min(esPts.length - 1, i + 1)];
+  for (let i = 0; i < subPts.length; i++) {
+    const p = subPts[i], a = subPts[Math.max(0, i - 1)], b = subPts[Math.min(subPts.length - 1, i + 1)];
     const d = distance(a, b) || 1, nx = (b.z - a.z) / d, nz = (a.x - b.x) / d;
-    const width = (i >= 17 && i <= 19) ? 4.4 : (p.s <= 9 ? 3.0 : 1.85);
+    const width = (p.s <= 70.5 && p.s >= 56) ? 4.4 : (p.s <= 9 ? 2.8 : 1.95);
     if (i) esAlong += Math.hypot(distance(p, a), p.y - a.y);
-    const fall = i > 0 && a.y - p.y > distance(a, p) * .55;
+    const fall = i > 0 && a.y - p.y > distance(a, p) * .45;
     for (const side of [-1, 1]) {
       esPos.push(p.x + nx * width * side, p.y, p.z + nz * width * side);
-      esUV.push((side + 1) / 2, esAlong / 4.0);
-      esTint.push(...(fall ? [1, 1, 1] : [.38, .72, .78]));
+      esUV.push((side + 1) / 2, esAlong / 3.8);
+      esTint.push(...(fall ? [.88, .96, .98] : [.34, .64, .70]));
     }
     if (i) { const k = i * 2; esIdx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
   }
@@ -368,8 +382,8 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
   esGeo.setAttribute('color', new THREE.Float32BufferAttribute(esTint, 3));
   esGeo.setIndex(esIdx); esGeo.computeVertexNormals();
   const esWaterMat = new THREE.MeshStandardMaterial({
-    map: waterTex, emissiveMap: waterTex, emissive: 0x1b505c, emissiveIntensity: .30,
-    color: 0x3b8a99, roughness: .18, metalness: .16, vertexColors: true, side: THREE.DoubleSide,
+    map: waterTex, emissiveMap: waterTex, emissive: 0x0c242c, emissiveIntensity: .14,
+    color: 0x266570, roughness: .14, metalness: .22, vertexColors: true, side: THREE.DoubleSide,
   });
   const wFlow = new THREE.Mesh(esGeo, esWaterMat);
   wFlow.name = 'east-stream-water'; wFlow.receiveShadow = true;
@@ -397,13 +411,30 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
     }
   }
 
-  // Terrain-anchored mossy canyon boulders flanking upper gorge & creek bends strictly outside water (never blocking flow!)
+  // Terrain-anchored mossy canyon boulders flanking ALL stepped waterfall tiers & creek bends (strictly outside water!)
   const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+  const mossCapMat = new THREE.MeshStandardMaterial({ color: 0x426b2c, roughness: .92 });
+  const softMistMat = new THREE.MeshBasicMaterial({ color: 0xcbe8ee, transparent: true, opacity: .34 });
   for (let s = 156; s <= 194; s += 2.6) {
     for (const side of [-1, 1]) {
       const bp = shorePoint(0.41 + side * .0092, s), by = heightAt(bp.x, bp.z);
       piece(eastGroup, rockGeo, mossyMat, bp.x, by + .18, bp.z, 1.35, .95, 1.35).rotation.set(.2, s, .1);
+      if (Math.round(s) % 2 === 0) piece(eastGroup, rockGeo, mossCapMat, bp.x, by + .58, bp.z, 1.0, .42, 1.0);
     }
+  }
+  // Real Stepped Waterfall Detail along BOTH Upper Gorge & Sakura Courtyard Cascade (weir shelves, moss boulders, mist, bamboo, Tōrō!)
+  for (const [dropS, lipS] of [[181.5, 185], [172.5, 175.5], [163.5, 166.5], [80.3, 82], [75.3, 77], [70.2, 72]]) {
+    const pBot = esPts.find(q => Math.abs(q.s - dropS) < .4), pTop = esPts.find(q => Math.abs(q.s - lipS) < .4);
+    if (!pBot || !pTop) continue;
+    const yaw = Math.atan2(pTop.x - pBot.x, pTop.z - pBot.z);
+    const wg = frame(eastGroup, pBot.x, pBot.y, pBot.z, yaw);
+    // Granite bedrock weir shelf sitting cleanly behind & below each curved water cascade
+    block(wg, mossyMat, 0, -.15, 1.15, 4.4, 1.4, 1.1);
+    for (const sx of [-2.6, 2.6]) {
+      piece(wg, rockGeo, mossyMat, sx, .75, .6, 1.35, 1.25, 1.25).rotation.set(.2, sx, .1);
+      piece(wg, rockGeo, mossCapMat, sx, 1.32, .6, 1.05, .48, 1.05);
+    }
+    piece(wg, new THREE.RingGeometry(.25, 1.75, 18), softMistMat, 0, .06, -.45).rotation.x = -pi / 2;
   }
   // Waterfall flanking walkable bamboo-railed mossy stone stairs
   for (const fl of EAST_STREAM.waterfall.flights) {
@@ -522,15 +553,47 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
       }
     }
   }
-  // Koi Pond wider water basin + swimming orange/white koi fish
+  // Sakura Courtyard Koi Pond natural boulders, lotuses, lily pads, Tōrō stone lanterns, bamboo grove & warm garden lighting!
   const kp = EAST_STREAM.pond;
-  const pondDisk = piece(eastGroup, cyl, esWaterMat, kp.x, EAST_STREAM.pondY + .04, kp.z, 7.6, .08, 7.6);
-  pondDisk.name = 'sakura-house-koi-pond';
+  const pondL = frame(eastGroup, kp.x, EAST_STREAM.pondY, kp.z);
+  pondL.name = 'sakura-house-koi-pond';
+  const padMat = new THREE.MeshStandardMaterial({ color: 0x38662e, roughness: .85 });
+  const lotusPink = new THREE.MeshStandardMaterial({ color: 0xf4a9c2, roughness: .6 });
+  const lotusWhite = new THREE.MeshStandardMaterial({ color: 0xf6efe6, roughness: .6 });
+  const lanternGlow = new THREE.MeshStandardMaterial({ color: 0xffe09d, emissive: 0xffa83e, emissiveIntensity: 1.05, roughness: .42 });
+  const toroLantern = (p, x, y, z) => {
+    block(p, materials.stone, x, y + .12, z, .52, .24, .52);
+    piece(p, cyl, materials.stone, x, y + .54, z, .14, .62, .14);
+    block(p, materials.stone, x, y + .88, z, .46, .12, .46);
+    block(p, lanternGlow, x, y + 1.08, z, .28, .28, .28);
+    piece(p, new THREE.ConeGeometry(.42, .26, 4), kawaraMat, x, y + 1.32, z).rotation.y = pi / 4;
+  };
+  for (let s = 56; s <= 71; s += 2.2) {
+    for (const side of [-1, 1]) {
+      const ang = side < 0 ? 0.400 : 0.431;
+      const bp = shorePoint(ang, s), by = heightAt(bp.x, bp.z);
+      piece(eastGroup, rockGeo, mossyMat, bp.x, by + .15, bp.z, .95, .62, .95).rotation.y = s;
+      if (Math.round(s) % 3 === 0) piece(eastGroup, rockGeo, mossCapMat, bp.x, by + .42, bp.z, .75, .32, .75);
+    }
+  }
+  for (const [lx, lz, hasFl, isW] of [[-1.8, -1.5, true, false], [1.4, -2.2, true, true], [-.8, 1.8, true, false], [2.1, 1.2, true, true], [0, -3.1, false, false]]) {
+    piece(pondL, new THREE.CircleGeometry(.36, 12), padMat, lx, .05, lz).rotation.x = -pi / 2;
+    if (hasFl) piece(pondL, new THREE.ConeGeometry(.14, .18, 6), isW ? lotusWhite : lotusPink, lx, .14, lz);
+  }
+  for (const [a, s] of [[0.396, 61], [0.395, 73], [0.394, 83], [0.433, 66], [0.431, 78]]) {
+    const lp = shorePoint(a, s);
+    toroLantern(eastGroup, lp.x, heightAt(lp.x, lp.z), lp.z);
+  }
+  const gardenLight = new THREE.PointLight(0xffbd72, 16, 34, 1.4);
+  const gLp = shorePoint(0.410, 72);
+  gardenLight.position.set(gLp.x, 17.5, gLp.z);
+  root.add(gardenLight);
+
   const koiFish = [];
-  for (let k = 0; k < 7; k++) {
+  for (let k = 0; k < 8; k++) {
     const kf = frame(eastGroup, kp.x, EAST_STREAM.pondY + .06, kp.z);
     oval(kf, solid, 0, 0, 0, .14, .10, .42, k % 2 ? 0xe8612b : 0xf2ece1);
-    koiFish.push({ g: kf, r: 1.8 + (k % 3) * 1.4, a0: k * .9, sp: .42 + (k % 3) * .12 });
+    koiFish.push({ g: kf, r: 1.5 + (k % 3) * 1.1, a0: k * .9, sp: .42 + (k % 3) * .12 });
   }
 
   // ── 3. TRADITIONAL TWO-STORY JAPANESE SAKURA HOUSE (`SAKURA_HOUSE`) ──
@@ -580,73 +643,34 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
       piece(eastGroup, cyl, materials.stone, sx, sy + .03, sz, .58 + (j % 2) * .16, .10, .48);
     }
   }
-  const fallTex = waterTex.clone(); fallTex.needsUpdate = true; fallTex.repeat.set(1, 3);
-  const fallCurtainMat = new THREE.MeshStandardMaterial({
-    map: fallTex, emissiveMap: fallTex, emissive: 0xbaf2fa, emissiveIntensity: .68,
-    color: 0xe6fbff, roughness: .16, transparent: true, opacity: .94, side: THREE.DoubleSide,
-  });
+  // Dense Bamboo Grove & Lush Sunlit Canopy framing the Courtyard Stepped Waterfall (s = 62..87, a = 0.382..0.436)
   const sunLeafMat = new THREE.MeshStandardMaterial({ map: deciduousTex(0, 0, '#78a63c', '#b6d14c'), alphaTest: .35, side: THREE.DoubleSide, roughness: .88, emissive: 0x202e10, emissiveIntensity: .14 });
-  const mossCapMat = new THREE.MeshStandardMaterial({ color: 0x4b7833, roughness: .92 });
-  // Sakura House Courtyard 3-Tier Bamboo Stepped Waterfall + Mossy Stone Steps (copilot-image-4ced15.png)
-  {
-    const wfG = frame(houseGroup, 1.0, 0, 23.2, 0);
-    // Natural sculptural granite cliff mounds replacing square block silhouettes (zero rectangular edges!)
-    for (const [cx, cy, cz, rw, rh, rd, m] of [
-      [-1.8, 4.2, 4.8, 3.2, 5.8, 2.5, mossyMat], [1.8, 4.2, 4.8, 3.2, 5.8, 2.5, mossyMat],
-      [0, 6.2, 5.2, 3.4, 4.4, 2.2, mossyMat], [-.6, 8.6, 4.4, 2.4, 1.6, 2.2, mossCapMat],
-      [1.2, 8.8, 4.5, 2.2, 1.5, 2.0, mossCapMat],
-      [-2.2, 1.2, 2.0, 2.6, 2.8, 2.2, mossyMat], [2.2, 1.2, 2.0, 2.6, 2.8, 2.2, mossyMat],
-      [0, .8, 2.4, 2.8, 2.2, 1.8, mossyMat],
-      [-2.4, -1.2, -1.0, 2.3, 1.6, 2.0, mossyMat], [2.4, -1.2, -1.0, 2.3, 1.6, 2.0, mossyMat],
-      [0, -1.4, -.5, 2.7, 1.3, 1.5, mossyMat],
-    ]) {
-      piece(wfG, rockGeo, m, cx, cy, cz, rw, rh, rd).rotation.set(.12, cx * .7, .08);
-    }
-    // Clear emerald plunge pools tucked neatly inside the rock rim (zero overhanging pool corners!)
-    piece(wfG, cyl, esWaterMat, 0, 2.65, 1.8, 2.1, .14, 1.4);
-    piece(wfG, cyl, esWaterMat, 0, -.55, -1.3, 2.4, .14, 1.5);
-    // Moss-capped boulders framing each cascade ledge
-    for (const [bx, by, bz, rx, ry, rz] of [
-      [-2.1, 7.6, 3.4, 1.5, 1.3, 1.3], [2.1, 7.6, 3.4, 1.5, 1.3, 1.3],
-      [-2.3, 3.0, 1.2, 1.5, 1.1, 1.3], [2.3, 3.0, 1.2, 1.5, 1.1, 1.3],
-      [-2.5, -.1, -1.4, 1.4, .9, 1.2], [2.5, -.1, -1.4, 1.4, .9, 1.2],
-      [-1.9, -1.6, -3.7, 1.2, .65, 1.1], [1.9, -1.6, -3.7, 1.2, .65, 1.1],
-    ]) {
-      piece(wfG, rockGeo, mossyMat, bx, by, bz, rx, ry, rz).rotation.set(.15, bx, .1);
-      piece(wfG, rockGeo, mossCapMat, bx, by + ry * .48, bz, rx * .85, ry * .38, rz * .85);
-    }
-    // 3 Crisp Stepped Waterfall Curtains flowing cleanly downward over rock lips
-    for (const [fx, fy, fz, fw, fh, rx] of [
-      [0, 5.55, 2.65, 2.4, 5.8, -.16],
-      [0, 1.20, -.15, 2.8, 3.1, -.25],
-      [0, -1.05, -2.95, 3.1, 2.2, -.34],
-    ]) {
-      const sheet = piece(wfG, plane, fallCurtainMat, fx, fy, fz, fw, fh, 1);
-      sheet.rotation.x = rx;
-    }
-    // White splash rings where each tier hits the pool
-    for (const [sx, sy, sz, sr] of [[0, 2.74, 1.9, 1.35], [0, -.46, -1.1, 1.55], [0, -1.72, -3.9, 1.85]]) {
-      piece(wfG, new THREE.RingGeometry(.3, sr, 18), foamMat, sx, sy, sz).rotation.x = -pi / 2;
-    }
-    // Towering Bamboo Forest (36 canes 10-16m high) & Sunlit Green Canopy flanking the falls
-    for (let i = 0; i < 36; i++) {
-      const side = i % 2 ? 1 : -1;
-      const bx = side * (3.6 + (i % 5) * 1.15) + (random() - .5) * .6;
-      const bz = -3.8 + Math.floor(i / 2) * .65 + (random() - .5) * .6;
-      const by = -1.8 + Math.max(0, (bz + 3.5) * .72);
-      const bh = 10.5 + (i % 4) * 2.2;
-      const cane = piece(wfG, cyl, bambooMat, bx, by + bh / 2, bz, .09, bh, .09);
-      cane.rotation.z = -side * (.04 + (i % 3) * .025);
-      const leafC = piece(wfG, plane, i % 3 ? greenLeafMat : sunLeafMat, bx, by + bh - .6, bz, 2.6, 2.8, 1);
-      leafC.rotation.set(-.25, i * .9, 0);
-    }
-    naturalTree(wfG, -4.6, 6.5, 3.2, sunLeafMat, 1.35);
-    naturalTree(wfG, 4.4, 7.0, 3.4, greenLeafMat, 1.45);
-    naturalTree(wfG, -.4, 8.2, 4.2, sunLeafMat, 1.50);
+  for (let i = 0; i < 42; i++) {
+    const side = i % 2 ? 1 : -1;
+    const s = 61 + (i / 42) * 26 + (random() - .5) * 1.2;
+    const da = side < 0 ? -(.022 + random() * .014) : (.018 + random() * .012);
+    const bp = shorePoint(0.412 + da, s), by = heightAt(bp.x, bp.z), bh = 8.5 + (i % 4) * 2.2;
+    const cane = piece(eastGroup, cyl, bambooCaneMat, bp.x, by + bh / 2, bp.z, .085, bh, .085);
+    cane.rotation.z = -side * (.03 + (i % 3) * .02);
+    const leafC = piece(eastGroup, plane, i % 3 ? greenLeafMat : sunLeafMat, bp.x, by + bh - .5, bp.z, 2.4, 2.6, 1);
+    leafC.rotation.set(-.25, i * .9, 0);
   }
-  // Mossy stone courtyard stairs climbing beside the stepped waterfall
-  for (const fl of sh.courtyardSteps) {
-    stairMesh(eastGroup, fl.a, fl.b, fl.width, fl.steps, mossyMat, materials.stone, null);
+  for (const [a, s, m, sc] of [[0.382, 74, sunLeafMat, 1.3], [0.436, 76, greenLeafMat, 1.35], [0.386, 84, greenLeafMat, 1.25]]) {
+    const tp = shorePoint(a, s);
+    naturalTree(eastGroup, tp.x, heightAt(tp.x, tp.z), tp.z, m, sc);
+  }
+  // Ground-hugging winding mossy granite flagstone steps along right bank (s = 62..87, a = 0.391 — ZERO floating stairs!)
+  for (let i = 1; i < sh.courtyardSteps.length; i++) {
+    const a = sh.courtyardSteps[i - 1], b = sh.courtyardSteps[i], count = Math.ceil(distance(a, b) / .85);
+    for (let j = 0; j <= count; j++) {
+      const t = j / count, sx = a.x + (b.x - a.x) * t + Math.sin(j * .7) * .22, sz = a.z + (b.z - a.z) * t;
+      const sy = heightAt(sx, sz);
+      piece(eastGroup, cyl, materials.stone, sx, sy + .04, sz, .95 + (j % 2) * .18, .16, .68);
+      if (j % 3 === 0) {
+        const bp = shorePoint(0.388, 62 + ((i - 1 + t) / 3) * 25);
+        piece(eastGroup, cyl, bambooMat, bp.x, heightAt(bp.x, bp.z) + .45, bp.z, .06, .95, .06);
+      }
+    }
   }
   // Real foliage pastel-pink Sakura trees framing the Sakura Villa & Koi Pond!
   for (const [tu, tv, sc] of [[-7.2, 2.5, 1.25], [6.8, -1.5, 1.35], [-6.5, -5.8, 1.15], [5.8, 5.4, 1.05]]) {
@@ -715,13 +739,14 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
 
   function animate(t, power, game) {
     waterTex.offset.y = -(t * .42) % 1;
-    fallTex.offset.y = (t * .58) % 1;
     for (const k of koiFish) {
       const a = k.a0 + t * k.sp;
       k.g.position.set(kp.x + Math.cos(a) * k.r, EAST_STREAM.pondY + .09, kp.z + Math.sin(a) * k.r);
       k.g.rotation.y = -a;
     }
     const night = !game?.life ? .85 : game.life.festival ? 1.15 : .55;
+    gardenLight.intensity = power ? (10 + night * 8) : 0;
+    lanternGlow.emissiveIntensity = (.30 + night * .8) * (power ? 1 : .12);
     festoonBulbMat.emissiveIntensity = (.35 + night * .9) * (power ? 1 : .15);
     shojiMat.emissiveIntensity = (.28 + night * .52) * (power ? 1 : .08);
   }
