@@ -89,9 +89,9 @@ export function createEastCampus(shorePoint,rawHeight){
 
   // ── 2. EAST STREAM + 2-TIER STEPPED WATERFALL + SAKURA VILLA (West-stream style dry road culverts!) ──
   const esSpec=[
-    [0.41,192,65.2],[0.41,182,59.5],[0.41,175,58.4],[0.41,168,48.6],
-    [0.41,162,47.8],[0.41,158,39.6],
-    [0.41,150,39.0],[0.41,141,36.8],
+    [0.41,192,63.2],[0.41,182,57.5],[0.41,174,55.8],[0.41,168,46.6],
+    [0.41,161,45.8],[0.41,155,39.8],
+    [0.41,150,39.4],[0.41,141,36.8],
     [0.425,132,33.2],[0.388,118,27.8],[0.422,106,20.2],
     [0.41,96,17.8],[0.41,90,17.5],[0.41,82,16.4],
     [0.418,74,13.6],[0.415,65,12.15],[0.415,57,12.1],[0.414,49,10.8],
@@ -153,10 +153,15 @@ export function createEastCampus(shorePoint,rawHeight){
     {...shorePoint(0.415,39),y:9.2},
     {...r0Cross,y:rawHeight(r0Cross.x,r0Cross.z)},
   ];
+  // Mossy stone staircase rising alongside the 3-tier Sakura Courtyard Stepped Waterfall (copilot-image-4ced15.png)
+  const courtyardSteps=[
+    {a:{...hw(-3.8,11.5),y:12.40},b:{...hw(-4.8,18.2),y:16.1},width:2.4,steps:16},
+    {a:{...hw(-4.8,18.2),y:16.1},b:{...hw(-5.6,24.5),y:19.6},width:2.4,steps:16},
+  ];
 
   const sakuraHouse={name:'Sakura Garden Villa',x:hp.x,z:hp.z,yaw:hyaw,level:hlevel,world:hw,local:hl,
     pond:pondP,pondY:12.1,bridge:eastBridge,veranda:{u0:-5.2,u1:5.2,v0:-4.4,v1:4.8,y:hlevel+.26},
-    jetty:{u0:-1.8,u1:1.8,v0:4.8,v1:7.8,y:12.35},stepPath,solids:hSolids};
+    jetty:{u0:-1.8,u1:1.8,v0:4.8,v1:7.8,y:12.35},stepPath,courtyardSteps,solids:hSolids};
   const eastStream={name:'East Cascade Stream',points:esPoints,waterfall:{base:wfBase,mid:wfMid,top:wfTop,flights:wfFlights},
     bridge:eastBridge,promBridge,pond:pondP,pondY:12.1,sakuraHouse,solids:hSolids};
 
@@ -204,7 +209,7 @@ export function createEastCampus(shorePoint,rawHeight){
         const t=clamp(((px-seg.a.x)*seg.dx+(pz-seg.a.z)*seg.dz)/seg.len2);
         const d=Math.hypot(px-seg.a.x-t*seg.dx,pz-seg.a.z-t*seg.dz);
         if(d>=seg.width+seg.blend)continue;
-        const w=1-ease((d-seg.width)/seg.blend),gy=mix(seg.a.y,seg.b.y,t)-1.85;
+        const w=1-ease((d-seg.width)/seg.blend),gy=mix(seg.a.y,seg.b.y,t)-.48;
         if(!water||d<water.d)water={d,y:gy,w};
       }
       if(water){
@@ -219,7 +224,7 @@ export function createEastCampus(shorePoint,rawHeight){
           y=mix(y,mix(a.y,b.y,t),w);
         }
       }
-      for(const f of wfFlights){
+      for(const f of [...wfFlights,...courtyardSteps]){
         const dx=f.b.x-f.a.x,dz=f.b.z-f.a.z,l2=dx*dx+dz*dz||1;
         const t=clamp(((px-f.a.x)*dx+(pz-f.a.z)*dz)/l2),d=Math.hypot(px-f.a.x-t*dx,pz-f.a.z-t*dz);
         if(d<3.8){
@@ -255,7 +260,7 @@ export function createEastCampus(shorePoint,rawHeight){
       if(Math.abs(plx)<=promBridge.width/2&&Math.abs(plz)<=promBridge.len/2){
         const u=plz/(promBridge.len/2);return promBridge.y+promBridge.arch*(1-u*u);
       }
-      for(const fl of wfFlights){
+      for(const fl of [...wfFlights,...courtyardSteps]){
         const dx=fl.b.x-fl.a.x,dz=fl.b.z-fl.a.z,len=Math.hypot(dx,dz)||1,ux=dx/len,uz=dz/len;
         const along=(px-fl.a.x)*ux+(pz-fl.a.z)*uz,across=(px-fl.a.x)*uz-(pz-fl.a.z)*ux,t=along/len;
         if(Math.abs(across)<=fl.width/2&&t>=0&&t<=1)return mix(fl.a.y,fl.b.y,Math.ceil(t*fl.steps)/fl.steps);

@@ -71,8 +71,8 @@ export function createRidge(shorePoint,rawHeight){
   for(const [u,v,w,d]of[[-14,-22,.34,5.5],[5,-24.75,38,.34],[24,-22,.34,5.5],[2.75,-19.25,33.5,.34],[23.65,-19.25,.7,.34]])
     box(u,v,w,d,1.05,'gallery-rail',rooftopDeck.y);
 
-  const stream=[point(-35.2,1,level+.21),point(-35.4,12,level+.15),point(-35.0,24,level+.08),
-    point(-31.5,29.5,level-.3),point(-24,32,level-14),point(-20,37,level-21),
+  const stream=[point(-11.5,-.5,level+.20),point(-11.5,10.2,level+.14),point(-13.8,24.8,level-.08),
+    point(-18.5,29.5,level-.45),point(-21.0,33.0,level-14),point(-18.5,37.0,level-21),
     ...[[-9,43],[0,47],[23,51],[46,58],[67,66],[87,78]].map(([u,v])=>point(u,v,rawHeight(x+u,z+v)-8.8)),
     ...[[-2.35,167],[-2.353,158.5],[-2.355,150],[-2.348,141],[-2.27,126],[-2.41,111],[-2.357,98.5],[-2.36,90],
       [-2.368,81],[-2.42,73],[-2.31,64],[-2.39,47],[-2.375,32],[-2.365,23],[-2.358,17.5],
@@ -104,7 +104,7 @@ export function createRidge(shorePoint,rawHeight){
       }
   }
   for(let i=0;i<trail.length-1;i++)index(trail[i],trail[i+1],bridges.some(b=>b.index===i)?'span':'trail',3.2,8.5);
-  for(let i=0;i<stream.length-1;i++)index(stream[i],stream[i+1],'water',i<3?1.55:2.08,4.6);
+  for(let i=3;i<stream.length-1;i++)index(stream[i],stream[i+1],'water',i<4?1.55:2.08,4.6);
   const near=(px,pz)=>cells.get(Math.floor(px/cell)+','+Math.floor(pz/cell));
   function sample(s,px,pz){
     const t=clamp(((px-s.a.x)*s.dx+(pz-s.a.z)*s.dz)/s.len2);

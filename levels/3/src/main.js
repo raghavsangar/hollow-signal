@@ -650,7 +650,7 @@ function refresh(forceMap=false){
   setHidden('interaction',!action||game.binoculars);
   if(action){const span=$('interaction').querySelector('span');if(span.textContent!==action.label)span.textContent=action.label;}
   const hidden=!!game.hiding,seen=ghostCanSee(game,world);
-  setText('stealth',now?(game.life.seatedAt?`SEATED / ${game.life.seatedAt.toUpperCase()}`:game.life.cycling?'CYCLING STILLWATER':now.festival?'FESTIVAL DAY':'PEACEFUL SHORE')
+  setText('stealth',now?(game.life.seatedAt?`SEATED`:game.life.cycling?'RIDING':now.festival?'FESTIVAL':'STILLWATER')
     :game.banished?'THE SHORE IS SAFE':game.darkExposure>0?'LETHAL SMOKE / STEP BACK':game.ghostTrapped?'GEISHA / CAGED':
     game.power?'SHORE LIGHTS ON':hidden?'CONCEALED / KEEP STILL':game.encounter==='search'?'FOOTSTEPS INSIDE':
     game.enemy.mode==='chase'?(seen?'SEEN / BREAK SIGHT':'BREAKING SIGHT'):game.enemy.mode==='search'?'SEARCHING':
@@ -658,7 +658,7 @@ function refresh(forceMap=false){
   const launch=aboard(game),cycling=!!game.life?.cycling;
   setHidden('foot-sprint',!!game.driving);setHidden('foot-crouch',!!game.driving);
   setHidden('transport-brake',!game.driving&&!cycling);setText('lamp-kind',cycling?'BELL':launch?'BOW LAMP':game.driving?'HEADLIGHTS':'TORCH');
-  setText('stance',cycling?`BICYCLE / ${Math.round(Math.abs(game.life.bike.speed)*3.6)} KM/H`:
+  setText('stance',cycling?`${Math.round(Math.abs(game.life.bike.speed)*3.6)} KM/H`:
     game.operatingLens?'LENS CONTROL / A-D, W-S / SHIFT: FINE':game.driving?`${launch?'LAUNCH':'DRIVING'} / ${Math.round(Math.abs(drivenVehicle(game).speed)*3.6)} KM/H / ${game.carView==='first'?(launch?'HELM':'1P'):'3P'} [V / R3]`:
     ['stairs','lantern-stairs'].includes(game.place)?`EXTERIOR STAIRS / ${Math.round(game.climb*LIGHTHOUSE.height)}m`:
     hidden?game.hiding.type==='bed'?'BENEATH THE BED':'IN THE WARDROBE':game.player.crouching?'CROUCHED':game.player.sprinting?'SPRINTING':'STANDING');

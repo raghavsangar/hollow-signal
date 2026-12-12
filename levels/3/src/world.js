@@ -144,7 +144,8 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   const ridgePositions=[],ridgeUV=[],ridgeIndices=[],alpineIndices=[],ridgeTints=[],sectors=360,rings=64;
   const woods=new THREE.Color(0x43553f),shale=new THREE.Color(0x55564d),granite=new THREE.Color(0x65665e),slope=new THREE.Color();
   const peaks=[[-2120,-990,760,740],[-1700,-1610,1070,890],[-1340,-1850,820,650],[-1040,-2130,960,760],
-    [1760,-220,380,1250],[2100,190,460,1500],[1880,680,410,1300]];
+    [1340,-110,175,420],[1450,155,225,460],[1380,415,195,440],[1610,-40,290,560],[1680,320,315,580],
+    [1860,-220,420,1200],[2150,190,490,1450],[1940,680,430,1250]];
   for(let ring=0;ring<=rings;ring++)for(let i=0;i<=sectors;i++){
     const a=i/sectors*Math.PI*2,ang=a>Math.PI?a-Math.PI*2:a,ca=Math.cos(a),sa=Math.sin(a),t=ring/rings;
     const t1=616/Math.max(Math.abs(ca),Math.abs(sa));

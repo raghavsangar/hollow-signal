@@ -332,9 +332,9 @@ function discoveries(street,k){
   box(camp,.34,.09,-.22,.65,.13,1.75,0x637b73);
   part(camp,'cyl',-1.92,.17,.87,.20,.31,.20,ink);part(camp,'ring',-1.92,.36,.87,.14,.15,.13,ink);
   const roof=P.rooftop,g=ground(street,roof.x,roof.z);
-  for(const x of [-4.3,4.2])for(const z of [-3.8,0,3.8]){
-    box(g,x,.32,z,1.11,.59,1.55,cedar,timber);
-    for(let i=0;i<7;i++)part(g,'rock',x+(rand()-.5)*.8,.72+rand()*.12,z+(rand()-.5),.30,.42,.32,
+  for(const [x,z]of[[-4.9,5.4],[4.9,5.4],[4.9,-5.8]]){
+    box(g,x,.24,z,.9,.44,1.1,cedar,timber);
+    for(let i=0;i<5;i++)part(g,'rock',x+(rand()-.5)*.5,.52+rand()*.08,z+(rand()-.5)*.6,.20,.26,.22,
       [0x709a78,0x89975f,0x5e856f][i%3]);
   }
   const scope=frame(g,2,0,-2.1,-.77);

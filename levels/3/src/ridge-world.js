@@ -355,9 +355,9 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
   block(castle,flag,-3,.53,-16.4,6.4,.04,3.0);
   block(castle,pineMural,-3,2.7,-17.8,7.8,3.9,.18);
   block(castle,trim,-3,2.7,-17.9,8.2,4.2,.14);
-  for(const sx of [-11.5,-7.5,-3,1.5,5.5])for(const sz of [-16,-8]){
+  for(const sx of [-11.5,-6.5,.5,5.5])for(const sz of [-16,-8]){
     drum(castle,trim,sx,3.2,sz,.28,6.4);
-    if(sz===-8||sx===-7.5||sx===1.5)sakuraBanner(castle,sx,3.9,sz+.35,.8,2.1,0);
+    if(sz===-8||sx===-6.5||sx===.5)sakuraBanner(castle,sx,3.9,sz+.35,.8,2.1,0);
   }
   for(const sx of [-9,-3,3])for(const sz of [-13.5,-9.5]){
     block(castle,trim,sx,5.8,sz,.08,1.0,.08);
@@ -444,18 +444,21 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
     }
   });
   flowMap.wrapS=flowMap.wrapT=THREE.RepeatWrapping;
+  const pondFlowMap=flowMap.clone();pondFlowMap.needsUpdate=true;
+  const fallFlowMap=flowMap.clone();fallFlowMap.needsUpdate=true;
   const gardenKoi=[];
   {
     const px=ridge.pond.x-ridge.x,pz=ridge.pond.z-ridge.z;
     const vermMat=new THREE.MeshStandardMaterial({color:0xc92a22,roughness:.58});
     const pondFloor=new THREE.MeshStandardMaterial({color:0x0b252a,roughness:.92});
-    const pondWater=new THREE.MeshStandardMaterial({map:flowMap,emissiveMap:flowMap,emissive:0x1b626c,emissiveIntensity:.34,
+    const pondWater=new THREE.MeshStandardMaterial({map:pondFlowMap,emissiveMap:pondFlowMap,emissive:0x1b626c,emissiveIntensity:.34,
       color:0x2b7e86,roughness:.12,metalness:.36,transparent:true,opacity:.78});
-    const fallMat=new THREE.MeshStandardMaterial({map:flowMap,emissiveMap:flowMap,emissive:0xdbf8ff,emissiveIntensity:.82,
-      color:0xeafaff,roughness:.15,transparent:true,opacity:.95,side:THREE.DoubleSide});
-    // Sunken pebble/slate pond basin + translucent rippling koi water surface strictly inside rock border
+    const fallMat=new THREE.MeshStandardMaterial({map:fallFlowMap,emissiveMap:fallFlowMap,emissive:0xdbf8ff,emissiveIntensity:.72,
+      color:0xeafaff,roughness:.16,transparent:true,opacity:.94,side:THREE.DoubleSide});
+    // Sunken pebble/slate pond basin + translucent rippling koi water flowing North->South toward outflow drain
     block(castle,pondFloor,px,.04,pz,5.8,.08,13.2);
-    block(castle,pondWater,px,.22,pz,5.6,.04,12.8);
+    const waterPlane=piece(castle,new THREE.PlaneGeometry(5.6,12.8),pondWater,px,.24,pz);
+    waterPlane.rotation.x=-pi/2;
     // Natural irregular mossy granite boulders around pond edges (excluding E-W arched bridge span at pz)
     for(let iz=-6.2;iz<=6.2;iz+=1.15){
       if(Math.abs(iz)<1.6)continue;
@@ -468,26 +471,39 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
       }
     }
     for(const sz of [-6.4,6.4])for(let ix=-2.4;ix<=2.4;ix+=1.1){
+      if(sz>0&&Math.abs(ix)<1.1)continue;
       piece(castle,rockBlob,Math.round(ix*2)%3===0?mossMat:stone,px+ix,.26,pz+sz,.74,.34,.68).rotation.y=ix;
     }
-    // 3-Tier Cascading Rock Waterfall pouring visibly down mossy rock terrace left-back of the red bridge (copilot-image-1de2a0.png)
-    const wfX=px-2.1,wfZ=pz-4.3;
-    for(const [bx,by,bz,rw,rh,rd,m] of [
-      [-0.8,2.8,-0.6,1.3,1.3,1.1,stone],[-0.7,3.6,-0.5,1.0,.6,1.0,mossMat],
-      [-0.3,1.8,0.1,1.2,1.0,1.0,stone],[0.0,2.1,0.4,.85,.5,.85,mossMat],
-      [0.2,.95,0.6,1.1,.7,1.0,stone],[-0.8,1.3,-0.8,1.1,.9,1.0,mossMat],[0.7,.6,-0.4,1.0,.6,.9,stone]
-    ])piece(castle,rockBlob,m,wfX+bx,by,wfZ+bz,rw,rh,rd).rotation.set(.2,bx,.15);
+    // Carved stone pond outflow drain portal at south rim aligned directly toward exterior cliff stream culvert!
+    piece(castle,stoneArch(1.8,1.15,.55,1.3,0),stone,px+.9,.02,pz+6.1);
+    // Cleanly terraced stone waterfall headwall & stepped slate chutes (zero spiky boulders stabbing through water!)
+    const wfX=px-1.3,wfZ=pz-4.6;
+    // Enclosed mossy stone terrace backing & carved upper spring basin wall
+    block(castle,stone,wfX-.3,1.55,wfZ-1.45,3.4,3.1,1.3);
+    block(castle,mossMat,wfX-.3,3.15,wfZ-1.45,3.5,.28,1.4);
+    block(castle,pondFloor,wfX-.2,2.85,wfZ-.95,2.2,.18,1.1);
+    block(castle,pondWater,wfX-.2,2.96,wfZ-.95,2.0,.05,.95);
+    // Smooth dark stone terrace ledges strictly behind each water chute
+    block(castle,stone,wfX,1.90,wfZ-.75,2.5,.35,1.0);
+    block(castle,stone,wfX+.25,1.05,wfZ-.20,2.7,.35,1.0);
+    block(castle,stone,wfX+.50,.45,wfZ+.35,2.9,.35,1.0);
+    for(const [rx,ry,rz,rw,rh,rd,m] of [
+      [-1.7,1.9,-1.0,.75,1.8,.8,mossMat],[1.1,1.7,-1.0,.75,1.5,.8,stone],
+      [-1.3,1.0,-.2,.75,1.1,.8,stone],[1.4,1.0,-.1,.75,1.1,.8,mossMat],
+      [-1.0,.45,.6,.75,.65,.8,mossMat],[1.7,.45,.6,.75,.65,.8,stone]
+    ])piece(castle,rockBlob,m,wfX+rx,ry,wfZ+rz,rw,rh,rd).rotation.y=rx;
+    // 3 Continuous curved cascading water ribbons flowing downward over slate lips (no jagged overlaps!)
     for(const [fx,fy,fz,fw,fh,rotX] of [
-      [-0.20,2.75,0.48,1.50,1.45,-.36],
-      [0.28,1.75,1.12,1.75,1.38,-.42],
-      [0.72,.82,1.65,1.95,1.15,-.48]
+      [-0.1,2.45,-0.32,1.65,1.15,-.34],
+      [0.20,1.52,0.22,1.85,1.10,-.40],
+      [0.48,.66,0.78,2.10,1.02,-.48]
     ]){
       const sheet=piece(castle,new THREE.PlaneGeometry(fw,fh),fallMat,wfX+fx,fy,wfZ+fz);
-      sheet.rotation.set(rotX,.38,0);
+      sheet.rotation.set(rotX,.28,0);
     }
-    // Foaming waterfall plunge pool splash ring
-    const splashMat=new THREE.MeshBasicMaterial({color:0xecfcff,transparent:true,opacity:.88});
-    piece(castle,new THREE.RingGeometry(.35,1.55,18),splashMat,wfX+1.05,.25,wfZ+2.15).rotation.x=-pi/2;
+    // Foaming waterfall plunge pool splash ring nestled flush on pond water
+    const splashMat=new THREE.MeshBasicMaterial({color:0xecfcff,transparent:true,opacity:.72});
+    piece(castle,new THREE.RingGeometry(.30,1.35,18),splashMat,wfX+.80,.255,wfZ+1.22).rotation.x=-pi/2;
     // Foreground Bamboo Tsukubai Water Spout & Carved Mossy Basin (left-foreground detail from copilot-image-1de2a0.png)
     const bx=px+2.4,bz=pz+6.4;
     piece(castle,rockBlob,mossMat,bx,.08,bz,1.15,.16,1.08);
@@ -585,7 +601,9 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
   {
     const rd=ridge.rooftopDeck,rx=rd.x-ridge.x,ry=rd.y-ridge.level,rz=rd.z-ridge.z;
     block(castle,cedar,rx,ry-.14,rz,rd.w,.28,rd.d);
-    for(const sx of [-18,-10,-2,6,14,22])drum(castle,trim,sx,ry/2,rz,.34,ry);
+    for(const sx of [-13,-6,1,8,15,22])drum(castle,trim,sx,ry/2,rz,.34,ry);
+    // Solid stone buttress columns supporting gallery overhang cleanly down to ground level
+    for(const [bx,bz] of [[18.5,-5.5],[18.5,-12],[18.5,-20.5]])drum(castle,trim,bx,2.6,bz,.34,5.2);
     // Castle Rooftop Watch Pavilion (open front/sides at y = level+11.2, centered u=-1)
     const rp=frame(castle,-1,ry,rz);
     for(const sx of [-2.4,2.4])for(const sz of [-1.5,1.5])block(rp,trim,sx,1.5,sz,.28,3.0,.28);
@@ -649,20 +667,29 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
     const sg=frame(masonry,stair.a.x,stair.a.y,stair.a.z,Math.atan2(stair.b.x-stair.a.x,stair.b.z-stair.a.z));
     const run=distance(stair.a,stair.b),rise=stair.b.y-stair.a.y,base=stair.a.y-ridge.level;
     for(let i=0;i<stair.steps;i++){
-      const top=rise*(i+1)/stair.steps,h=isUpper?.45:top+base+.16,d=run/stair.steps+.01;
-      piece(sg,box,isUpper?cedar:stone,0,isUpper?top-.22:(top-base)/2-.08,(i+.5)*run/stair.steps,stair.width,h,d);
-      if(!isUpper)piece(sg,box,cedar,0,top-.04,(i+.5)*run/stair.steps,stair.width+.04,.08,d+.02);
-      if(isCarpet)piece(sg,box,flag,0,top+.02,(i+.5)*run/stair.steps,stair.width*.56,.05,d+.02);
+      const top=rise*(i+1)/stair.steps,h=isUpper?.48:top+base+.08,d=run/stair.steps+.02;
+      piece(sg,box,isUpper?cedar:stone,0,isUpper?top-.24:(top-base)/2-.06,(i+.5)*run/stair.steps,stair.width,h,d);
+      piece(sg,box,cedar,0,top-.02,(i+.5)*run/stair.steps,stair.width+.06,.08,d+.02);
+      if(isCarpet)piece(sg,box,flag,0,top+.03,(i+.5)*run/stair.steps,stair.width*.56,.05,d+.02);
     }
     for(const side of [-1,1]){
-      gradeBlock(sg,trim,side*(stair.width/2-.14),1.04,0,rise,.26,1.02,run);
+      const sx=side*(stair.width/2-.12);
+      // Sloped solid underside stringer beam + crisp open Japanese handrails & vertical balusters (fixes bff418 & 84ddf2!)
+      gradeBlock(sg,trim,sx,.04,0,rise,.26,.42,run);
+      gradeBlock(sg,cedar,sx,.98,0,rise,.15,.12,run);
+      gradeBlock(sg,cedar,sx,.54,0,rise,.10,.08,run);
+      for(let i=1;i<stair.steps;i+=2){
+        const py=rise*i/stair.steps,pz=run*i/stair.steps;
+        block(sg,trim,sx,py+.50,pz,.12,.96,.12);
+      }
       // Warm lantern posts at stair landings (copilot-image-c4a596.png)
       for(const [pz,py] of [[0,0],[run,rise]]){
-        block(sg,trim,side*(stair.width/2-.14),py+.65,pz,.28,1.3,.28);
-        block(sg,lampGlow,side*(stair.width/2-.14),py+1.45,pz,.34,.36,.34);
-        block(sg,trim,side*(stair.width/2-.14),py+1.66,pz,.44,.08,.44);
+        block(sg,trim,sx,py+.65,pz,.28,1.3,.28);
+        block(sg,lampGlow,sx,py+1.45,pz,.34,.36,.34);
+        block(sg,trim,sx,py+1.66,pz,.44,.08,.44);
       }
     }
+    if(isUpper)gradeBlock(sg,trim,0,-.18,0,rise,stair.width*.65,.48,run);
   }
   for(const g of [ridge.gallery,ridge.upperLanding]){
     block(masonry,stone,g.x,(g.y+ridge.level)/2,g.z,g.w,g.y-ridge.level,g.d);
@@ -741,10 +768,13 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
     piece(outcrops,rockBlob,rock,px,terrainHeight(px,pz)-r*.92,pz,r*1.45,r*1.35,r).rotation.set(.3,a,.2);
   }
   for(const [bx,bz,by,bw,bh,bd]of[
-    [-35.0,28.0,ridge.level-1.2,2.4,2.8,2.2],[-29.2,29.2,ridge.level-1.4,2.3,2.6,2.1],
-    [-30.5,32.5,ridge.level-8.0,2.7,5.4,2.6],[-23.5,33.2,ridge.level-8.4,2.6,5.0,2.5],
-    [-25.2,35.6,ridge.level-15.5,3.2,4.6,2.8],[-19.6,37.8,ridge.level-19.5,2.5,2.8,2.4]
+    [-19.5,27.0,ridge.level-1.2,2.2,2.8,2.2],[-14.2,27.8,ridge.level-1.4,2.2,2.6,2.1],
+    [-22.8,32.5,ridge.level-8.0,2.7,5.4,2.6],[-17.5,33.2,ridge.level-8.4,2.6,5.0,2.5],
+    [-21.5,35.8,ridge.level-15.5,3.2,4.6,2.8],[-16.8,37.8,ridge.level-19.5,2.5,2.8,2.4]
   ])piece(outcrops,rockBlob,rock,ridge.x+bx,by,ridge.z+bz,bw,bh,bd).rotation.set(.2,bx,.15);
+  // Carved stone bluff culvert portal where courtyard pond outflow emerges cleanly down the cliff
+  const outPortal=frame(outcrops,ridge.x-16.2,ridge.level-1.85,ridge.z+27.2,Math.atan2(-4.7,4.7));
+  piece(outPortal,stoneArch(3.4,2.2,.8,2.6,0),stone,0,0,-1.3);
   batch(outcrops);
   // Skin exposed rock on the actual terrain triangles so the waterfall bank cannot float off the bluff.
   const cragPos=[],cragUV=[],step=TERRAIN_STEP;
@@ -763,15 +793,17 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
     roughness:.25,metalness:.08,vertexColors:true,side:THREE.DoubleSide});
   const positions=[],uv=[],indices=[],tints=[];let along=0;
   for(const [i,p]of ridge.stream.entries()){
-    const a=ridge.stream[Math.max(0,i-1)],b=ridge.stream[Math.min(ridge.stream.length-1,i+1)];
-    const d=distance(a,b)||1,nx=(b.z-a.z)/d,nz=(a.x-b.x)/d,width=i<3?1.55:2.08;
-    if(i)along+=Math.hypot(distance(p,a),p.y-a.y);
-    const fall=i>0&&a.y-p.y>distance(a,p)*.6;
+    if(i<2)continue;
+    const j=i-2;
+    const a=ridge.stream[Math.max(2,i-1)],b=ridge.stream[Math.min(ridge.stream.length-1,i+1)];
+    const d=distance(a,b)||1,nx=(b.z-a.z)/d,nz=(a.x-b.x)/d,width=i<4?1.45:2.08;
+    if(j)along+=Math.hypot(distance(p,a),p.y-a.y);
+    const fall=i>2&&a.y-p.y>distance(a,p)*.6;
     for(const side of [-1,1]){
       positions.push(p.x+nx*width*side,p.y,p.z+nz*width*side);uv.push((side+1)/2,along/3.8);
       tints.push(...(fall?[1,1,1]:[.43,.68,.72]));
     }
-    if(i){const n=i*2;indices.push(n-2,n,n-1,n-1,n,n+1);}
+    if(j){const n=j*2;indices.push(n-2,n,n-1,n-1,n,n+1);}
   }
   const channel=new THREE.BufferGeometry();channel.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   channel.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));channel.setAttribute('color',new THREE.Float32BufferAttribute(tints,3));
@@ -813,8 +845,8 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
     }
   }
   batch(drains);
-  const spring=ridge.stream[0],poolMat=new THREE.MeshStandardMaterial({color:0x568b91,roughness:.18,metalness:.27});
-  const pool=piece(root,new THREE.CircleGeometry(1,36),poolMat,spring.x,spring.y,spring.z,2.8,3.5,1);pool.rotation.x=-pi/2;
+  const spring=ridge.stream[3],poolMat=new THREE.MeshStandardMaterial({color:0x568b91,roughness:.18,metalness:.27});
+  const pool=piece(root,new THREE.CircleGeometry(1,36),poolMat,spring.x,spring.y-.05,spring.z,1.8,2.2,1);pool.rotation.x=-pi/2;
   const lip=ridge.stream[3],foot=ridge.stream[4],drops=new Float32Array(64*3),spray=new THREE.BufferGeometry();
   const positionsAttr=new THREE.BufferAttribute(drops,3);spray.setAttribute('position',positionsAttr);
   const sprayMap=canvasTexture(32,(ctx,s)=>{
@@ -825,6 +857,8 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
     transparent:true,opacity:.6,depthWrite:false}));sprayCloud.frustumCulled=false;root.add(sprayCloud);
   return t=>{
     flowMap.offset.y=-(t*.42%1);
+    pondFlowMap.offset.y=(t*.18%1);
+    fallFlowMap.offset.y=(t*.52%1);
     for(const k of gardenKoi){
       const a=t*k.speed+k.phase,nx=k.cx+Math.cos(a)*k.rx,nz=k.cz+Math.sin(a)*k.rz;
       const dx=-Math.sin(a)*k.rx,dz=Math.cos(a)*k.rz;

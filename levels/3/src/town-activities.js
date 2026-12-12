@@ -414,12 +414,12 @@ export function snapPhoto(game, now, world, lineOfSightFn, aimsAtFn) {
 export function townInteraction(game, now, world, blockedFn = null) {
   const life = game?.life;
   if (!life || game.phase !== 'playing') return null;
-  if (life.seatedAt) return { type: 'town-stand', label: 'Stand up from the overlook' };
-  if (life.cycling) return { type: 'bike-exit', label: 'Park and step off the bicycle' };
+  if (life.seatedAt) return { type: 'town-stand', label: 'Stand up' };
+  if (life.cycling) return { type: 'bike-exit', label: 'Dismount' };
   if (life.fishing) {
     return life.fishing.bite
-      ? { type: 'fish-reel', label: 'Reel in the catch!' }
-      : { type: 'fish-cancel', label: 'Pull in fishing line' };
+      ? { type: 'fish-reel', label: 'Reel in' }
+      : { type: 'fish-cancel', label: 'Stop fishing' };
   }
   if (game.driving || game.hiding || game.player.towerY != null) return null;
 
@@ -433,7 +433,7 @@ export function townInteraction(game, now, world, blockedFn = null) {
   // 2. Discoveries & family photographs (within range)
   const discovery = DISCOVERIES.find(d => !life.finds.includes(d.id) && distance(p, d.point) <= d.range);
   if (discovery) {
-    return { type: 'town-discovery', discovery, label: `Inspect ${discovery.title} / Collect Photograph` };
+    return { type: 'town-discovery', discovery, label: `${discovery.title}` };
   }
 
   // 3. Nearest town bicycle anywhere around the map / Boathouse
@@ -442,15 +442,15 @@ export function townInteraction(game, now, world, blockedFn = null) {
     ? bikes.filter(b => distance(p, b) < 2.6).sort((a, b) => distance(p, a) - distance(p, b))[0]
     : null;
   if (nearBike) {
-    return { type: 'bike-enter', bike: nearBike, label: 'Ride town bicycle (F: bell)' };
+    return { type: 'bike-enter', bike: nearBike, label: 'Ride bike' };
   }
   if (distance(p, BOATHOUSE) < 3.6) {
-    return { type: 'boathouse', label: 'Lantern Quay Boathouse / Boat & Bike Guide' };
+    return { type: 'boathouse', label: 'Boathouse' };
   }
 
   // 4. Night festival food stall (evenings >= 18:00 or festival)
   if ((now.hour >= 18 || now.hour < 2 || now.festival) && distance(p, NIGHT_STALL) < 3.5) {
-    return { type: 'town-night-stall', label: 'Visit Moonlight Yatai Food Stall' };
+    return { type: 'town-night-stall', label: 'Yatai stall' };
   }
 
   // 5. Shops (time-gated)
@@ -462,60 +462,60 @@ export function townInteraction(game, now, world, blockedFn = null) {
         shop: s,
         open,
         label: open
-          ? (s.key === 'cafe' && life.usualOrder ? `${s.name} / Order usual (${life.usualOrder})` : `Order at ${s.name}`)
-          : `${s.name} / Closed (Opens ${String(SHOP_MENUS[s.key].openHours[0]).padStart(2, '0')}:00)`,
+          ? (s.key === 'cafe' && life.usualOrder ? `${s.name} / Usual` : `${s.name}`)
+          : `${s.name} (Closed)`,
       };
     }
   }
 
   // 6. Arcade
   if (distance(p, TOWN_PLACES.arcade) < 3.4) {
-    return { type: 'town-arcade', label: `Play Retro Lake Runner (Best: ${life.arcadeBest})` };
+    return { type: 'town-arcade', label: 'Play arcade' };
   }
 
   // 7. Shrine bells & Komorebi Yokocho stalls
   if (distance(p, { x: SHRINE.x - 9, z: SHRINE.z + 11 }) < 4.2 || distance(p, PINE_SHRINE.sanctuary) < 4.5) {
-    return { type: 'town-shrine-bell', label: 'Ring Shrine Bell & Leave Prayer Plaque' };
+    return { type: 'town-shrine-bell', label: 'Ring bell' };
   }
   if (distance(p, YOKOCHO_MARKET.templeTop) < 4.5) {
-    return { type: 'town-shrine-bell', label: 'Take in the Komorebi Temple Lake View' };
+    return { type: 'town-shrine-bell', label: 'Temple view' };
   }
   const yStall = YOKOCHO_MARKET.stalls.find(s => distance(p, s) < 4.2);
   if (yStall) {
-    return { type: 'town-yokocho-stall', stall: yStall, label: `Browse ${yStall.name} (Komorebi Yokocho)` };
+    return { type: 'town-yokocho-stall', stall: yStall, label: `${yStall.name}` };
   }
   if (distance(p, YOKOCHO_MARKET.center) < 12 && YOKOCHO_MARKET.shops.some(s => distance(p, s) < 5.5)) {
     const sh = YOKOCHO_MARKET.shops.find(s => distance(p, s) < 5.5);
-    return { type: 'town-yokocho-stall', stall: sh, label: `Visit ${sh.name}` };
+    return { type: 'town-yokocho-stall', stall: sh, label: `${sh.name}` };
   }
 
   // 8. Pier edge sitting & fishing + Island jetty fishing/sitting
   if (distance(p, PIER_BENCH) < 1.6 || distance(p, ISLAND_BENCH) < 2.6) {
     const atIsland = distance(p, ISLAND_BENCH) < 2.6;
-    if (p.crouching) return { type: 'town-fish', atIsland, label: 'Cast fishing line into the lake' };
-    return { type: 'town-sit', seat: atIsland ? ISLAND_BENCH : PIER_BENCH, label: 'Sit at the edge & watch the lake (Crouch+E to fish)' };
+    if (p.crouching) return { type: 'town-fish', atIsland, label: 'Go fishing' };
+    return { type: 'town-sit', seat: atIsland ? ISLAND_BENCH : PIER_BENCH, label: 'Sit / Fish' };
   }
   if (dockFloor(p.x, p.z) !== null && distance(p, TOWN_PLACES.pier) < 2.5) {
-    return { type: 'town-fish', atIsland: false, label: 'Cast fishing line from the wooden pier' };
+    return { type: 'town-fish', atIsland: false, label: 'Go fishing' };
   }
   const highlandDeck = EAST_HIGHLANDS.fishingDecks.find(dk => Math.abs(p.x - dk.x) <= dk.w / 2 + .6 && Math.abs(p.z - dk.z) <= dk.d / 2 + .6);
   if (highlandDeck) {
-    return { type: 'town-fish', atIsland: true, label: `Cast fishing line from ${highlandDeck.name}` };
+    return { type: 'town-fish', atIsland: true, label: 'Go fishing' };
   }
 
   // 9. Talk to nearby resident
   if (nearNpc) {
-    return { type: 'town-talk', resident: nearNpc, label: `Talk to ${nearNpc.name} (${nearNpc.role})` };
+    return { type: 'town-talk', resident: nearNpc, label: `Talk: ${nearNpc.name}` };
   }
 
   // 10. Festival evening lantern float at Market waterfront
   if (festivalEvening(now) && distance(p, LANTERN_MARKET) < 18 && shoreDistance(p.x, p.z) < 9) {
-    return { type: 'town-festival-lantern', label: 'Celebrate Summer Festival / Float Wish' };
+    return { type: 'town-festival-lantern', label: 'Float lantern' };
   }
 
   // 12. Sit on any waterfront or square bench
   if (distance(p, TOWN_PLACES.square) < 3.5) {
-    return { type: 'town-sit', seat: { x: -91.5, z: 327.0, yaw: 1.5, name: 'Clockwater Square Bench' }, label: 'Rest on the square bench' };
+    return { type: 'town-sit', seat: { x: -91.5, z: 327.0, yaw: 1.5, name: 'Clockwater Square Bench' }, label: 'Sit down' };
   }
 
   return null;

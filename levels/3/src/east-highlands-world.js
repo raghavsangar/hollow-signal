@@ -4,6 +4,7 @@ import {
 } from './geography.js';
 import { frame, piece, batch } from './landmark-mesh.js';
 import { canvasTexture, instances, signTexture } from './visuals.js';
+import { buildEastHighlandScenes } from './east-highlands-scenes.js';
 
 const pi = Math.PI, up = new THREE.Vector3(0, 1, 0), v = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -92,19 +93,19 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
     f.name = 'highland-forest-path';
   }
 
-  // Variable-width Upper Highland River water surface (flows x=1115 -> x=504 into East Stream)
+  // Variable-width Upper Highland River water surface (flows x=1280 -> x=504 into East Stream)
   const riverTex = canvasTexture(256, (ctx, s) => {
     const g = ctx.createLinearGradient(0, 0, s, 0);
-    g.addColorStop(0, '#184e5a'); g.addColorStop(.5, '#2b7c89'); g.addColorStop(1, '#184e5a');
+    g.addColorStop(0, '#163f38'); g.addColorStop(.5, '#255c4f'); g.addColorStop(1, '#163f38');
     ctx.fillStyle = g; ctx.fillRect(0, 0, s, s);
     for (let i = 0; i < 180; i++) {
-      ctx.fillStyle = i % 3 ? '#ffffff2a' : '#8ae4ee28';
+      ctx.fillStyle = i % 3 ? '#ffffff22' : '#7ad2be24';
       ctx.fillRect(random() * s, random() * s, 2 + random() * 5, 16 + random() * 32);
     }
   });
   riverTex.wrapS = riverTex.wrapT = THREE.RepeatWrapping; riverTex.repeat.set(1, 24);
   const riverMat = new THREE.MeshStandardMaterial({
-    map: riverTex, emissive: 0x113a42, emissiveIntensity: .34, roughness: .14, metalness: .28, transparent: true, opacity: .94, side: THREE.DoubleSide,
+    map: riverTex, emissive: 0x0e2a25, emissiveIntensity: .28, roughness: .09, metalness: .38, transparent: true, opacity: .94, side: THREE.DoubleSide,
   });
   {
     const rp = eh.riverPts, pos = [], uv = [], idx = [];
@@ -140,9 +141,8 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
   const townGroup = frame(root);
   townGroup.name = 'kyoto-highland-township';
 
-  // Dressed stone retaining river walls + crimson bank railings along the Kyoto stretch (x=600..940, copilot-image-67a7e8.png)
-  for (let x = 602; x <= 936; x += 10) {
-    // Find river centerline z & width at x
+  // Dressed stone retaining river walls + crimson bank railings running flush to EVERY bridge & deck ramp (2m granularity, zero gaps!)
+  for (let x = 598; x <= 938; x += 2) {
     let rz = 180, rw = 16;
     for (let i = 1; i < eh.riverPts.length; i++) {
       const a = eh.riverPts[i - 1], b = eh.riverPts[i];
@@ -153,14 +153,12 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
     }
     for (const s of [-1, 1]) {
       const bz = rz + s * (rw / 2 + .6);
-      // Leave clean gaps only for deck ramps & bridges so river walls meet bridge abutments flush
-      if (eh.bridges.some(b => Math.abs(x - b.x) < b.width / 2 + 1.2)) continue;
-      if (eh.fishingDecks.some(dk => Math.abs(x - dk.x) < dk.w / 2 + 5.2 && ((s < 0 && dk.side === 1) || (s > 0 && dk.side === -1)))) continue;
-      block(townGroup, materials.stone, x, eh.level - 1.25, bz, 10.2, 2.7, 1.1);
-      block(townGroup, vermilion, x, eh.level + .88, bz, 10.2, .12, .12);
-      block(townGroup, vermilion, x, eh.level + .45, bz, .14, .95, .14);
-      if (x % 30 === 2) {
-        // Stone lantern tōrō along river bank
+      if (eh.bridges.some(b => Math.abs(x - b.x) < b.width / 2 - .15)) continue;
+      if (eh.fishingDecks.some(dk => Math.abs(x - dk.x) < dk.rampW / 2 + .2 && ((s < 0 && dk.side === 1) || (s > 0 && dk.side === -1)))) continue;
+      block(townGroup, materials.stone, x, eh.level - 1.25, bz, 2.2, 2.7, 1.1);
+      block(townGroup, vermilion, x, eh.level + .88, bz, 2.2, .12, .12);
+      if (x % 6 === 0) block(townGroup, vermilion, x, eh.level + .45, bz, .14, .95, .14);
+      if (x % 30 === 0) {
         block(townGroup, materials.stone, x, eh.level + .65, bz - s * .9, .55, 1.3, .55);
         block(townGroup, lampGlow, x, eh.level + 1.48, bz - s * .9, .42, .42, .42);
         piece(townGroup, new THREE.ConeGeometry(.52, .34, 4), materials.stone, x, eh.level + 1.85, bz - s * .9).rotation.y = pi / 4;
@@ -168,8 +166,8 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
     }
   }
 
-  // Three Cross-River Bridges (copilot-image-d6d6f2, 67a7e8, 333604)
-  for (const b of eh.bridges) {
+  // Four Cross-River Bridges (3 Kyoto bridges + Sakura Horizon Vista Bridge, copilot-image-d6d6f2, 67a7e8, 3b513c)
+  for (const b of eh.allBridges) {
     const bg = frame(townGroup, b.x, eh.level, b.z, b.yaw);
     const matDeck = b.style === 'stone' ? materials.asphalt : b.style === 'crimson' ? cedar : darkTimber;
     const matRail = b.style === 'stone' ? sandstone : b.style === 'crimson' ? vermilion : darkTimber;
@@ -197,10 +195,15 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
         }
       }
     }
-    // Stone river bridge piers anchored cleanly below river bed
-    for (const pz of [-5.2, 5.2]) {
-      for (const sx of [-b.width * .32, b.width * .32]) {
-        block(bg, materials.stone, sx, -1.8, pz, .95, 4.6, 1.4);
+    // Solid stone bank abutments sealing bridge ends flush into riverbanks + tidy support piers
+    for (const pz of [-b.len / 2 - .8, b.len / 2 + .8]) {
+      block(bg, materials.stone, 0, -1.25, pz, b.width + 1.6, 2.7, 2.2);
+    }
+    const pierZs = b.style === 'vista' ? [-11.5, -4.2, 4.2, 11.5] : [-4.4, 4.4];
+    for (const pz of pierZs) {
+      const pyArch = b.arch * (1 - Math.pow(pz / (b.len / 2), 2));
+      for (const sx of [-b.width * .34, b.width * .34]) {
+        block(bg, darkTimber, sx, (pyArch - 2.6) / 2, pz, b.style === 'vista' ? .52 : .38, pyArch + 2.6, b.style === 'vista' ? .52 : .38);
       }
     }
   }
@@ -397,6 +400,12 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
   }
   batch(farmGroup);
   instances(root, riceTuftGeo, riceMat, riceTufts, false);
+
+  buildEastHighlandScenes({
+    root, eh, materials, ribbon, block, rod,
+    cedar, darkTimber, darkRoofMat, creamWall, shojiMat, lampGlow, vermilion, goldMat,
+    sakuraLeafMat, redLeafMat,
+  });
 
   // ── 7. DENSE NORTH FOREST & ANCIENT SHIMENAWA CEDAR SHRINES (copilot-image-e9908b.png) ──
   const shrineGroup = frame(root);
