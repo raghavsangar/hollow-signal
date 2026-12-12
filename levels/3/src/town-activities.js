@@ -1,11 +1,11 @@
-import { BOUNDARY, BUILDINGS, FIRE, FOREST_PATH, GRID_ROAD, HIDDEN_HOUSE, HILL_ROADS, ISLAND, LANTERN_MARKET,
+import { BOUNDARY, BUILDINGS, EAST_HIGHLANDS, FIRE, FOREST_PATH, GRID_ROAD, HIDDEN_HOUSE, HILL_ROADS, ISLAND, LANTERN_MARKET,
   LIGHTHOUSE, PINE_SHRINE, RIDGE_CASTLE, RING_ROAD, ROADS, SHRINE, SHRINE_SCROLL, SPAWN, TERRACE_ROADS,
   WATER_LEVEL, YOKOCHO_MARKET, clamp, distance, heightAt, localPoint, roadGrade, shoreDistance, shorePoint } from './geography.js';
 import { ALL_DOCKS, aboard, boatPoint, dockFloor } from './boat.js';
 import { SHOPS, TOWN_PLACES, residentsAt, shopOpen, townFixtureBlocked } from './residents.js';
 import { FESTIVAL_SITE, festivalEvening } from './town-ambience.js';
 
-export const TOWN_BIKE_COUNT = 12;
+export const TOWN_BIKE_COUNT = 16;
 const BIKE_COLORS = [0x2c6869, 0x8f4038, 0x4b6a48, 0x3b5370, 0x9b7a3d, 0x6b4c63];
 
 export const BOATHOUSE = {
@@ -109,6 +109,22 @@ export const DISCOVERIES = [
     range: 4.0,
     story: 'Inside the island stone lantern lies the final snapshot: Elder Hana as a young woman waving from the bow of a cedar boat, returning home across calm water.',
   },
+  {
+    id: 'highland-torii',
+    title: 'Sacred Highland River Gate',
+    photoTitle: 'Photograph X — Lanterns Beneath the East Torii',
+    point: EAST_HIGHLANDS.fishingDecks[2],
+    range: 8.5,
+    story: 'A crimson Torii stands out in the misty east river basin surrounded by floating paper lanterns and forested peaks.',
+  },
+  {
+    id: 'ancient-cedar',
+    title: 'Ancient Goshinboku Shrine',
+    photoTitle: 'Photograph XI — Shimenawa in the Deep Woods',
+    point: EAST_HIGHLANDS.forestShrines[1],
+    range: 7.5,
+    story: 'Mossy stone steps lead beneath a towering sacred cedar bound with braided shimenawa straw rope and crisp white shide.',
+  },
 ];
 
 export const PHOTO_SUBJECTS = [
@@ -118,6 +134,9 @@ export const PHOTO_SUBJECTS = [
   { id: 'castle', name: 'Highmere Castle', point: RIDGE_CASTLE, maxDist: 280, check: () => true },
   { id: 'shrine', name: 'Willow Shrine', point: SHRINE, maxDist: 160, check: () => true },
   { id: 'island', name: 'Heron Isle', point: ISLAND, maxDist: 190, check: () => true },
+  { id: 'kyotobridges', name: 'Kyoto Highland River & Bridges', point: EAST_HIGHLANDS.bridges[1], maxDist: 240, check: () => true },
+  { id: 'farmlands', name: 'Kiri Golden Rice Paddies', point: { x: 795, z: 316 }, maxDist: 260, check: () => true },
+  { id: 'rivertorii', name: 'Sacred River Torii', point: EAST_HIGHLANDS.riverTorii, maxDist: 260, check: () => true },
   { id: 'bicycle', name: 'Lakeside Bicycle', point: BIKE_DOCK, maxDist: 140, check: () => true },
   { id: 'ducks', name: 'Lake Duck Family', point: shorePoint(1.81, -13), maxDist: 95, check: () => true },
   { id: 'sunset', name: 'Golden Hour Reflection', point: { x: 0, z: 0 }, maxDist: 650, check: (now) => now.dusk > 0.25 },
@@ -161,6 +180,13 @@ export function ensureTownBikes(life, world = null, blockedFn = null, random = M
   if (!Array.isArray(life.bikes)) life.bikes = [];
   if (!life.bikes.length) life.bikes.push(createTownBike());
   if (world && blockedFn && !life.bikesSeeded && life.bikes.length < TOWN_BIKE_COUNT) {
+    for (const sp of EAST_HIGHLANDS.bikeSpawns) {
+      if (life.bikes.length >= TOWN_BIKE_COUNT) break;
+      if (!blockedFn(sp, world, 0.72, true)) {
+        const idx = life.bikes.length;
+        life.bikes.push(createTownBike(sp.x, sp.z, sp.yaw, BIKE_COLORS[idx % BIKE_COLORS.length], `bike-${idx}`));
+      }
+    }
     const candidates = [];
     for (const path of [RING_ROAD, ...TERRACE_ROADS, ...HILL_ROADS, FOREST_PATH, GRID_ROAD]) {
       for (let i = 1; i < path.length; i += 2) {
@@ -183,7 +209,7 @@ export function ensureTownBikes(life, world = null, blockedFn = null, random = M
     for (const minSep of [95, 50]) {
       for (const c of candidates) {
         if (life.bikes.length >= TOWN_BIKE_COUNT) break;
-        if (Math.abs(c.x) > BOUNDARY - 12 || Math.abs(c.z) > BOUNDARY - 12) continue;
+        if (!EAST_HIGHLANDS.inBounds(c.x, c.z, 12)) continue;
         if (shoreDistance(c.x, c.z) <= 6.5 || dockFloor(c.x, c.z) !== null) continue;
         if (distance(c, SPAWN) < 9 || distance(c, BOATHOUSE) < 8) continue;
         if (BUILDINGS.some(b => distance(c, b) < 8.5)) continue;
@@ -471,6 +497,10 @@ export function townInteraction(game, now, world, blockedFn = null) {
   }
   if (dockFloor(p.x, p.z) !== null && distance(p, TOWN_PLACES.pier) < 2.5) {
     return { type: 'town-fish', atIsland: false, label: 'Cast fishing line from the wooden pier' };
+  }
+  const highlandDeck = EAST_HIGHLANDS.fishingDecks.find(dk => Math.abs(p.x - dk.x) <= dk.w / 2 + .6 && Math.abs(p.z - dk.z) <= dk.d / 2 + .6);
+  if (highlandDeck) {
+    return { type: 'town-fish', atIsland: true, label: `Cast fishing line from ${highlandDeck.name}` };
   }
 
   // 9. Talk to nearby resident

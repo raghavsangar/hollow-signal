@@ -1,7 +1,7 @@
 import { NavigationGrid, SpatialIndex } from '../../2/src/navigation.js';
 import { BOAT_DECK, aboard, boatAction, createBoat, dockFloor, dockWalkBlocked, driveBoat, useBoat } from './boat.js';
 import { MAP_SIZE, BOUNDARY, WATER_LEVEL, LIGHTHOUSE, KEEPER, BINOCULAR_PICKUP, SPAWN, FIRE, FIRST_SIGHTING, GRID, GRID_GATE, SWITCH, KEY, ISLAND,
-  BUILDINGS, WATERFRONT_PROPS, LANTERN_MARKET, RIDGE_CASTLE, EAST_CAMPUS, HIGH_SCHOOL, EAST_STREAM, SAKURA_HOUSE, YOKOCHO_MARKET, PINE_SHRINE, CHAPEL_STAIRS, RURAL_SITES,
+  BUILDINGS, WATERFRONT_PROPS, LANTERN_MARKET, RIDGE_CASTLE, EAST_CAMPUS, EAST_HIGHLANDS, HIGH_SCHOOL, EAST_STREAM, SAKURA_HOUSE, YOKOCHO_MARKET, PINE_SHRINE, CHAPEL_STAIRS, RURAL_SITES,
   CAR_SPAWNS, ENTRANCE_PATHS, streetLampSites, roadGrade, RING_ROAD, TERRACE_ROADS, HILL_ROADS, FOREST_PATH, GRID_ROAD, TOWER_APPROACH, ROADS, TRAILS, heightAt, rawHeight, walkHeightAt as terrainWalkHeight, shoreDistance,
   shorePoint, localPoint, randomGenerator, clamp, distance, segmentDistance, pathDistance } from './geography.js';
 import { TOWER_PATH, TOWER_TRAVEL, TOWER_DECK, ROOM_WALLS, ROOM_DOOR, LOOKOUT,
@@ -33,6 +33,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 export function lakeBlocked(p, radius = 0) {
   const dock = dockWalkBlocked(p, radius);
   if (dock !== null) return dock;
+  if (EAST_HIGHLANDS.waterway(p)) return true;
   if (distance(p, ISLAND) < ISLAND.radius - 1.1 - radius && rawHeight(p.x, p.z) > WATER_LEVEL + 0.35) return false;
   return shoreDistance(p.x, p.z) < 3.5 + radius;
 }
@@ -192,7 +193,7 @@ export function createWorldData() {
   for(const [x,z,w,d]of[[-5.5,0,.4,14],[5.5,0,.4,14],[0,-7,11,.4],[-3.4,7,4.2,.4],[3.4,7,4.2,.4]])
     obstacles.push(box(church.x+x,church.z+z,w,d,7,cy,'chapel-wall'));
   for(const x of [-5.9,5.9])obstacles.push({x:church.x+x,z:church.z+3,radius:2.05,height:14,y:cy,type:'circle',solid:true,kind:'chapel-tower'});
-  obstacles.push(...RIDGE_CASTLE.solids,...EAST_CAMPUS.solids);
+  obstacles.push(...RIDGE_CASTLE.solids,...EAST_CAMPUS.solids,...EAST_HIGHLANDS.solids);
   const hall=RIDGE_CASTLE.hall;
   visibilityObstacles.push(box(hall.x,hall.z,hall.w,hall.d,hall.h-5,RIDGE_CASTLE.level+5,'upper-building'));
   for (let i = 0,grown=0; i < 48000 && grown < 7600; i++) {
@@ -208,6 +209,7 @@ export function createWorldData() {
       || distance(p,SHRINE)<35 || distance(p,WORKSHOP)<13
       || distance(p,YOKOCHO_MARKET.templeTop)<16 || distance(p,YOKOCHO_MARKET.center)<20
       || distance(p,PINE_SHRINE.sanctuary)<14 || pathDistance(p, [...PINE_SHRINE.paths, PINE_SHRINE.topPath, SAKURA_HOUSE.stepPath])<5.5
+      || pathDistance(p, [EAST_HIGHLANDS.passRoad])<6.5
       ||moonLane
       || BUILDINGS.some((b) => distance(p, b) < 15)) continue;
     const tree = { ...p, y:heightAt(p.x,p.z), radius: .38 + random() * .43,
@@ -379,7 +381,7 @@ function carIntersects(p,car,radius) {
   return segmentDistance(p,carPoint(car,0,-1.25),carPoint(car,0,1.25))<1.1+radius;
 }
 export function blocked(p, world, radius = 0.34, gateOpen = world.gateOpen || false, ignoreCar = world.driving) {
-  if (Math.abs(p.x) > BOUNDARY || Math.abs(p.z) > BOUNDARY || lakeBlocked(p, radius)) return true;
+  if (!EAST_HIGHLANDS.inBounds(p.x, p.z, radius) || lakeBlocked(p, radius)) return true;
   if (!world.skipTownFixtures && townFixtureBlocked(p, radius)) return true;
   if (!gateOpen && intersects(p, world.gate, radius)) return true;
   if(world.workshopDoor&&!world.workshopOpen&&intersects(p,world.workshopDoor,radius))return true;

@@ -1,5 +1,6 @@
 import { createRidge } from './ridge.js';
 import { createEastCampus } from './east-campus.js';
+import { createEastHighlands } from './east-highlands.js';
 
 export const MAP_SIZE = 1200, BOUNDARY = 598, WATER_LEVEL = 0, TERRAIN_SIZE = 1240, TERRAIN_STEP = 2;
 export const LAKE_STRETCH = .95;
@@ -270,8 +271,8 @@ export const BUILDINGS = (() => {
     const choice=choices[0];
     Object.assign(b,{turn:choice.turn,w:choice.w,d:choice.d,frontRoad:choice.p});
   }
-  // Closed infill lots cleared for the western shrine stair, Komorebi temple ascent and east cascade stream.
-  return buildings.filter(b=>!['block-2-57','block-1-43','block-2-43','block-0-7','block-1-7','block-2-7'].includes(b.id));
+  // Closed infill lots cleared for western shrine stair, Komorebi temple, east cascade stream & highland pass.
+  return buildings.filter(b=>!['block-2-57','block-1-43','block-2-43','block-0-7','block-1-7','block-2-7','block-2-5'].includes(b.id));
 })();
 export const HIDDEN_HOUSE={...BUILDINGS.find(b=>b.open&&!b.shop&&b.tier===1&&b.x<0&&b.z>0),address:'17 WILLOW LANE'};
 export const HOLY_WATER=localPoint(HIDDEN_HOUSE,1.5,-1.8);
@@ -293,6 +294,7 @@ export function rawHeight(x,z) {
 const gradeCells=new Map();
 export const RIDGE_CASTLE=createRidge(shorePoint,rawHeight);
 export const EAST_CAMPUS=createEastCampus(shorePoint,rawHeight);
+export const EAST_HIGHLANDS=createEastHighlands(shorePoint,rawHeight);
 export const HIGH_SCHOOL=EAST_CAMPUS.school;
 export const EAST_STREAM=EAST_CAMPUS.eastStream;
 export const SAKURA_HOUSE=EAST_CAMPUS.sakuraHouse;
@@ -414,7 +416,16 @@ export function roadGrade(x,z) {
     else{sum+=y*weight;total+=weight;influence=Math.max(influence,blend);}
   }
   const stairY=stairTotal?stairSum/stairTotal:rawHeight(x,z);
-  return {y:total?lerp(stairY,sum/total,influence):stairY,influence:Math.max(influence,stairInfluence),distance:roadDistance};
+  let y=total?lerp(stairY,sum/total,influence):stairY,inf=Math.max(influence,stairInfluence);
+  if(x>465){
+    const er=EAST_HIGHLANDS.roadGrade(x,z);
+    if(er.distance<roadDistance){roadDistance=er.distance;}
+    if(er.distance<9.5){
+      const ew=1-smooth(Math.max(0,er.distance-4.2)/5.3);
+      y=lerp(y,er.y,ew);inf=Math.max(inf,ew);
+    }
+  }
+  return {y,influence:inf,distance:roadDistance};
 }
 function gradedHeight(x,z) {
   const grade=roadGrade(x,z);return lerp(rawHeight(x,z),grade.y,grade.influence);
@@ -505,7 +516,7 @@ function baseHeight(x,z) {
   if(topDist<15)value=lerp(value,yk.templeTop.y,(1-smooth(Math.max(0,topDist-9)/6))*smooth((grade.distance-5.4)/1.6));
   const pineDist=distance({x,z},PINE_SHRINE.sanctuary);
   if(pineDist<14)value=lerp(value,PINE_SHRINE.sanctuary.y,(1-smooth(Math.max(0,pineDist-8)/6))*smooth((grade.distance-5.4)/1.6));
-  return EAST_CAMPUS.terrain(x,z,RIDGE_CASTLE.terrain(x,z,value,grade.distance),grade.distance);
+  return EAST_HIGHLANDS.terrain(x,z,EAST_CAMPUS.terrain(x,z,RIDGE_CASTLE.terrain(x,z,value,grade.distance),grade.distance),grade.distance);
 }
 export const CAR_SPAWNS=[
   [1.84,93],[1.35,35],[.75,35],[.15,35],[-.25,93],[-.9,93],[-1.3,147],
@@ -666,7 +677,7 @@ export function walkHeightAt(x,z){
   }
   if(Math.abs(x-RIDGE_CASTLE.x)<68&&Math.abs(z-RIDGE_CASTLE.z)<85)
     y=Math.max(y,RIDGE_CASTLE.deckHeight(x,z));
-  return Math.max(y,EAST_CAMPUS.deckHeight(x,z));
+  return Math.max(y,EAST_CAMPUS.deckHeight(x,z),EAST_HIGHLANDS.deckHeight(x,z));
 }
 export const SHRINE_TORII=[SHRINE_APPROACH[2],SHRINE_APPROACH[6],SHRINE_APPROACH[10],SHRINE_ENTRY]
   .map(p=>({...p,y:walkHeightAt(p.x,p.z),yaw:Math.atan2(SHRINE_ENTRY.x-SHRINE_APPROACH[0].x,SHRINE_ENTRY.z-SHRINE_APPROACH[0].z)}));
@@ -684,6 +695,7 @@ export function streetLampSites(){
       pathDistance(p,ROADS)>5.8&&pathDistance(p,[FOREST_PATH,GRID_ROAD])>4&&
       ENTRANCE_PATHS.every(a=>pathDistance(p,[a.path])>a.width/2+1.4)&&
       pathDistance(p,[SAKURA_HOUSE.stepPath])>2.6&&
+      pathDistance(p,[EAST_HIGHLANDS.passRoad])>5.0&&
       VALLEY_STAIRS.every(s=>pathDistance(p,[s.path])>s.width/2+1.5)&&
       VALLEY_LANDINGS.every(l=>distance(p,l)>Math.max(...l.outline.map(q=>distance(q,l)))+1)&&
       (Math.abs(HIGH_SCHOOL.local(p.x,p.z)[0])>=26||Math.abs(HIGH_SCHOOL.local(p.x,p.z)[1])>=24)&&

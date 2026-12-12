@@ -7,7 +7,7 @@ import { createWorldData, createGame, createTownGame, saveGame, updateGame, inte
   toggleBinoculars, changeZoom, toggleDrivingView, drivingCamera, clamp, shorePoint, LIGHTHOUSE, FIRE, ISLAND,
   GRID, BUILDINGS, ROADS, FOREST_PATH, GRID_ROAD, GRID_APPROACH, PROMENADE, MAP_SIZE, STAIR_PATHS, heightAt, ghostCanSee, aimsAt, lineOfSight } from './core.js';
 import { isValidSave,sideObjectives,throwFlare,documentText,POOL_INSCRIPTION,SHRINE_APPROACH,WORKSHOP_APPROACH,
-  GARGOYLES,MOON_YAW,WORKSHOP,LANTERN_MARKET,PINE_SHRINE,RIDGE_CASTLE,HIGH_SCHOOL,EAST_STREAM,SAKURA_HOUSE,YOKOCHO_MARKET,trapReserve } from './core.js';
+  GARGOYLES,MOON_YAW,WORKSHOP,LANTERN_MARKET,PINE_SHRINE,RIDGE_CASTLE,EAST_HIGHLANDS,HIGH_SCHOOL,EAST_STREAM,SAKURA_HOUSE,YOKOCHO_MARKET,trapReserve } from './core.js';
 import { SEASONS, TOWN_SAVE_KEY, WEATHERS, formatClock, isValidTownSave, setTownPreset, townNow, townPeriodLabel } from './town-life.js';
 import { DISCOVERIES, PHOTO_SUBJECTS, ensureTownBikes, snapPhoto } from './town-activities.js';
 import { TOWN_PLACES } from './residents.js';
@@ -477,37 +477,57 @@ function showEnding(won){
 }
 const map=$('map').getContext('2d'),background=document.createElement('canvas');
 background.width=background.height=420;
-function mapPoint(p){return{x:12+(p.x+MAP_SIZE/2)/MAP_SIZE*396,y:12+(p.z+MAP_SIZE/2)/MAP_SIZE*396};}
+function mapPoint(p){
+  const scale=396/1750;
+  return {x:12+(p.x+600)*scale,y:210+p.z*scale};
+}
 function drawPath(ctx,path,color,width=1){
   ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();
   path.forEach((p,i)=>{const a=mapPoint(p);if(!i)ctx.moveTo(a.x,a.y);else ctx.lineTo(a.x,a.y);});ctx.stroke();
 }
 function createMap(){
   const ctx=background.getContext('2d');ctx.fillStyle='#0a1a1e';ctx.fillRect(0,0,420,420);
+  const mScale=396/1750;
   for(let offset=45;offset<265;offset+=35)drawPath(ctx,Array.from({length:97},(_,i)=>shorePoint(i/96*Math.PI*2,offset)),'#809b761b');
   ctx.beginPath();for(let i=0;i<=128;i++){const p=mapPoint(shorePoint(i/128*Math.PI*2));if(!i)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);}
   ctx.closePath();ctx.fillStyle='#325660';ctx.fill();
-  const isle=mapPoint(ISLAND);ctx.beginPath();ctx.arc(isle.x,isle.y,ISLAND.radius/MAP_SIZE*396,0,Math.PI*2);ctx.fillStyle='#6c855d';ctx.fill();
-  ctx.fillStyle='#7fa0a4';ctx.font='10px monospace';ctx.textAlign='center';ctx.fillText('STILLWATER',210,205);ctx.fillText('LAKE',210,221);
-  for(const road of ROADS)drawPath(ctx,road,'#c7c7a580',2);
+  const isle=mapPoint(ISLAND);ctx.beginPath();ctx.arc(isle.x,isle.y,ISLAND.radius*mScale,0,Math.PI*2);ctx.fillStyle='#6c855d';ctx.fill();
+  const slbl=mapPoint({x:0,z:-10});ctx.fillStyle='#7fa0a4';ctx.font='9px monospace';ctx.textAlign='center';ctx.fillText('STILLWATER',slbl.x,slbl.y);ctx.fillText('LAKE',slbl.x,slbl.y+12);
+  // East Highlands biome zones (Dense North Forest & Golden Farmlands)
+  const fb=EAST_HIGHLANDS.forestBox,f0=mapPoint({x:fb.x0,z:fb.z0}),f1=mapPoint({x:fb.x1,z:fb.z1});
+  ctx.fillStyle='#193424';ctx.fillRect(f0.x,f0.y,f1.x-f0.x,f1.y-f0.y);
+  for(const fp of EAST_HIGHLANDS.farmlands){
+    const p0=mapPoint({x:fp.x-fp.w/2,z:fp.z-fp.d/2}),p1=mapPoint({x:fp.x+fp.w/2,z:fp.z+fp.d/2});
+    ctx.fillStyle='#7d6f2966';ctx.fillRect(p0.x,p0.y,p1.x-p0.x,p1.y-p0.y);
+  }
+  for(const road of ROADS)drawPath(ctx,road,'#c7c7a580',1.6);
+  for(const road of EAST_HIGHLANDS.roads)drawPath(ctx,road,'#d9cf9ec0',1.6);
+  for(const fp of EAST_HIGHLANDS.forestPaths)drawPath(ctx,fp,'#a8a17d99',1.2);
   for(const stair of STAIR_PATHS)drawPath(ctx,stair,'#bba67c99');
-  drawPath(ctx,GRID_APPROACH,'#bba67c99',1.5);
-  drawPath(ctx,SHRINE_APPROACH,'#bba67c99',1.5);
-  for(const path of YOKOCHO_MARKET.paths)drawPath(ctx,path,'#e7ab77cc',2);
-  for(const path of PINE_SHRINE.paths)drawPath(ctx,path,'#c2b68fcc',1.8);
-  drawPath(ctx,PINE_SHRINE.topPath,'#c2b68fcc',1.8);
-  for(const trail of [FOREST_PATH,GRID_ROAD])drawPath(ctx,trail,'#bba67c99',1.5);
-  drawPath(ctx,RIDGE_CASTLE.stream,'#74acb9',1.7);
-  drawPath(ctx,RIDGE_CASTLE.trail,'#ceb38d',2);
-  drawPath(ctx,EAST_STREAM.points,'#74acb9',1.8);
-  drawPath(ctx,SAKURA_HOUSE.stepPath,'#e6b6c2cc',1.5);
-  drawPath(ctx,HIGH_SCHOOL.entryPath,'#d4ccb8cc',1.8);
-  const crag=mapPoint(RIDGE_CASTLE);ctx.fillStyle='#eee2bb';ctx.font='bold 10px monospace';ctx.textAlign='left';
-  ctx.fillRect(crag.x-2,crag.y-2,5,5);ctx.fillText(RIDGE_CASTLE.name.toUpperCase(),crag.x+5,crag.y-4);
+  drawPath(ctx,GRID_APPROACH,'#bba67c99',1.2);
+  drawPath(ctx,SHRINE_APPROACH,'#bba67c99',1.2);
+  for(const path of YOKOCHO_MARKET.paths)drawPath(ctx,path,'#e7ab77cc',1.5);
+  for(const path of PINE_SHRINE.paths)drawPath(ctx,path,'#c2b68fcc',1.3);
+  drawPath(ctx,PINE_SHRINE.topPath,'#c2b68fcc',1.3);
+  for(const trail of [FOREST_PATH,GRID_ROAD])drawPath(ctx,trail,'#bba67c99',1.2);
+  drawPath(ctx,RIDGE_CASTLE.stream,'#74acb9',1.4);
+  drawPath(ctx,RIDGE_CASTLE.trail,'#ceb38d',1.5);
+  drawPath(ctx,EAST_STREAM.points,'#74acb9',1.5);
+  drawPath(ctx,EAST_HIGHLANDS.riverPts,'#56a7ba',2.5);
+  drawPath(ctx,SAKURA_HOUSE.stepPath,'#e6b6c2cc',1.2);
+  drawPath(ctx,HIGH_SCHOOL.entryPath,'#d4ccb8cc',1.4);
+  for(const b of EAST_HIGHLANDS.bridges){const p=mapPoint(b);ctx.fillStyle='#e8a878';ctx.fillRect(p.x-2,p.y-3,4,6);}
+  for(const h of EAST_HIGHLANDS.houses){const p=mapPoint(h);ctx.fillStyle=h.open?'#e2c694':'#787e75';ctx.fillRect(p.x-1.5,p.y-1.5,3,3);}
+  const crag=mapPoint(RIDGE_CASTLE);ctx.fillStyle='#eee2bb';ctx.font='bold 9px monospace';ctx.textAlign='left';
+  ctx.fillRect(crag.x-2,crag.y-2,4,4);ctx.fillText(RIDGE_CASTLE.name.toUpperCase(),crag.x+5,crag.y-3);
   const hsp=mapPoint(HIGH_SCHOOL);ctx.fillStyle='#d4ccb8';
-  ctx.fillRect(hsp.x-6,hsp.y-5,12,10);ctx.fillText('HIGH SCHOOL',hsp.x+8,hsp.y+3);
+  ctx.fillRect(hsp.x-4,hsp.y-3,8,6);ctx.fillText('HIGH SCHOOL',hsp.x+6,hsp.y+3);
   const shp=mapPoint(SAKURA_HOUSE);ctx.fillStyle='#f5b8c8';
-  ctx.fillRect(shp.x-2,shp.y-2,5,5);ctx.fillText('SAKURA VILLA & WATERFALL',shp.x+6,shp.y+3);
+  ctx.fillRect(shp.x-2,shp.y-2,4,4);ctx.fillText('SAKURA VILLA',shp.x+5,shp.y+3);
+  const khp=mapPoint({x:765,z:125});ctx.fillStyle='#f5dcb0';ctx.textAlign='center';
+  ctx.fillText('KIRI HIGHLANDS (KYOTO)',khp.x,khp.y);
+  const fmp=mapPoint({x:795,z:375});ctx.fillStyle='#ebcf68';ctx.fillText('FARMLANDS',fmp.x,fmp.y);
+  const sfp=mapPoint({x:785,z:-50});ctx.fillStyle='#96c89a';ctx.fillText('SACRED FOREST',sfp.x,sfp.y);
   ctx.textAlign='center';
   drawPath(ctx,PROMENADE,'#789b9160');
   ctx.save();

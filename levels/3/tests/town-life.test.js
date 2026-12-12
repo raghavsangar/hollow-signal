@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ALL_DOCKS, BOAT_DOCKS, ISLAND, ISLAND_DOCK, PINE_SHRINE, YOKOCHO_MARKET, CHAPEL_STAIRS, RURAL_SITES,
-  HIGH_SCHOOL, EAST_STREAM, SAKURA_HOUSE, PROMENADE,
+  EAST_HIGHLANDS, HIGH_SCHOOL, EAST_STREAM, SAKURA_HOUSE, PROMENADE,
   aboard, blocked, boatBlocked, boatPoint, clamp, createTownGame, createWorldData, distance, drivingCamera,
-  floorHeight, interact, interaction, isValidSave, lakeBlocked, mooringFor, playerEye, saveGame,
+  floorHeight, interact, interaction, isValidSave, lakeBlocked, mooringFor, playerEye, roadGrade, saveGame,
   toggleBinoculars, toggleDrivingView, updateGame, walkHeightAt,
 } from '../src/core.js';
 import { TOWN_PLACES, residentsAt, shopOpen } from '../src/residents.js';
@@ -254,4 +254,58 @@ test('High School, East Waterfall, Sakura House, and lakeside promenade are trav
     const h = walkHeightAt(p.x, p.z);
     assert.ok(h > 7.4 && h < 8.4, `unexpected promenade drop/slant at idx ${i} (a=${a.toFixed(2)}): ${h}`);
   }
+});
+
+test('East Highlands township, Kyoto houses, 3 river bridges, fishing decks, farmland biking, and sacred forest shrines work cleanly', () => {
+  const eh = EAST_HIGHLANDS;
+  const walkSeg = (walker, pts) => {
+    for (const p of pts) {
+      let n = 0;
+      while (distance(walker.player, p) > 0.10 && n++ < 2600) {
+        walker.player.yaw = Math.atan2(walker.player.x - p.x, walker.player.z - p.z);
+        tick(walker, 0.05, { forward: Math.min(1, distance(walker.player, p) / 0.16) });
+      }
+      assert.ok(n < 2600, `highland walk blocked near (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
+    }
+  };
+  // 1) Climb East Highland Pass from Stillwater TERRACE_ROADS[2] up to Kyoto township & across all 3 bridges
+  const walker = createTownGame();
+  Object.assign(walker.player, eh.passRoad[0]);
+  walkSeg(walker, eh.passRoad.slice(1));
+  for (const b of eh.bridges) {
+    walkSeg(walker, [
+      { x: b.x, z: 152 }, { x: b.x, z: b.z - b.len / 2 }, { x: b.x, z: b.z },
+      { x: b.x, z: b.z + b.len / 2 }, { x: b.x, z: 212 }, { x: b.x, z: b.z }, { x: b.x, z: 152 },
+    ]);
+    assert.ok(walkHeightAt(b.x, b.z) > eh.level + 1.0, `${b.name} center must arch above street level`);
+    assert.equal(blocked({ x: b.x + b.width / 2 - 0.14, z: b.z }, world), true, `${b.name} rail must block edge`);
+  }
+  assert.equal(blocked({ x: 730, z: 181 }, world), true, 'highland river water must be blocked on foot');
+
+  // 2) Walk onto all 3 fishing decks and verify fish prompt works (collecting highland discovery if present)
+  for (const dk of eh.fishingDecks) {
+    Object.assign(walker.player, { x: dk.x, z: dk.bankZ });
+    walkSeg(walker, [{ x: dk.x, z: dk.z }]);
+    let act = interaction(walker, world);
+    if (act?.type === 'town-discovery') {
+      assert.ok(interact(walker, world));
+      act = interaction(walker, world);
+    }
+    assert.equal(act?.type, 'town-fish', `${dk.name} should allow fishing`);
+  }
+
+  // 3) Farmland biking road stays smoothly paved & clear for cycling across golden rice paddies
+  const cyclist = createTownGame();
+  Object.assign(cyclist.player, { x: 640, z: 316, yaw: -Math.PI / 2 });
+  cyclist.life.cycling = true;
+  Object.assign(cyclist.life.bike, { x: 640, z: 316, yaw: -Math.PI / 2, speed: 0 });
+  tick(cyclist, 22, { forward: 1, sprint: 1 });
+  assert.ok(cyclist.player.x > 840, `highland farmland bike stalled at x=${cyclist.player.x.toFixed(1)}`);
+  assert.ok(roadGrade(795, 316).distance < 1.0);
+
+  // 4) Dense North Forest paths reach all 3 Ancient Shimenawa Shrines
+  assert.ok(eh.forestTrees.length >= 400);
+  const fWalker = createTownGame();
+  Object.assign(fWalker.player, eh.forestPaths[0][0]);
+  for (const fp of eh.forestPaths) walkSeg(fWalker, fp.slice(1));
 });
