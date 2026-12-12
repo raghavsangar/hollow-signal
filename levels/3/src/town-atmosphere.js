@@ -497,7 +497,7 @@ function makeSeasons(parent, scene, random) {
     });
     finish(prints, tracks.length);
   }
-  return { update, reset };
+  return { update, reset, skins, woods };
 }
 
 export function buildTownAtmosphere({ scene, camera, sky, moon, moonGlow, moonlight, hemisphere, lake, materials, glowMap,
@@ -619,11 +619,40 @@ export function buildTownAtmosphere({ scene, camera, sky, moon, moonGlow, moonli
         town.show = createFireworkShow(town.root, glowMap); town.show.group.name = 'town-festival-fireworks';
         town.show.light.removeFromParent();
       }
+      town.show.group.visible = true;
       const age = t % FESTIVAL_PERIOD;
       town.show.update({ elapsed: age, flare: { state: age < 12 ? 'burning' : 'spent', x: FESTIVAL_SITE.x,
         y: WATER_LEVEL, z: FESTIVAL_SITE.z, burstAt: 0 } });
     } else if (town.show) town.show.group.visible = false;
   }
   updateTownAtmo.mix = wState;
+  updateTownAtmo.prewarm = (renderer, cam, renderWarm = null) => {
+    if (!town) town = build();
+    if (!town.show) {
+      town.show = createFireworkShow(town.root, glowMap);
+      town.show.group.name = 'town-festival-fireworks';
+      town.show.light.removeFromParent();
+    }
+    const prevSky = sky.material, prevFog = scene.fog, prevBg = scene.background;
+    const prevMoon = moon.visible, prevGlow = moonGlow.visible;
+    const names = ['town-airborne-weather', 'town-morning-mist', 'town-rain-ripples', 'town-lake-wakes',
+      'town-snowy-rooflines', 'town-shore-ice', 'town-spring-blossoms', 'town-snow-footprints'];
+    const vis = names.map(n => { const m = town.root.getObjectByName(n); return [m, m?.visible, m?.count]; });
+    sky.material = town.sky; scene.fog = town.fog; scene.background = town.fog.color;
+    moon.visible = moonGlow.visible = false;
+    scene.add(town.root);
+    town.show.group.visible = true;
+    for (const [m] of vis) if (m) { m.visible = true; if ('count' in m && m.count === 0) m.count = 1; }
+    town.seasons.skins(true);
+    town.seasons.woods({ season: 'summer', weather: 'windy' }, 0, true);
+    if (renderWarm) renderWarm(town.root); else renderer.compile(scene, cam);
+    town.seasons.reset();
+    if (renderWarm) renderWarm(town.root); else renderer.compile(scene, cam);
+    town.show.group.visible = false;
+    for (const [m, v, c] of vis) if (m) { m.visible = !!v; if ('count' in m) m.count = c; }
+    town.root.removeFromParent();
+    sky.material = prevSky; scene.fog = prevFog; scene.background = prevBg;
+    moon.visible = prevMoon; moonGlow.visible = prevGlow;
+  };
   return updateTownAtmo;
 }

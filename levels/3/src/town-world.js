@@ -144,6 +144,10 @@ export function buildTownWorld(scene, camera, materials, glowMap) {
     rod(bikeGroup, [0, 0.34, 0.10], [0, 0.78, 0.16], 0.024, paint);
     rod(bikeGroup, [0, 0.34, 0.10], [0, 1.02, -0.49], 0.024, paint);
     piece(bikeGroup, box, darkWood, 0, 0.86, 0.18, 0.18, 0.08, 0.26); // saddle
+    bikeGroup.remove(fork);
+    batch(bikeGroup);
+    batch(fork);
+    bikeGroup.add(fork);
     return { bikeGroup, fork, frontWheel, rearWheel, paint, color: hex };
   }
   const bikeInit = createTownBike();
@@ -249,7 +253,8 @@ export function buildTownWorld(scene, camera, materials, glowMap) {
         rig.bikeGroup.position.set(b.x, (fy + ry) * 0.5, b.z);
         rig.bikeGroup.rotation.set(Math.atan2(fy - ry, 1.12), b.yaw, b.steer * Math.min(1, Math.abs(b.speed) / 4) * 0.06, 'YXZ');
         rig.fork.rotation.y = b.steer * 0.45;
-        rig.frontWheel.rotation.x = rig.rearWheel.rotation.x = -b.wheelSpin;
+        if (rig.frontWheel) rig.frontWheel.rotation.x = -b.wheelSpin;
+        if (rig.rearWheel) rig.rearWheel.rotation.x = -b.wheelSpin;
       }
     }
 

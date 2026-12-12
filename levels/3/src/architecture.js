@@ -443,11 +443,14 @@ export function buildArchitecture(scene,data,materials,metal,warmWindows,whitePa
     color:0xd9ddb2,transparent:true,opacity:.025,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}),0,0,0);
   beaconBeam.visible=false;beaconBeam.castShadow=false;beaconBeam.name='restored-lighthouse-beam';
   scene.updateMatrixWorld(true);
-  const batches=new Map();
+  const batches=new Map(),posTmp=new THREE.Vector3();
+  for(const l of candleLights){l.getWorldPosition(posTmp);l.userData.wx=posTmp.x;l.userData.wy=posTmp.y;l.userData.wz=posTmp.z;}
+  for(const l of homeLights){l.getWorldPosition(posTmp);l.userData.wx=posTmp.x;l.userData.wy=posTmp.y;l.userData.wz=posTmp.z;}
+  for(const item of homeMirrors){item.mirror.getWorldPosition(posTmp);item.wx=posTmp.x;item.wy=posTmp.y;item.wz=posTmp.z;}
   for(const g of houseGroups){
     g.traverse(o=>{
       if(!o.isMesh||o.isInstancedMesh||o.userData.dynamic)return;
-      const key=`${Math.floor(g.position.x/450)},${Math.floor(g.position.z/450)},${o.material.uuid}`;
+      const key=`${Math.floor(g.position.x/800)},${Math.floor(g.position.z/800)},${o.material.uuid}`;
       if(!batches.has(key))batches.set(key,{material:o.material,geometries:[],objects:[]});
       const batch=batches.get(key);batch.geometries.push(o.geometry.clone().applyMatrix4(o.matrixWorld));batch.objects.push(o);
     });
@@ -458,23 +461,36 @@ export function buildArchitecture(scene,data,materials,metal,warmWindows,whitePa
     const merged=mesh(scene,geometry,material,0,0,0);merged.name='urban-block-batch';
     objects.forEach(o=>o.removeFromParent());
   }
-  const position=new THREE.Vector3();
   function animateArchitecture(t,camera,power=0){
+    const cx=camera.position.x,cy=camera.position.y,cz=camera.position.z;
     candles.forEach((flame,i)=>{flame.scale.y=.12+Math.sin(t*11+i)*.025;flame.rotation.z=Math.sin(t*7+i)*.15;});
-    candleLights.forEach((light,i)=>{
-      light.visible=light.getWorldPosition(position).distanceTo(camera.position)<18;
-      light.intensity=8+Math.sin(t*9+i)*1.2+Math.sin(t*17)*.6;
-    });
-    homeLights.forEach(light=>{
-      light.visible=power>0&&light.getWorldPosition(position).distanceTo(camera.position)<18;
-      light.intensity=50*power;
-    });
-    let active=null,nearest=18;
+    let nearCandle=null,nearCandleD2=144;
+    for(const light of candleLights){
+      const dx=light.userData.wx-cx,dy=light.userData.wy-cy,dz=light.userData.wz-cz,d2=dx*dx+dy*dy+dz*dz;
+      const towerRoom=light.userData.wy>30&&cy>30&&d2<324;
+      if(towerRoom){light.visible=true;continue;}
+      light.visible=false;
+      if(d2<nearCandleD2){nearCandleD2=d2;nearCandle=light;}
+    }
+    if(nearCandle)nearCandle.visible=true;
+    for(let i=0;i<candleLights.length;i++){
+      if(candleLights[i].visible)candleLights[i].intensity=8+Math.sin(t*9+i)*1.2+Math.sin(t*17)*.6;
+    }
+    let nearHome=null,nearHomeD2=196;
+    for(const light of homeLights){
+      const dx=light.userData.wx-cx,dy=light.userData.wy-cy,dz=light.userData.wz-cz,d2=dx*dx+dy*dy+dz*dz;
+      const towerRoom=light.userData.wy>30&&cy>30&&d2<324;
+      if(power>0&&towerRoom){light.visible=true;light.intensity=50*power;continue;}
+      light.visible=false;
+      if(power>0&&d2<nearHomeD2){nearHomeD2=d2;nearHome=light;}
+    }
+    if(nearHome){nearHome.visible=true;nearHome.intensity=50*power;}
+    let active=null,nearest=324;
     for(const item of homeMirrors){
-      const d=item.mirror.getWorldPosition(position).distanceTo(camera.position);
-      if(d<nearest){active=item;nearest=d;}
+      const dx=item.wx-cx,dy=item.wy-cy,dz=item.wz-cz,d2=dx*dx+dy*dy+dz*dz;
+      if(d2<nearest){active=item;nearest=d2;}
     }
     for(const item of homeMirrors){item.mirror.visible=item===active;item.fallback.visible=item!==active;}
   }
-  return {furnitureGroups,tower,lensMaterial,beaconSpot,beaconBeam,pickup,animateArchitecture};
+  return {furnitureGroups,tower,lensMaterial,beaconSpot,beaconBeam,pickup,animateArchitecture,candleLights,homeLights};
 }

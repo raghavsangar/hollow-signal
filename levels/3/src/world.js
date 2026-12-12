@@ -472,7 +472,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   }
   const normals = new THREE.DataTexture(normalData, 256, 256);
   normals.wrapS = normals.wrapT = THREE.RepeatWrapping; normals.needsUpdate = true;
-  const lake = new Water(lakeGeometry, { textureWidth: 384, textureHeight: 384, waterNormals: normals,
+  const lake = new Water(lakeGeometry, { textureWidth: 256, textureHeight: 256, waterNormals: normals,
     sunDirection: moonOffset.clone().normalize(), sunColor: 0xcee2ee, waterColor: 0x174340, distortionScale: .45, fog: true });
   lake.name = 'stillwater-lake'; lake.rotation.x = -Math.PI / 2; lake.position.y = WATER_LEVEL; scene.add(lake);
   lake.material.uniforms.size.value = 1.1;
@@ -487,7 +487,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
     const material = new THREE.MeshStandardMaterial({ map: signTexture(text, subtitle, color,undefined,w/h), roughness: 0.8 });
     const sign = mesh(parent, new THREE.PlaneGeometry(w, h), material, x, y, z); sign.castShadow = false; return sign;
   }
-  const {furnitureGroups,tower,lensMaterial,beaconSpot,beaconBeam,pickup,animateArchitecture}=buildArchitecture(scene,data,materials,metal,warmWindows,whitePaint);
+  const {furnitureGroups,tower,lensMaterial,beaconSpot,beaconBeam,pickup,animateArchitecture,candleLights,homeLights}=buildArchitecture(scene,data,materials,metal,warmWindows,whitePaint);
   const storyWorld=buildStoryWorld(scene,materials,metal,glowMap,normals,moonOffset,lensMaterial);
   const strobe=new THREE.PointLight(0xdbedff,0,1800,1);strobe.name='lighthouse-strobe';
   strobe.position.copy(beaconSpot.position);strobe.visible=false;scene.add(strobe);
@@ -500,6 +500,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   const ruralWorld=buildRuralWorld(scene,materials);
   const {streetLights,lampGroup,animateStreetLighting}=buildStreetLighting(scene,data.streetLamps,materials,glowMap,[...market.emitters,...ruralWorld.emitters]);
   const polesMesh=ruralWorld.root.getObjectByName('rural-utility-poles');
+  const forestBranches=[],forestShrubs=[];
   let reflectionTime=0,reflectionInterval=0,reflectionView='',previousView='',generation=0;
   function limitReflection(surface){
     const draw=surface.onBeforeRender,lastPos=new THREE.Vector3();let last=-Infinity,seen=-1;
@@ -510,16 +511,24 @@ export async function createScene(canvas, data, onProgress = () => {}) {
       draw.call(this,r,sc,cam);
     };
   }
-  const origLakeRender=lake.onBeforeRender,prevLights=[];
+  const origLakeRender=lake.onBeforeRender,prevLights=[],prevCandles=[],prevHomes=[];
   lake.onBeforeRender=function(r,sc,cam){
-    const prevLamps=lampGroup.visible,prevPoles=polesMesh?.visible;
+    const prevLamps=lampGroup.visible,prevPoles=polesMesh?.visible,prevGrid=gridGroup.visible;
     for(let i=0;i<streetLights.length;i++){prevLights[i]=streetLights[i].visible;streetLights[i].visible=false;}
-    lampGroup.visible=false;
+    for(let i=0;i<candleLights.length;i++){prevCandles[i]=candleLights[i].visible;candleLights[i].visible=false;}
+    for(let i=0;i<homeLights.length;i++){prevHomes[i]=homeLights[i].visible;homeLights[i].visible=false;}
+    for(let i=0;i<forestBranches.length;i++)forestBranches[i].visible=false;
+    for(let i=0;i<forestShrubs.length;i++)forestShrubs[i].visible=false;
+    lampGroup.visible=false;gridGroup.visible=false;
     if(polesMesh)polesMesh.visible=false;
     try{origLakeRender.call(this,r,sc,cam);}
     finally{
       for(let i=0;i<streetLights.length;i++)streetLights[i].visible=prevLights[i];
-      lampGroup.visible=prevLamps;
+      for(let i=0;i<candleLights.length;i++)candleLights[i].visible=prevCandles[i];
+      for(let i=0;i<homeLights.length;i++)homeLights[i].visible=prevHomes[i];
+      for(let i=0;i<forestBranches.length;i++)forestBranches[i].visible=true;
+      for(let i=0;i<forestShrubs.length;i++)forestShrubs[i].visible=true;
+      lampGroup.visible=prevLamps;gridGroup.visible=prevGrid;
       if(polesMesh)polesMesh.visible=prevPoles;
     }
   };
@@ -625,7 +634,10 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   mesh(leverPivot,cylinder,rust,0,.18,0,.04,.5,.04);
   mesh(leverPivot,box,metal,0,.45,0,.3,.14,.12);
   const indicatorMat=new THREE.MeshBasicMaterial({color:0x722f24});
-  mesh(gridGroup,new THREE.SphereGeometry(.065,8,6),indicatorMat,7.65,1.05,-4.96);
+  const indicator=mesh(gridGroup,new THREE.SphereGeometry(.065,8,6),indicatorMat,7.65,1.05,-4.96);
+  gridGroup.remove(gatePivot,leverPivot,indicator);
+  batch(gridGroup);
+  gridGroup.add(gatePivot,leverPivot,indicator);
   for(const [text,sub,x,z,turn] of [
     ['SOUTH QUAY','WATCHTOWER / OBSERVATION ROOM',LIGHTHOUSE.x+15,LIGHTHOUSE.z+12,0],
     ['NORTH RIDGE','FOREST ACCESS',FOREST_PATH[0].x+3,FOREST_PATH[0].z,0],
@@ -638,6 +650,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
     emissive:0x18251d,emissiveIntensity:.12});
   for(const map of [materials.bark.map,materials.bark.normalMap,materials.bark.roughnessMap])map.repeat.set(2,9);
   const boughGeometry=new THREE.PlaneGeometry(1,1);
+  const trunkGeo=new THREE.CylinderGeometry(.08,1,1,6),branchGeo=new THREE.CylinderGeometry(.08,1,1,4);
   for(let gx=0;gx<5;gx++)for(let gz=0;gz<5;gz++){
     const trees=data.trees.filter(t=>!t.autumn&&Math.floor((t.x+600)/240)===gx&&Math.floor((t.z+600)/240)===gz);
     const trunks=[],branches=[],boughs=[];
@@ -646,21 +659,23 @@ export async function createScene(canvas, data, onProgress = () => {}) {
       for(let i=0;i<12;i++)bottom=Math.min(bottom,heightAt(t.x+Math.cos(i*Math.PI/6)*t.radius,t.z+Math.sin(i*Math.PI/6)*t.radius));
       bottom-=2.2;const top=t.y+t.height;
       trunks.push({x:t.x,y:(bottom+top)/2,z:t.z,sx:t.radius,sy:top-bottom,sz:t.radius,ry:t.angle});
-      for(let tier=0;tier<6;tier++)for(let side=0;side<(t.dead?2:4);side++){
-        const a=t.angle+side*Math.PI*.5+tier*2.4,length=(1-tier*.13)*(6+t.radius*1.5);
+      const tiers=t.dead?[0,1,2,3]:[0,1.5,3,4.5],sides=t.dead?2:3;
+      for(const tier of tiers)for(let side=0;side<sides;side++){
+        const a=t.angle+side*(Math.PI*2/sides)+tier*2.4,length=(1-tier*.12)*(6.6+t.radius*1.5);
         const direction=new THREE.Vector3(Math.cos(a),-.17+tier*.065,Math.sin(a)).normalize();
         const right=new THREE.Vector3().crossVectors(direction,up).normalize();
         const normal=new THREE.Vector3().crossVectors(right,direction).normalize();
         const q=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right,direction,normal));
-        const base=t.y+t.height*(.25+tier*.12),span=t.dead?length*.5:length*.8;
-        if(t.dead||tier<2)branches.push({x:t.x+direction.x*span/2,y:base+direction.y*span/2,z:t.z+direction.z*span/2,
+        const base=t.y+t.height*(.25+tier*.12),span=t.dead?length*.5:length*.75;
+        if(t.dead||tier===0)branches.push({x:t.x+direction.x*span/2,y:base+direction.y*span/2,z:t.z+direction.z*span/2,
           sx:.035+(8-tier)*.008,sy:span,sz:.065,q});
         if(!t.dead)boughs.push({x:t.x+direction.x*length/2,y:base+direction.y*length/2,z:t.z+direction.z*length/2,
-          sx:length,sy:length*1.3,sz:length,q:q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(up,(random()-.5)*1.8))});
+          sx:length*1.16,sy:length*1.38,sz:length,q:q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(up,(random()-.5)*1.8))});
       }
     }
-    const trunk=instances(scene,new THREE.CylinderGeometry(.08,1,1,8),materials.bark,trunks);if(trunk)trunk.name='town-forest-trunks';
-    instances(scene,new THREE.CylinderGeometry(.08,1,1,5),materials.bark,branches,false);
+    const trunk=instances(scene,trunkGeo,materials.bark,trunks);if(trunk)trunk.name='town-forest-trunks';
+    const br=instances(scene,branchGeo,materials.bark,branches,false);
+    if(br){br.name='town-forest-branches';forestBranches.push(br);}
     instances(scene,boughGeometry,treeMaterial,boughs,false);
   }
   const shrubTexture=canvasTexture(512,(ctx,s)=>{
@@ -677,10 +692,11 @@ export async function createScene(canvas, data, onProgress = () => {}) {
     }
   });
   const shrubMat=new THREE.MeshStandardMaterial({map:shrubTexture,alphaTest:.3,side:THREE.DoubleSide,color:0xb7bd9a,roughness:1});
-  instances(scene,new THREE.PlaneGeometry(1,1),shrubMat,data.bushes.flatMap(b=>Array.from({length:7},(_,i)=>({
+  const shrubs=instances(scene,new THREE.PlaneGeometry(1,1),shrubMat,data.bushes.flatMap(b=>Array.from({length:5},(_,i)=>({
     x:b.x+Math.cos(i*2.4)*b.radius*.4,y:heightAt(b.x,b.z)+.75,z:b.z+Math.sin(i*2.4)*b.radius*.4,
-    sx:b.radius*1.5,sy:1.8,ry:i*2.4
+    sx:b.radius*1.65,sy:1.85,ry:i*2.4
   }))),false);
+  if(shrubs){shrubs.name='town-forest-shrubs';forestShrubs.push(shrubs);}
   const fireGroup=new THREE.Group();fireGroup.name='forest-fire';fireGroup.position.set(FIRE.x,heightAt(FIRE.x,FIRE.z),FIRE.z);scene.add(fireGroup);
   for(let i=0;i<6;i++){
     const a=i*Math.PI/3,l=mesh(fireGroup,cylinder,materials.bark,Math.cos(a)*.5,.3,Math.sin(a)*.5,.23,3.2,.23);
@@ -774,16 +790,53 @@ export async function createScene(canvas, data, onProgress = () => {}) {
     resize();
   }
   addEventListener('resize',resize);resize();
-  // Pre-compile all SpotLight/PointLight shader variants at boot to prevent mid-drive compile freezes.
-  headlights.visible=true;flash.visible=true;for(const l of streetLights)l.visible=true;
+  // Pre-draw weather, snow, lake reflection & light shaders with RenderPass toneMapping & exact Town Life light counts (1+0 and 1+6).
+  const prevTarget=renderer.getRenderTarget(),prevTone=renderer.toneMapping;
+  const keepLights=new Set([moonlight,hemisphere,fill,...streetLights]);
+  const hiddenLights=[];
+  scene.traverse(o=>{if(o.isLight&&!keepLights.has(o)&&o.visible){hiddenLights.push(o);o.visible=false;}});
+  const warmTarget=new THREE.WebGLRenderTarget(16,16,{type:THREE.HalfFloatType});
+  const warmKeep=new Set(['town-terrain','town-road','road-shoulder','brick-waterfront-promenade','market-flagstone-quay','stillwater-lake','highmere-castle-precinct']);
+  const warmRender=(townRoot)=>{
+    const restore=[];
+    for(const ch of scene.children){
+      if(ch===camera||ch===sky||ch===townRoot||ch.isLight||warmKeep.has(ch.name)){
+        if(ch.name==='highmere-castle-precinct'){
+          for(const sub of ch.children)if(sub.name!=='autumn-ridge-woods'){restore.push([sub,sub.visible]);sub.visible=false;}
+        }
+        continue;
+      }
+      restore.push([ch,ch.visible]);ch.visible=false;
+    }
+    const prevCull=[];
+    scene.traverse(o=>{if(o.visible&&(o.isMesh||o.isPoints||o.isSprite)){prevCull.push([o,o.frustumCulled]);o.frustumCulled=false;}});
+    reflectionTime+=10;camera.position.set(LIGHTHOUSE.x-60,heightAt(LIGHTHOUSE.x,LIGHTHOUSE.z)+80,LIGHTHOUSE.z+5);
+    camera.lookAt(30,40,-180);camera.updateMatrixWorld();
+    renderer.setRenderTarget(warmTarget);renderer.render(scene,camera);
+    for(const [o,fc] of prevCull)o.frustumCulled=fc;
+    for(const [o,v] of restore)o.visible=v;
+  };
+  renderer.toneMapping=THREE.NoToneMapping;renderer.setRenderTarget(warmTarget);
+  for(const l of streetLights)l.visible=false;
+  animateTownAtmosphere.prewarm?.(renderer,camera,warmRender);
+  renderer.compile(scene,camera);
+  for(const l of streetLights)l.visible=true;
+  animateTownAtmosphere.prewarm?.(renderer,camera,warmRender);
+  headlights.visible=true;flash.visible=true;
+  if(candleLights[0])candleLights[0].visible=true;if(homeLights[0])homeLights[0].visible=true;
   renderer.compile(scene,camera);
   headlights.visible=false;flash.visible=false;for(const l of streetLights)l.visible=false;
+  if(candleLights[0])candleLights[0].visible=false;if(homeLights[0])homeLights[0].visible=false;
+  for(const o of hiddenLights)o.visible=true;
+  renderer.toneMapping=prevTone;renderer.setRenderTarget(prevTarget);
+  warmTarget.dispose();
   let frame=0;
   function animate(time,game){
     frame++;const t=game?.elapsed??time,now=townNow(game?.life);
     reflectionTime=time;
-    reflectionInterval=game?.driving?1/(quality==='high'?20:quality==='low'?6:10):game?.player?.sprinting?1/20:0;
-    reflectionView=game?.driving?`${game.driving}:${game.carView}:${!!game.binoculars}`:'foot';
+    const fast=!!(game?.driving||game?.life?.cycling||game?.player?.sprinting);
+    reflectionInterval=fast?1/(quality==='high'?16:quality==='low'?5:8):1/(quality==='high'?24:quality==='low'?8:15);
+    reflectionView=game?.driving?`${game.driving}:${game.carView}:${!!game.binoculars}`:game?.life?.cycling?'bike':'foot';
     if(reflectionView!==previousView){generation++;previousView=reflectionView;}
     const wMix=animateTownAtmosphere.mix;
     const power=now

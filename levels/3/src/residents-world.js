@@ -557,13 +557,19 @@ function crowd(root,k,world){
     const m=new THREE.InstancedMesh(b.geometry,b.material,b.parts.length);m.count=0;m.frustumCulled=false;
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.receiveShadow=true;scene.add(m);b.mesh=m;b.slots=[];
   }
+  let tick=0;
   return (t,people,game,now)=>{
+    tick++;
     for(const rig of rigs.values())rig.active=false;
     const wet=/rain|snow|storm/i.test(now.weather);
     for(let i=0;i<people.length;i++){
       const p=people[i],rig=rigs.get(p.id);
-      if(!game.binoculars&&game.player&&distance(p,game.player)>300)continue;
+      const dist=game.player?distance(p,game.player):0;
+      if(!game.binoculars&&dist>300)continue;
+      const same=rig.lastUpdated&&rig.pose===p.pose&&rig.x===p.x&&rig.z===p.z;
       rig.active=true;rig.pose=p.pose;rig.umbrella=wet&&p.walking;
+      if(same&&!p.walking&&p.pose!=='football'&&dist>65&&tick%3!==0)continue;
+      rig.lastUpdated=true;rig.x=p.x;rig.z=p.z;
       const phase=t*(p.pose==='football'?8.1:5.7)+p.id.charCodeAt(0)*.71;
       const sway=p.walking?Math.sin(phase):0,breath=Math.sin(t*1.85+i);
       let y=dockFloor(p.x,p.z)??(walkHeightAt(p.x,p.z)+.135);
