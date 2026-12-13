@@ -9,7 +9,7 @@ import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { LIGHTHOUSE, FIRE, FIRST_SIGHTING, KEY, GRID, GRID_GATE, SWITCH, RING_ROAD, PROMENADE, TERRACE_ROADS,
   ROADS, FOREST_PATH, WATER_LEVEL, TERRAIN_SIZE, TERRAIN_STEP, VALLEY_STAIRS, HILL_ROADS, STAIR_PATHS,
   pathDistance, actorFloor, carPoint, CAR_SPEED, roadGrade, heightAt, strobeActive, shorePoint, shoreDistance, randomGenerator, clamp } from './core.js';
-import { MARINE_STRETCHES, WATERFRONT_PROPS, LANTERN_MARKET, marketArc, ENTRANCE_PATHS, VALLEY_LANDINGS, STAIR_TREADS, GRID_ROAD, walkHeightAt, distance } from './geography.js';
+import { MARINE_STRETCHES, WATERFRONT_PROPS, LANTERN_MARKET, marketArc, ENTRANCE_PATHS, VALLEY_LANDINGS, STAIR_TREADS, GRID_ROAD, EAST_CAMPUS, walkHeightAt, distance } from './geography.js';
 import { canvasTexture, signTexture, glowTexture, isolateFace, foliageTexture, mesh, instances } from './visuals.js';
 import { buildArchitecture } from './architecture.js';
 import { dockFloor } from './boat.js';
@@ -244,7 +244,10 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   }
   function roadSample(x,z) {
     const key=`${x},${z}`;
-    if(!roadSamples.has(key))roadSamples.set(key,{x,z,y:surfaceHeight(x,z),d:roadGrade(x,z).distance});
+    if(!roadSamples.has(key)){
+      const gb=EAST_CAMPUS.bridgeDeck?.(x,z,1.5);
+      roadSamples.set(key,{x,z,y:gb?gb.y:surfaceHeight(x,z),d:roadGrade(x,z).distance});
+    }
     return roadSamples.get(key);
   }
   function roadSurface(width,material,offset) {
@@ -261,6 +264,8 @@ export async function createScene(canvas, data, onProgress = () => {}) {
     for(const [x,z]of roadCells.values()){
       const a=roadSample(x,z),b=roadSample(x+1,z),c=roadSample(x,z+1),d=roadSample(x+1,z+1);
       for(const triangle of [[a,c,b],[b,c,d]]){
+        const cx=(triangle[0].x+triangle[1].x+triangle[2].x)/3,cz=(triangle[0].z+triangle[1].z+triangle[2].z)/3;
+        if(EAST_CAMPUS.bridgeDeck?.(cx,cz,-0.4))continue;
         const polygon=[];
         for(let i=0;i<3;i++){
           const start=triangle[(i+2)%3],end=triangle[i];
@@ -294,8 +299,10 @@ export async function createScene(canvas, data, onProgress = () => {}) {
     const a=road[i-1],b=road[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
     for(let d=0;d<len;d+=7){
       const p={x:a.x+dx*d/len,z:a.z+dz*d/len},q={x:a.x+dx*Math.min(d+2.8,len)/len,z:a.z+dz*Math.min(d+2.8,len)/len};
-      const start=new THREE.Vector3(p.x,surfaceHeight(p.x,p.z)+.19,p.z);
-      const end=new THREE.Vector3(q.x,surfaceHeight(q.x,q.z)+.19,q.z),v=end.clone().sub(start);
+      const y0=EAST_CAMPUS.bridgeDeck?.(p.x,p.z,1)?.y??surfaceHeight(p.x,p.z);
+      const y1=EAST_CAMPUS.bridgeDeck?.(q.x,q.z,1)?.y??surfaceHeight(q.x,q.z);
+      const start=new THREE.Vector3(p.x,y0+.19,p.z);
+      const end=new THREE.Vector3(q.x,y1+.19,q.z),v=end.clone().sub(start);
       roadLines.push({x:(start.x+end.x)/2,y:(start.y+end.y)/2,z:(start.z+end.z)/2,sx:.13,sy:.016,sz:v.length(),
         q:new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),v.normalize())});
     }
@@ -411,11 +418,11 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   const shoreRails=[],benchWood=[],benchFrames=[],planters=[],greenery=[],bollards=[];
   for(const [from,to]of MARINE_STRETCHES){
     const path=Array.from({length:97},(_,i)=>shorePoint(from+(to-from)*i/96,11));
-    ribbon(path,8,materials.paving,.15).name='brick-waterfront-promenade';
+    ribbon(path.filter((_,i)=>from>.2||i>99||Math.abs(from+(to-from)*i/96-0.41)>=0.015),8,materials.paving,.15).name='brick-waterfront-promenade';
     const count=Math.ceil((to-from)*355/2.5);
     for(let i=0;i<=count;i++){
       const a=from+(to-from)*i/count,p=shorePoint(a,6.5),y=heightAt(p.x,p.z);
-      if(marketArc(a)||dockFloor(p.x,p.z,1.35)!==null)continue;
+      if(marketArc(a)||dockFloor(p.x,p.z,1.35)!==null||Math.abs(a-0.41)<0.015)continue;
       shoreRails.push({x:p.x,z:p.z,y:y+.65,sx:.09,sy:1.3,sz:.09});
       if(i<count){
         const next=shorePoint(from+(to-from)*(i+1)/count,6.5),ny=heightAt(next.x,next.z);

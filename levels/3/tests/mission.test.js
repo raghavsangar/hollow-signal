@@ -970,7 +970,8 @@ test('road junctions and asphalt edges have continuous grades, not steps across 
     const a=path[i-1],b=path[i],length=c.distance(a,b),dx=(b.x-a.x)/length,dz=(b.z-a.z)/length;
     for(let d=0;d<length;d+=1)for(const side of [-4,0,4]){
       const x=a.x+dx*d+dz*side,z=a.z+dz*d-dx*side;
-      const grade=Math.abs(c.heightAt(x+dx,z+dz)-c.heightAt(x,z));
+      const h=(xx,zz)=>c.EAST_CAMPUS.bridgeDeck(xx,zz,.5)?.y??c.heightAt(xx,zz);
+      const grade=Math.abs(h(x+dx,z+dz)-h(x,z));
       if(grade>worst.grade)worst={grade,x,z};
     }
   }

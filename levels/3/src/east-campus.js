@@ -4,8 +4,8 @@ const ease=t=>{const x=clamp(t);return x*x*(3-2*x);};
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
 export function createEastCampus(shorePoint,rawHeight){
-  // ── 1. HUGE STILLWATER HIGH SCHOOL (Northeast lakeside terrace a = -1.18, s = 66) ──
-  const sc=shorePoint(-1.18,66),lake=shorePoint(-1.18,0),ring=shorePoint(-1.18,32);
+  // ── 1. HUGE STILLWATER HIGH SCHOOL + COMPOUND BOUNDARY + UPPER-TO-LOWER WALKWAYS (a = -1.18, s = 66) ──
+  const sc=shorePoint(-1.18,66),lake=shorePoint(-1.18,0),ring=shorePoint(-1.18,32),upper=shorePoint(-1.18,90);
   const syaw=Math.atan2(lake.x-sc.x,lake.z-sc.z),scos=Math.cos(syaw),ssin=Math.sin(syaw);
   const slevel=rawHeight(sc.x,sc.z);
   const sw=(u,v)=>({x:sc.x+u*scos+v*ssin,z:sc.z-u*ssin+v*scos});
@@ -16,13 +16,18 @@ export function createEastCampus(shorePoint,rawHeight){
     const p=sw(u,v);
     sSolids.push({x:p.x,z:p.z,w,d,yaw:syaw,height:h,y,type:'box',solid:true,kind});
   };
-  // Massive 3-Story Main School Wing: u = -24..+24 (48m wide), v = -22..-5 (17m deep), 13.4m tall
-  // + Projecting Entrance Hall (Genkan) at u = -7.5..+7.5, v = -5..+0.5 with wide open glass door (u = -2.3..+2.3)!
-  sBox(-24,-13.5,.45,17.4,13.4);
-  sBox(24,-13.5,.45,17.4,13.4);
-  sBox(0,-22,48.4,.45,13.4);
-  sBox(-14.65,-5,18.7,.45,13.4);
-  sBox(14.65,-5,18.7,.45,13.4);
+  // Massive 4-Story Main Academic Wing (u = -28..+24, v = -22..-5, 52m wide x 17m deep x 17.6m tall)
+  // + Projecting Entrance Hall (Genkan) at u = -7.5..+7.5, v = -5..+0.5 with wide open glass door!
+  sBox(-24,-13.5,.45,17.4,17.6);
+  sBox(24,-13.5,.45,17.4,17.6);
+  sBox(-2,-22,52.4,.45,17.6);
+  sBox(-14.65,-5,18.7,.45,17.6);
+  sBox(14.65,-5,18.7,.45,17.6);
+  // West Science & Library Wing (L-wing enclosing huge courtyard: u = -42..-24.4, v = -22..+12, 13.4m tall)
+  sBox(-42,-5,.45,34.4,13.4);
+  sBox(-33.2,-22,18.0,.45,13.4);
+  sBox(-33.2,12,18.0,.45,13.4);
+  sBox(-24.4,3.5,.45,17.4,13.4);
   // Projecting Entrance Hall (Genkan) side walls & pierced front entrance (open u = -2.3..+2.3, v = +0.5!)
   sBox(-7.5,-2.25,.4,5.8,4.6);
   sBox(7.5,-2.25,.4,5.8,4.6);
@@ -37,7 +42,6 @@ export function createEastCampus(shorePoint,rawHeight){
   sBox(-8.0,-10.2,12.6,.32,3.8);
   sBox(8.0,-10.2,12.6,.32,3.8);
   sBox(20.9,-10.2,6.2,.32,3.8);
-  // Classroom partition walls separating 3 large classrooms
   sBox(-8.0,-16.1,.32,11.6,3.8);
   sBox(8.0,-16.1,.32,11.6,3.8);
   for(const cu of [-16,0,16]){
@@ -57,26 +61,48 @@ export function createEastCampus(shorePoint,rawHeight){
   sBox(23.85,-12.6,.24,19.4,1.2,slevel,'school-stair-rail');
   sBox(26.95,-12.6,.24,19.4,1.2,slevel,'school-stair-rail');
 
-  // Huge Enterable Curved-Roof Basketball Gymnasium (u = +28.5..+43.5, v = -18..+4, 15m x 22m!)
-  sBox(43.5,-7,.45,22.2,8.2);
-  sBox(36.0,-18,15.4,.45,8.2);
-  sBox(36.0,4,15.4,.45,8.2);
-  sBox(28.5,-11.2,.45,13.6,8.2);
-  sBox(28.5,1.9,.45,4.2,8.2);
-  sBox(36.0,-16.6,1.4,.7,3.8,slevel,'gym-hoop');
-  sBox(36.0,2.6,1.4,.7,3.8,slevel,'gym-hoop');
+  // Huge Enterable Curved-Roof Basketball Gymnasium (u = +28.5..+47.5, v = -18..+10, 19m x 28m!)
+  sBox(47.5,-4,.45,28.4,9.2);
+  sBox(38.0,-18,19.4,.45,9.2);
+  sBox(38.0,10,19.4,.45,9.2);
+  sBox(28.5,-10.2,.45,15.6,9.2);
+  sBox(28.5,5.9,.45,8.2,9.2);
+  sBox(38.0,-16.6,1.4,.7,3.8,slevel,'gym-hoop');
+  sBox(38.0,8.6,1.4,.7,3.8,slevel,'gym-hoop');
+
+  // Proper Campus Boundary Wall wrapping outer perimeter (leaves buildings & schoolStair clear, open at South Main Gate & Upper Walkways!)
+  sBox(-47.5,-0.25,.5,41.6,2.2,slevel,'school-boundary');
+  sBox(50.5,-0.25,.5,41.6,2.2,slevel,'school-boundary');
+  sBox(-27.0,20.5,41.0,.5,2.2,slevel,'school-boundary');
+  sBox(28.5,20.5,44.0,.5,2.2,slevel,'school-boundary');
 
   // Baseball / Sports Ground backstop net corner & floodlights
-  sBox(-26.5,10.0,.25,14.0,3.8,slevel,'school-fence');
-  sBox(-20.5,17.2,12.2,.25,3.8,slevel,'school-fence');
-  for(const [fu,fv] of [[-25.5,16.6],[22.0,16.6]]){
+  sBox(-21.5,10.0,.25,14.0,3.8,slevel,'school-fence');
+  sBox(-15.5,17.2,12.2,.25,3.8,slevel,'school-fence');
+  for(const [fu,fv] of [[-21.5,16.6],[22.0,16.6]]){
     const p=sw(fu,fv);
     sSolids.push({x:p.x,z:p.z,radius:.38,height:12.0,y:slevel,type:'circle',solid:true,kind:'school-floodlight'});
   }
 
-  // Smooth Wide Paved Campus Driveway connecting RING_ROAD (v ≈ 33.4) up into courtyard (v = 20.5)
+  // Smooth Wide Paved Campus Driveway (South RING_ROAD) + Illuminated Upper-to-Lower Walkways (TERRACE_ROADS[1] above -> Campus -> RING_ROAD below!)
   const ringDist=dist(sc,ring),ringY=rawHeight(ring.x,ring.z);
+  const upP=sw(-45.5,-23.0),upY=rawHeight(upP.x,upP.z);
+  const upPE=sw(49.0,-23.0),upYE=rawHeight(upPE.x,upPE.z);
+  const loPW=sw(-45.5,33.4),loYW=rawHeight(loPW.x,loPW.z);
+  const loPE=sw(49.0,33.4),loYE=rawHeight(loPE.x,loPE.z);
   const schoolSteps={a:{...sw(0,29.5),y:ringY},b:{...sw(0,20.5),y:slevel},width:12.0,steps:0};
+  const upperFlights=[
+    {a:{...sw(-45.5,-15.5),y:slevel},b:{...sw(-45.5,-23.0),y:upY},width:3.2,steps:18},
+    {a:{...sw(49.0,-15.5),y:slevel},b:{...sw(49.0,-23.0),y:upYE},width:3.2,steps:18},
+    {a:{...sw(-45.5,28.5),y:loYW},b:{...sw(-45.5,19.0),y:slevel},width:3.2,steps:18},
+    {a:{...sw(49.0,28.5),y:loYE},b:{...sw(49.0,19.0),y:slevel},width:3.2,steps:18},
+  ];
+  const upperWalks=[
+    [{...sw(-45.5,-15.5),y:slevel},{...sw(-45.5,19.0),y:slevel}],
+    [{...sw(-45.5,28.5),y:loYW},{...loPW,y:loYW}],
+    [{...sw(49.0,-15.5),y:slevel},{...sw(49.0,19.0),y:slevel}],
+    [{...sw(49.0,28.5),y:loYE},{...loPE,y:loYE}],
+  ];
   const schoolEntryPath=[
     {...sw(0,ringDist),y:ringY},
     {...sw(0,29.5),y:ringY},
@@ -84,34 +110,66 @@ export function createEastCampus(shorePoint,rawHeight){
     {...sw(0,3.0),y:slevel},
   ];
   const school={name:'Stillwater High School',x:sc.x,z:sc.z,yaw:syaw,level:slevel,world:sw,local:sl,
-    stair:schoolStair,rooftopDeck,steps:schoolSteps,entryPath:schoolEntryPath,solids:sSolids,
-    center:{...sc,y:slevel},gym:{...sw(36.0,-7),y:slevel}};
+    stair:schoolStair,rooftopDeck,steps:schoolSteps,upperFlights,upperWalks,entryPath:schoolEntryPath,solids:sSolids,
+    center:{...sc,y:slevel},gym:{...sw(38.0,-4),y:slevel}};
 
-  // ── 2. EAST STREAM STEPPED WATERFALL + SAKURA COURTYARD KOI POND (stream itself forms stepped cascades!) ──
+  // ── 2. MONUMENTAL DEEP CENTRAL GORGE WATERFALL & 3 ARCHED ROAD BRIDGES (copilot-image-1bc989.png!) ──
   const esSpec=[
-    [0.410,194,65.00],[0.410,185,58.60],[0.410,181.5,55.60],[0.410,175.5,55.10],[0.410,172.5,50.80],[0.410,166.5,50.20],[0.410,163.5,46.20],[0.410,159,45.60],[0.410,155.5,39.90],
-    [0.407,150,39.20],[0.411,144,37.60],[0.416,136,35.40],[0.419,126,31.65],[0.420,116,28.10],[0.416,106,24.90],
-    [0.410,98,21.80],[0.410,96,18.10],[0.410,90,17.45],[0.410,85,17.20],
-    [0.410,82,17.05],[0.411,80.3,15.55],[0.412,77.0,15.40],[0.413,75.3,13.85],[0.414,72.0,13.70],[0.415,70.2,12.18],
-    [0.415,64,12.14],[0.415,57,12.10],[0.414,49,9.85],
-    [0.410,40,8.40],[0.410,38,5.30],[0.410,32,4.85],[0.410,25,4.35],[0.410,16,3.00],[0.410,9,1.80],[0.410,3,.55],[0.410,-6,.04],
+    [0.410,194,65.00],[0.410,180,56.80],[0.410,166,49.80],[0.410,160,41.50],
+    [0.410,150,28.50],[0.410,136,21.00],[0.410,115,15.50],[0.410,90,10.20],
+    [0.410,72,6.40],[0.410,56,4.20],[0.410,49,3.40],[0.410,32,2.10],
+    [0.410,20,1.60],[0.410,9,1.20],[0.410,3,.55],[0.410,-6,.04],
   ];
   const esPoints=esSpec.map(([a,s,y])=>({...shorePoint(a,s),a,s,y}));
-  for(let i=1;i<esPoints.length;i++)esPoints[i].y=Math.min(esPoints[i].y,esPoints[i-1].y-.025);
+  for(let i=1;i<esPoints.length;i++)esPoints[i].y=Math.min(esPoints[i].y,esPoints[i-1].y-.04);
+
+  // Three Horizontal Arched Road Bridges crossing the deep open central gorge at s = 150, 90, 32
+  const gorgeBridges=[150,90,32].map(s=>{
+    const p=shorePoint(0.410,s),pL=shorePoint(0.376,s),pR=shorePoint(0.444,s);
+    const len=dist(pL,pR),yaw=Math.atan2(pR.x-pL.x,pR.z-pL.z),y=rawHeight(p.x,p.z);
+    const yL=rawHeight(pL.x,pL.z),yR=rawHeight(pR.x,pR.z);
+    return {s,x:p.x,z:p.z,y,yL,yR,len,width:10.6,yaw,arch:s===32?.75:.45,pL,pR};
+  });
+  function bridgeDeck(px,pz,margin=0){
+    for(const b of gorgeBridges){
+      const dx=px-b.x,dz=pz-b.z,c=Math.cos(b.yaw),sn=Math.sin(b.yaw);
+      const lx=dx*c-dz*sn,lz=dx*sn+dz*c;
+      if(Math.abs(lx)<=b.width/2+margin&&Math.abs(lz)<=b.len/2+margin){
+        const t=clamp((lz+b.len/2)/b.len),u=clamp(Math.abs(lz)/(b.len/2));
+        return {y:mix(b.yL,b.yR,t)+b.arch*(1-u*u),bridge:b};
+      }
+    }
+    return null;
+  }
 
   const ebC=shorePoint(0.414,49),ebN=shorePoint(0.41,45),ebP=shorePoint(0.415,54);
   const ebYaw=Math.atan2(ebN.x-ebP.x,ebN.z-ebP.z)+Math.PI/2;
-  const eastBridge={x:ebC.x,z:ebC.z,y:rawHeight(ebC.x,ebC.z)+.08,yaw:ebYaw,len:12.6,width:3.4,arch:1.35};
+  const eastBridge={x:ebC.x,z:ebC.z,y:rawHeight(ebC.x,ebC.z)+.08,yaw:ebYaw,len:22.0,width:3.6,arch:1.65};
   // Arched Stone & Cedar Footbridge carrying the Lakeside Promenade cleanly over East Stream mouth
   const epC=shorePoint(0.41,9),epA=shorePoint(0.392,9),epB=shorePoint(0.428,9);
   const promBridge={x:epC.x,z:epC.z,y:8.00,yaw:Math.atan2(epB.x-epA.x,epB.z-epA.z),len:11.6,width:5.6,arch:.85};
 
-  // Stepped waterfall overlook stairs beside Tiers 1 & 2 (TERRACE_ROADS[2] -> Upper Gorge)
-  const wfBase=shorePoint(0.388,150),wfMid=shorePoint(0.388,166),wfTop=shorePoint(0.388,180);
+  // Left & Right Diagonal Illuminated Gorge Staircases & Pedestrian Walkways across all 3 levels (copilot-image-1bc989.png!)
+  const wfBase=shorePoint(0.376,150),wfMid=shorePoint(0.376,166),wfTop=shorePoint(0.376,180);
   const wfFlights=[
-    {a:{...wfBase,y:rawHeight(wfBase.x,wfBase.z)},b:{...wfMid,y:48.6},width:3.0,steps:18},
-    {a:{...wfMid,y:48.6},b:{...wfTop,y:59.0},width:3.0,steps:20},
+    {a:{...wfBase,y:rawHeight(wfBase.x,wfBase.z)},b:{...wfMid,y:48.8},width:3.0,steps:18},
+    {a:{...wfMid,y:48.8},b:{...wfTop,y:58.8},width:3.0,steps:20},
   ];
+  const gorgeFlights=[
+    // Left flank walkways connecting Lower (s=32) -> Middle (s=90) -> Upper (s=150)
+    {a:{...shorePoint(0.374,36),y:rawHeight(shorePoint(0.374,36).x,shorePoint(0.374,36).z)},
+      b:{...shorePoint(0.374,84),y:rawHeight(shorePoint(0.374,84).x,shorePoint(0.374,84).z)},width:3.2,steps:44},
+    {a:{...shorePoint(0.374,96),y:rawHeight(shorePoint(0.374,96).x,shorePoint(0.374,96).z)},
+      b:{...shorePoint(0.374,144),y:rawHeight(shorePoint(0.374,144).x,shorePoint(0.374,144).z)},width:3.2,steps:52},
+    // Right flank walkways connecting Lower (s=32) -> Gazebo Terrace (s=54) -> Middle (s=90) -> Upper (s=150)
+    {a:{...shorePoint(0.446,36),y:rawHeight(shorePoint(0.446,36).x,shorePoint(0.446,36).z)},
+      b:{...shorePoint(0.446,52),y:12.4},width:3.2,steps:18},
+    {a:{...shorePoint(0.446,56),y:12.4},
+      b:{...shorePoint(0.446,84),y:rawHeight(shorePoint(0.446,84).x,shorePoint(0.446,84).z)},width:3.2,steps:26},
+    {a:{...shorePoint(0.446,96),y:rawHeight(shorePoint(0.446,96).x,shorePoint(0.446,96).z)},
+      b:{...shorePoint(0.446,144),y:rawHeight(shorePoint(0.446,144).x,shorePoint(0.446,144).z)},width:3.2,steps:52},
+  ];
+  const gazebo={...shorePoint(0.446,54),y:12.4,r:3.4};
 
   const hp=shorePoint(0.455,63),pondP=shorePoint(0.415,62),hyaw=Math.atan2(pondP.x-hp.x,pondP.z-hp.z);
   const hcos=Math.cos(hyaw),hsin=Math.sin(hyaw),hlevel=13.85;
@@ -162,7 +220,15 @@ export function createEastCampus(shorePoint,rawHeight){
   const sakuraHouse={name:'Sakura Garden Villa',x:hp.x,z:hp.z,yaw:hyaw,level:hlevel,world:hw,local:hl,
     pond:pondP,pondY:12.1,bridge:eastBridge,veranda:{u0:-5.2,u1:5.2,v0:-4.4,v1:4.8,y:hlevel+.26},
     jetty:{u0:-1.8,u1:1.8,v0:4.8,v1:7.8,y:12.35},stepPath,courtyardSteps,solids:hSolids};
+  for(const b of gorgeBridges){
+    const c=Math.cos(b.yaw),sn=Math.sin(b.yaw);
+    for(const side of [-1,1]){
+      hSolids.push({x:b.x+c*side*(b.width/2-.16),z:b.z-sn*side*(b.width/2-.16),
+        w:.32,d:b.len,yaw:b.yaw,height:1.25,y:b.y,type:'box',solid:true,kind:'gorge-bridge-rail'});
+    }
+  }
   const eastStream={name:'East Cascade Stream',points:esPoints,waterfall:{base:wfBase,mid:wfMid,top:wfTop,flights:wfFlights},
+    gorgeBridges,gorgeFlights,gazebo,bridgeDeck,
     bridge:eastBridge,promBridge,pond:pondP,pondY:12.1,sakuraHouse,solids:hSolids};
 
   const esCells=new Map(),cell=16;
@@ -176,16 +242,16 @@ export function createEastCampus(shorePoint,rawHeight){
   }
   for(let i=0;i<esPoints.length-1;i++){
     const sA=esPoints[i].s,sB=esPoints[i+1].s;
-    const pond=(sA<=72&&sB>=56),mouth=(sA<=38);
-    indexSeg(esPoints[i],esPoints[i+1],pond?4.6:mouth?2.0:2.45,pond?5.2:mouth?3.2:4.6);
+    const inGorge=(sA<=166&&sB>=30),mouth=(sA<=22);
+    indexSeg(esPoints[i],esPoints[i+1],mouth?2.0:inGorge?7.4:3.2,mouth?2.6:inGorge?3.2:3.6);
   }
   const esNear=(px,pz)=>esCells.get(Math.floor(px/cell)+','+Math.floor(pz/cell));
 
   function terrain(px,pz,y,roadDistance){
-    // High School wide flat campus + smooth 16m paved driveway from RING_ROAD (extending past concrete slab v=21.5!)
-    if(Math.abs(px-sc.x)<68&&Math.abs(pz-sc.z)<68){
+    // Expanded Stillwater High School compound (u=-48..+52, v=-21..+21) + upper & lower road walkways
+    if(Math.abs(px-sc.x)<86&&Math.abs(pz-sc.z)<86){
       const [u,v]=sl(px,pz);
-      const padEdge=Math.max(-30-u,u-45,-30-v,v-21.5);
+      const padEdge=Math.max(-49-u,u-53,-22-v,v-21.5);
       if(padEdge<10){
         const cut=(1-ease(Math.max(0,padEdge)/10))*ease((roadDistance-5.0)/2.8);
         y=mix(y,slevel,cut);
@@ -196,14 +262,26 @@ export function createEastCampus(shorePoint,rawHeight){
         const w=ease((11.5-Math.abs(u))/3.8)*ease((roadDistance-4.8)/2.4);
         y=mix(y,target,w);
       }
+      for(const f of upperFlights){
+        const dx=f.b.x-f.a.x,dz=f.b.z-f.a.z,l2=dx*dx+dz*dz||1;
+        const t=clamp(((px-f.a.x)*dx+(pz-f.a.z)*dz)/l2),d=Math.hypot(px-f.a.x-t*dx,pz-f.a.z-t*dz);
+        if(d<4.2){
+          const w=(1-ease((d-1.8)/2.4))*ease((roadDistance-4.8)/2.2);
+          y=mix(y,mix(f.a.y,f.b.y,t),w);
+        }
+      }
     }
-    // East Stream gorge, waterfall rock steps, koi pond & Sakura House terrace
-    if(px>290&&px<560&&pz>100&&pz<260){
+    // Monumental Deep Central Gorge (s=166..18), Waterfall Cliff, Pedestrian Stairways & Sakura House
+    if(px>290&&px<565&&pz>95&&pz<275){
       const [hu,hv]=hl(px,pz);
       const hEdge=Math.max(Math.abs(hu)-7.5,Math.abs(hv)-6.2);
       if(hEdge<6.5){
         const w=(1-ease(Math.max(0,hEdge)/6.5))*ease((roadDistance-5.2)/2.2);
         y=mix(y,hlevel,w);
+      }
+      if(Math.hypot(px-gazebo.x,pz-gazebo.z)<6.2){
+        const gw=(1-ease(Math.max(0,Math.hypot(px-gazebo.x,pz-gazebo.z)-3.2)/3.0))*ease((roadDistance-5.2)/2.0);
+        y=mix(y,gazebo.y,gw);
       }
       for(let i=1;i<stepPath.length;i++){
         const a=stepPath[i-1],b=stepPath[i],dx=b.x-a.x,dz=b.z-a.z,l2=dx*dx+dz*dz||1;
@@ -213,19 +291,11 @@ export function createEastCampus(shorePoint,rawHeight){
           y=mix(y,mix(a.y,b.y,t),w);
         }
       }
-      for(let i=1;i<courtyardSteps.length;i++){
-        const a=courtyardSteps[i-1],b=courtyardSteps[i],dx=b.x-a.x,dz=b.z-a.z,l2=dx*dx+dz*dz||1;
-        const t=clamp(((px-a.x)*dx+(pz-a.z)*dz)/l2),d=Math.hypot(px-a.x-t*dx,pz-a.z-t*dz);
-        if(d<3.2){
-          const w=(1-ease((d-1.3)/1.9))*ease((roadDistance-5.2)/2.0);
-          y=mix(y,mix(a.y,b.y,t),w);
-        }
-      }
-      for(const f of wfFlights){
+      for(const f of [...wfFlights,...gorgeFlights]){
         const dx=f.b.x-f.a.x,dz=f.b.z-f.a.z,l2=dx*dx+dz*dz||1;
         const t=clamp(((px-f.a.x)*dx+(pz-f.a.z)*dz)/l2),d=Math.hypot(px-f.a.x-t*dx,pz-f.a.z-t*dz);
         if(d<3.8){
-          const w=(1-ease((d-1.5)/2.3))*ease((roadDistance-5.4)/2.0);
+          const w=(1-ease((d-1.6)/2.2))*ease((roadDistance-5.2)/2.0);
           y=mix(y,mix(f.a.y,f.b.y,t),w);
         }
       }
@@ -235,11 +305,14 @@ export function createEastCampus(shorePoint,rawHeight){
         const d=Math.hypot(px-seg.a.x-t*seg.dx,pz-seg.a.z-t*seg.dz);
         if(d>=seg.width+seg.blend)continue;
         const w=1-ease((d-seg.width)/seg.blend),w2=w*w;
-        const gy=mix(seg.a.y,seg.b.y,t)-1.08;
+        const gy=mix(seg.a.y,seg.b.y,t)-1.15;
         wSum+=gy*w2;wWeight+=w2;wMax=Math.max(wMax,w);
       }
       if(wWeight>0){
-        const cut=ease((roadDistance-5.1)/1.3)*ease((dist({x:px,z:pz},hp)-7.5)/3.0);
+        // Deep gorge carves cleanly open directly beneath all 3 horizontal road bridges!
+        const ang=Math.atan2(pz/.95,px),sd=Math.hypot(px,pz/.95)-345;
+        const inGorgeCanyon=Math.abs(ang-0.41)<0.022&&sd>22&&sd<168;
+        const cut=(inGorgeCanyon?1:ease((roadDistance-5.1)/1.3))*ease((dist({x:px,z:pz},hp)-7.5)/3.0);
         y=mix(y,wSum/wWeight,wMax*cut);
       }
     }
@@ -247,16 +320,23 @@ export function createEastCampus(shorePoint,rawHeight){
   }
 
   function deckHeight(px,pz){
-    if(Math.abs(px-sc.x)<56&&Math.abs(pz-sc.z)<56){
+    if(Math.abs(px-sc.x)<78&&Math.abs(pz-sc.z)<78){
       const [u,v]=sl(px,pz);
       if(u>=rooftopDeck.u0&&u<=rooftopDeck.u1&&v>=rooftopDeck.v0&&v<=rooftopDeck.v1)return rooftopDeck.y;
       const dx=schoolStair.b.x-schoolStair.a.x,dz=schoolStair.b.z-schoolStair.a.z,len=Math.hypot(dx,dz)||1,ux=dx/len,uz=dz/len;
       const along=(px-schoolStair.a.x)*ux+(pz-schoolStair.a.z)*uz,across=(px-schoolStair.a.x)*uz-(pz-schoolStair.a.z)*ux,t=along/len;
       if(Math.abs(across)<=schoolStair.width/2&&t>=0&&t<=1)return mix(schoolStair.a.y,schoolStair.b.y,Math.ceil(t*schoolStair.steps)/schoolStair.steps);
-      if(u>=-24.2&&u<=24.2&&v>=-22.2&&v<=.8)return slevel+.12;
-      if(u>=28.2&&u<=43.8&&v>=-18.2&&v<=4.2)return slevel+.10;
+      for(const fl of upperFlights){
+        const fdx=fl.b.x-fl.a.x,fdz=fl.b.z-fl.a.z,flen=Math.hypot(fdx,fdz)||1,fux=fdx/flen,fuz=fdz/flen;
+        const fa=(px-fl.a.x)*fux+(pz-fl.a.z)*fuz,fc=(px-fl.a.x)*fuz-(pz-fl.a.z)*fux,ft=fa/flen;
+        if(Math.abs(fc)<=fl.width/2&&ft>=0&&ft<=1)return mix(fl.a.y,fl.b.y,Math.ceil(ft*fl.steps)/fl.steps);
+      }
+      if(u>=-42.2&&u<=24.2&&v>=-22.2&&v<=12.2)return slevel+.12;
+      if(u>=28.2&&u<=47.8&&v>=-18.2&&v<=10.2)return slevel+.10;
     }
-    if(px>310&&px<530&&pz>110&&pz<245){
+    if(px>310&&px<555&&pz>100&&pz<265){
+      const gb=bridgeDeck(px,pz);
+      if(gb)return gb.y;
       const [hu,hv]=hl(px,pz),vr=sakuraHouse.veranda,jt=sakuraHouse.jetty;
       if(hu>=vr.u0&&hu<=vr.u1&&hv>=vr.v0&&hv<=vr.v1)return vr.y;
       if(hu>=jt.u0&&hu<=jt.u1&&hv>=jt.v0&&hv<=jt.v1)return jt.y;
@@ -270,7 +350,8 @@ export function createEastCampus(shorePoint,rawHeight){
       if(Math.abs(plx)<=promBridge.width/2&&Math.abs(plz)<=promBridge.len/2){
         const u=plz/(promBridge.len/2);return promBridge.y+promBridge.arch*(1-u*u);
       }
-      for(const fl of wfFlights){
+      if(Math.hypot(px-gazebo.x,pz-gazebo.z)<=gazebo.r)return gazebo.y+.12;
+      for(const fl of [...wfFlights,...gorgeFlights]){
         const dx=fl.b.x-fl.a.x,dz=fl.b.z-fl.a.z,len=Math.hypot(dx,dz)||1,ux=dx/len,uz=dz/len;
         const along=(px-fl.a.x)*ux+(pz-fl.a.z)*uz,across=(px-fl.a.x)*uz-(pz-fl.a.z)*ux,t=along/len;
         if(Math.abs(across)<=fl.width/2&&t>=0&&t<=1)return mix(fl.a.y,fl.b.y,Math.ceil(t*fl.steps)/fl.steps);
@@ -280,10 +361,10 @@ export function createEastCampus(shorePoint,rawHeight){
   }
 
   function reserved(px,pz){
-    if(Math.abs(px-sc.x)<52&&Math.abs(pz-sc.z)<52)return true;
-    if(px>295&&px<550&&pz>115&&pz<250){
-      if(dist({x:px,z:pz},hp)<18||dist({x:px,z:pz},eastBridge)<10||dist({x:px,z:pz},promBridge)<10)return true;
-      for(const f of wfFlights){
+    if(Math.abs(px-sc.x)<66&&Math.abs(pz-sc.z)<66)return true;
+    if(px>295&&px<565&&pz>100&&pz<265){
+      if(dist({x:px,z:pz},hp)<18||dist({x:px,z:pz},eastBridge)<12||dist({x:px,z:pz},promBridge)<10||dist({x:px,z:pz},gazebo)<8)return true;
+      for(const f of [...wfFlights,...gorgeFlights]){
         const dx=f.b.x-f.a.x,dz=f.b.z-f.a.z,t=clamp(((px-f.a.x)*dx+(pz-f.a.z)*dz)/(dx*dx+dz*dz||1));
         if(Math.hypot(px-f.a.x-t*dx,pz-f.a.z-t*dz)<7.5)return true;
       }
@@ -295,5 +376,5 @@ export function createEastCampus(shorePoint,rawHeight){
     return false;
   }
 
-  return {school,eastStream,sakuraHouse,solids:[...sSolids,...hSolids],terrain,deckHeight,reserved};
+  return {school,eastStream,sakuraHouse,bridgeDeck,solids:[...sSolids,...hSolids],terrain,deckHeight,reserved};
 }

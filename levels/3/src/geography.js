@@ -271,8 +271,8 @@ export const BUILDINGS = (() => {
     const choice=choices[0];
     Object.assign(b,{turn:choice.turn,w:choice.w,d:choice.d,frontRoad:choice.p});
   }
-  // Closed infill lots cleared for shrines, temple, east stream, highland pass, Sakura Villa & High School.
-  return buildings.filter(b=>!['block-2-57','block-1-43','block-2-43','block-0-7','block-1-7','block-2-7','block-2-5','block-0-9','block-1-97','block-0-95'].includes(b.id));
+  // Closed infill lots cleared for shrines, temple, east stream, highland pass, Sakura Villa & expanded High School.
+  return buildings.filter(b=>!['block-2-57','block-1-43','block-2-43','block-0-7','block-1-7','block-2-7','block-2-5','block-0-9','block-1-97','block-0-95','block-0-99'].includes(b.id));
 })();
 export const HIDDEN_HOUSE={...BUILDINGS.find(b=>b.open&&!b.shop&&b.tier===1&&b.x<0&&b.z>0),address:'17 WILLOW LANE'};
 export const HOLY_WATER=localPoint(HIDDEN_HOUSE,1.5,-1.8);
@@ -696,9 +696,11 @@ export function streetLampSites(){
       pathDistance(p,[SAKURA_HOUSE.stepPath])>2.6&&
       pathDistance(p,[EAST_HIGHLANDS.passRoad])>5.0&&
       pathDistance(p,[HIGH_SCHOOL.entryPath])>6.5&&
+      pathDistance(p,HIGH_SCHOOL.upperWalks||[])>4.5&&
       VALLEY_STAIRS.every(s=>pathDistance(p,[s.path])>s.width/2+1.5)&&
       VALLEY_LANDINGS.every(l=>distance(p,l)>Math.max(...l.outline.map(q=>distance(q,l)))+1)&&
-      (HIGH_SCHOOL.local(p.x,p.z)[0]<-32||HIGH_SCHOOL.local(p.x,p.z)[0]>46||HIGH_SCHOOL.local(p.x,p.z)[1]<-30||HIGH_SCHOOL.local(p.x,p.z)[1]>24)&&
+      (HIGH_SCHOOL.local(p.x,p.z)[0]<-51||HIGH_SCHOOL.local(p.x,p.z)[0]>54||HIGH_SCHOOL.local(p.x,p.z)[1]<-26||HIGH_SCHOOL.local(p.x,p.z)[1]>24)&&
+      !EAST_CAMPUS.bridgeDeck?.(p.x,p.z,2.5)&&
       BUILDINGS.every(b=>Math.abs(p.x-b.x)>(b.turn%2?b.d:b.w)/2+2||
         Math.abs(p.z-b.z)>(b.turn%2?b.w:b.d)/2+2)&&
       CAR_SPAWNS.every(c=>distance(p,c)>4)&&sites.every(l=>distance(p,l)>12);
