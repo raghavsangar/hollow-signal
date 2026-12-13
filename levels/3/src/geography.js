@@ -51,7 +51,7 @@ export const POND_ROCKS=POND_OUTLINE.filter((_,i)=>i%2===0).map((p,i)=>({
   radius:.65+(Math.sin(i*2.7)+1)*.12,height:.55+(Math.cos(i*3.1)+1)*.22,turn:i*2.4,
 }));
 export const MOON_YAW=Math.atan2(300,-1800);
-export const GARGOYLES=[['EAST MARINE DRIVE',.40,3],['SOUTH QUAY',1.92,8],['WEST ESPLANADE',2.78,5]]
+export const GARGOYLES=[['EAST MARINE DRIVE',.35,3],['SOUTH QUAY',1.92,8],['WEST ESPLANADE',2.78,5]]
   .map(([name,a,initialTurn],id)=>({id,name,angle:a,...shorePoint(a,20.5),initialTurn}));
 export const MOONSTONE_POINT=shorePoint(1.95,19.5);
 export const CAGE={x:FIRE.x-6,z:FIRE.z+3,w:5.2,d:5.2};

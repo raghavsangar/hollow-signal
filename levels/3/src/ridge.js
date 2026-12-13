@@ -162,7 +162,19 @@ export function createRidge(shorePoint,rawHeight){
     if(edge(px,pz)<11||Math.hypot(px-streamBridge.x,pz-streamBridge.z)<10.5)return true;
     return near(px,pz)?.some(s=>sample(s,px,pz).d<s.width+4.4)??false;
   }
+  function waterway(p,radius=0,dryCrossing=false){
+    if(p.x<x-45||p.x>x+260||p.z<z-25||p.z>z+245)return false;
+    if(Math.abs(p.x-pond.x)<pond.w/2-.1+radius&&Math.abs(p.z-pond.z)<pond.d/2-.1+radius)
+      return deckHeight(p.x,p.z)<level;
+    let bestD=Infinity,waterY=-Infinity;
+    for(const s of near(p.x,p.z)||[]){
+      if(s.kind!=='water')continue;
+      const {d,y}=sample(s,p.x,p.z),hw=s.a===stream[3]?1.55:2.08;
+      if(d-hw<bestD){bestD=d-hw;waterY=y;}
+    }
+    return bestD<radius&&deckHeight(p.x,p.z)<=waterY+.5&&!dryCrossing;
+  }
   const autumn=(px,pz)=>Math.hypot((px-x-20)/1.20,pz-z-26)<132;
   return {name:'Highmere Castle',x,z,level,trail,bridges,stair,grandStair,rooftopStair,rooftopDeck,gallery,upperLanding,wallStair,lookout,hall,wingRooms,pond,streamBridge,towers,solids,stream,
-    terrain,deckHeight,reserved,autumn};
+    terrain,deckHeight,reserved,waterway,autumn};
 }

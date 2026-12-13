@@ -302,11 +302,11 @@ export function createEastHighlands(shorePoint,rawHeight){
     return -Infinity;
   }
 
-  function waterway(p){
+  function waterway(p,radius=0){
     if(p.x<510||p.x>1140||p.z<125||p.z>230)return false;
     if(deckHeight(p.x,p.z)>riverY)return false;
     const rv=riverSample(p.x,p.z);
-    return !!(rv&&rv.d<rv.w/2-.3);
+    return !!(rv&&rv.d<rv.w/2-.2+radius);
   }
 
   function roadGrade(px,pz){

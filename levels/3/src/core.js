@@ -33,7 +33,11 @@ const lerp = (a, b, t) => a + (b - a) * t;
 export function lakeBlocked(p, radius = 0) {
   const dock = dockWalkBlocked(p, radius);
   if (dock !== null) return dock;
-  if (EAST_HIGHLANDS.waterway(p)) return true;
+  if (EAST_HIGHLANDS.waterway(p, radius)) return true;
+  if (EAST_CAMPUS.waterway(p, radius)) return true;
+  const ridgeDry = roadGrade(p.x, p.z).distance < 4.8 ||
+    ((d => d >= 5.2 && d <= 11.4)(shoreDistance(p.x, p.z)) && terrainWalkHeight(p.x, p.z) > 6.8);
+  if (RIDGE_CASTLE.waterway(p, radius, ridgeDry)) return true;
   if (distance(p, ISLAND) < ISLAND.radius - 1.1 - radius && rawHeight(p.x, p.z) > WATER_LEVEL + 0.35) return false;
   return shoreDistance(p.x, p.z) < 3.5 + radius;
 }

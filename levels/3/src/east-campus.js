@@ -199,14 +199,15 @@ export function createEastCampus(shorePoint,rawHeight){
     hSolids.push({x:p.x,z:p.z,radius:r,height:6.5,y:hlevel,type:'circle',solid:true,kind:'sakura-tree'});
   }
 
-  const r1Cross=shorePoint(0.455,90),r0Cross=shorePoint(0.415,32);
+  const r1Cross=shorePoint(0.455,90),r0Cross=shorePoint(0.376,32);
+  const ebWest={x:eastBridge.x-Math.sin(ebYaw)*12.2,z:eastBridge.z-Math.cos(ebYaw)*12.2};
   const stepPath=[
     {...r1Cross,y:rawHeight(r1Cross.x,r1Cross.z)},
     {...shorePoint(0.455,80),y:17.2},
     {...hw(0,5.2),y:hlevel},
     {...hw(3.6,7.0),y:13.2},
     {x:eastBridge.x,z:eastBridge.z,y:eastBridge.y},
-    {...shorePoint(0.415,39),y:9.2},
+    {...ebWest,y:rawHeight(ebWest.x,ebWest.z)},
     {...r0Cross,y:rawHeight(r0Cross.x,r0Cross.z)},
   ];
   // Ground-hugging winding bank flagstone path rising alongside the courtyard stepped waterfall (a = 0.391, s = 62..87)
@@ -376,5 +377,17 @@ export function createEastCampus(shorePoint,rawHeight){
     return false;
   }
 
-  return {school,eastStream,sakuraHouse,bridgeDeck,solids:[...sSolids,...hSolids],terrain,deckHeight,reserved};
+  function waterway(p,radius=0){
+    if(p.x<312||p.x>522||p.z<124||p.z>224)return false;
+    let bestD=Infinity,waterY=-Infinity;
+    for(const seg of esNear(p.x,p.z)||[]){
+      const t=clamp(((p.x-seg.a.x)*seg.dx+(p.z-seg.a.z)*seg.dz)/seg.len2);
+      const d=Math.hypot(p.x-seg.a.x-t*seg.dx,p.z-seg.a.z-t*seg.dz),sAt=mix(seg.a.s,seg.b.s,t);
+      const hw=sAt<=14?2.4:(sAt<=166&&sAt>=22)?7.2:4.0;
+      if(d-hw<bestD){bestD=d-hw;waterY=mix(seg.a.y,seg.b.y,t);}
+    }
+    return bestD<radius&&deckHeight(p.x,p.z)<=waterY+.5;
+  }
+
+  return {school,eastStream,sakuraHouse,bridgeDeck,solids:[...sSolids,...hSolids],terrain,deckHeight,reserved,waterway};
 }

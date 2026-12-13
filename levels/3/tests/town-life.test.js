@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ALL_DOCKS, BOAT_DOCKS, ISLAND, ISLAND_DOCK, PINE_SHRINE, YOKOCHO_MARKET, CHAPEL_STAIRS, RURAL_SITES,
-  EAST_HIGHLANDS, HIGH_SCHOOL, EAST_STREAM, SAKURA_HOUSE, PROMENADE,
+  EAST_HIGHLANDS, HIGH_SCHOOL, EAST_STREAM, SAKURA_HOUSE, PROMENADE, RIDGE_CASTLE, shorePoint,
   aboard, blocked, boatBlocked, boatPoint, clamp, createTownGame, createWorldData, distance, drivingCamera,
   floorHeight, interact, interaction, isValidSave, lakeBlocked, mooringFor, playerEye, roadGrade, saveGame,
   toggleBinoculars, toggleDrivingView, updateGame, walkHeightAt,
@@ -322,4 +322,43 @@ test('East Highlands township, Kyoto houses, 3 river bridges, fishing decks, far
   const fWalker = createTownGame();
   Object.assign(fWalker.player, eh.forestPaths[0][0]);
   for (const fp of eh.forestPaths) walkSeg(fWalker, fp.slice(1));
+});
+
+test('streams and courtyard pond block player foot and bike entry while keeping bridges and road culverts passable', () => {
+  // 1) East Stream gorge/cascade & Highmere Castle stream/pond are blocked on foot and bike
+  for (const s of [180, 136, 72, 20, 3]) {
+    const p = shorePoint(0.410, s);
+    assert.equal(blocked(p, world), true, `east stream water at s=${s} must block player`);
+  }
+  for (const idx of [5, 10, 15, 21, 25]) {
+    assert.equal(blocked(RIDGE_CASTLE.stream[idx], world), true, `west castle stream[${idx}] must block player`);
+  }
+  assert.equal(blocked({ x: RIDGE_CASTLE.pond.x, z: RIDGE_CASTLE.pond.z - 4.2 }, world), true, 'castle pond north basin must block player');
+  assert.equal(blocked({ x: RIDGE_CASTLE.pond.x, z: RIDGE_CASTLE.pond.z + 4.2 }, world), true, 'castle pond south basin must block player');
+
+  // Cycling toward East Stream at s=20 stops cleanly on bank without entering water
+  const bankStart = shorePoint(0.360, 20);
+  const waterTarget = shorePoint(0.410, 20);
+  const biker = createTownGame();
+  const yaw = Math.atan2(bankStart.x - waterTarget.x, bankStart.z - waterTarget.z);
+  Object.assign(biker.player, { ...bankStart, yaw });
+  biker.life.cycling = true;
+  Object.assign(biker.life.bike, { ...bankStart, yaw, speed: 0 });
+  tick(biker, 4, { forward: 1, sprint: 1 });
+  assert.equal(lakeBlocked(biker.player, 0.34), false, 'bike must stop cleanly outside east stream water');
+  assert.ok(distance(biker.player, waterTarget) > 3.5, 'bike must not enter east stream channel');
+
+  // 2) Bridges, road culverts, promenade culverts, and underground courtyard culvert remain passable
+  for (const b of EAST_STREAM.gorgeBridges) assert.equal(blocked(b, world), false, `gorge bridge s=${b.s} must stay passable`);
+  assert.equal(blocked(EAST_STREAM.bridge, world), false, 'east footbridge must stay passable');
+  assert.equal(blocked(EAST_STREAM.promBridge, world), false, 'promenade bridge must stay passable');
+  assert.equal(blocked(RIDGE_CASTLE.streamBridge, world), false, 'west stream bridge must stay passable');
+  assert.equal(blocked(RIDGE_CASTLE.pond, world), false, 'castle courtyard arched pond bridge must stay passable');
+  assert.equal(blocked({ x: RIDGE_CASTLE.x - 12.6, z: RIDGE_CASTLE.z + 18.0 }, world), false, 'courtyard ground over underground culvert must stay passable');
+  for (const idx of [14, 19, 24, 27]) {
+    assert.equal(blocked(RIDGE_CASTLE.stream[idx], world), false, `west stream culvert[${idx}] must stay passable`);
+  }
+  for (const pt of SAKURA_HOUSE.courtyardSteps) {
+    assert.equal(blocked(pt, world), false, 'Sakura House courtyard steps must stay dry and passable');
+  }
 });
