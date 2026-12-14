@@ -101,7 +101,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
       float fid=ad.x>ad.y&&ad.x>ad.z?(d.x>0.?1.:2.):ad.y>ad.z?(d.y>0.?3.:4.):(d.z>0.?5.:6.);
       vec2 fuv=suv+vec2(fid*13.7,fid*7.1);
       float band=pow(max(0.,1.-abs(dot(d,normalize(vec3(.38,.48,-.78))))*2.2),2.);
-      float dust=noise(fuv*3.2)*.60+noise(fuv*7.8)*.40;
+      float dust=noise(d.xz*2.8+d.y*1.9)*.60+noise(d.xy*5.4-d.z*3.1)*.40;
       float clearSky=smoothstep(.02,.2,h)*(1.-cloudCover*.85);
       c+=vec3(.055,.085,.17)*band*(.35+.65*dust)*clearSky;
       float s1=starLayer(fuv,230.,.83-band*.05,.16,time);
@@ -438,7 +438,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
     }
   }
   for(const b of WATERFRONT_PROPS){
-    const by=heightAt(b.x,b.z),ry=b.angle;
+    const by=walkHeightAt(b.x,b.z),ry=b.angle;
     if(b.kind==='bench'){
       const add=(list,x,h,z,sx,sy,sz)=>list.push({x:b.x+x*Math.cos(ry)+z*Math.sin(ry),
         z:b.z-x*Math.sin(ry)+z*Math.cos(ry),y:by+h,sx,sy,sz,ry});

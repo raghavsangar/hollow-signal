@@ -468,7 +468,7 @@ export function buildRuralWorld(scene, materials) {
   let prevPole = null;
   for (const r of RURAL_SITES) {
     const pg = frame(polesGroup, r.x, r.y, r.z, r.yaw);
-    piece(pg, cyl, cedar, 0, 4.3, 0, 0.16, 8.6, 0.16);
+    piece(pg, cyl, cedar, 0, 4.15, 0, 0.16, 8.95, 0.16);
     block(pg, darkIron, 0, 7.8, 0, 1.8, 0.10, 0.10);
     block(pg, darkIron, 0, 7.1, 0, 1.3, 0.08, 0.08);
     for (const s of [-0.75, 0, 0.75]) piece(pg, cyl, solid, s, 7.92, 0, 0.05, 0.14, 0.05, 0xd8dfd9);
@@ -493,7 +493,7 @@ export function buildRuralWorld(scene, materials) {
         block(pr, solid, 0, 0.42, 0.38, 0.84, 0.32, 0.05, 0x364449);
         for (let k = -2; k <= 2; k++) block(pr, solid, k * 0.15, 1.24, 0.41, 0.08, 0.18, 0.02, k % 2 ? 0xc74038 : 0x2b7e86);
       } else {
-        for (const s of [-0.65, 0.65]) block(pr, warmWood, s, 0.9, 0, 0.09, 1.8, 0.09);
+        for (const s of [-0.65, 0.65]) block(pr, warmWood, s, 0.72, 0, 0.09, 2.15, 0.09);
         block(pr, warmWood, 0, 1.35, 0, 1.45, 0.85, 0.08);
         card(pr, 'STILLWATER', 'TOWN NOTICE', 0, 1.35, 0.05, 1.3, 0.68, 0, '#2e3e38', '#f0e2c2');
       }

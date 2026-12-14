@@ -98,14 +98,14 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
     const y = heightAt(x, z), sg = frame(signGroup, x, y, z, yaw);
     const w = 5.2, h = 2.4;
     if (gantry) {
-      piece(sg, cyl, steelPost, -3.2, 3.3, 0, .14, 6.6, .14);
+      piece(sg, cyl, steelPost, -3.2, 2.95, 0, .14, 6.9, .14);
       rod(sg, [-3.2, 6.1, 0], [3.0, 6.1, 0], .12, steelPost);
       block(sg, steelPost, .6, 5.2, -.06, w + .2, h + .2, .10);
       const m = new THREE.MeshStandardMaterial({ map: greenSignTex(lines), emissiveMap: greenSignTex(lines), roughness: .38, emissive: 0xffffff, emissiveIntensity: .32 });
       piece(sg, plane, m, .6, 5.2, .01, w, h, 1);
       piece(sg, plane, m, .6, 5.2, -.13, w, h, 1).rotation.y = pi;
     } else {
-      for (const sx of [-1.7, 1.7]) piece(sg, cyl, steelPost, sx, 2.2, 0, .10, 4.4, .10);
+      for (const sx of [-1.7, 1.7]) piece(sg, cyl, steelPost, sx, 1.92, 0, .10, 4.96, .10);
       block(sg, steelPost, 0, 3.8, -.06, w + .18, h + .18, .10);
       const tex = greenSignTex(lines);
       const m = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, roughness: .38, emissive: 0xffffff, emissiveIntensity: .32 });
@@ -136,7 +136,7 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
       laneDashes.push({ x: (p0.x + p1.x) / 2, y: (y0 + y1) / 2, z: (p0.z + p1.z) / 2, sx: .15, sy: .02, sz: vec.length(),
         q: new THREE.Quaternion().setFromUnitVectors(v(0, 0, 1), vec.normalize()) });
     }
-    if (i <= 3) {
+    if (i <= 2) {
       const dx = b.x - a.x, dz = b.z - a.z, nx = dz / len, nz = -dx / len;
       const segs = Math.max(2, Math.ceil(len / 4.5));
       for (const side of [-1, 1]) {
@@ -153,10 +153,10 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
     }
   }
   instances(root, box, stripeMat, laneDashes, false);
-  dirBoard(552, 145.6, pi / 2, ['↑ KIRI HIGHLANDS (霧高原)', '→ KIRI RAILWAY STATION · PADDIES', '← STILLWATER WATERFRONT'], true);
-  dirBoard(608, 145.2, pi / 2, ['↑ SHOPPING ST · SAKURA BRIDGE', '→ KIRI RAILWAY STATION (霧駅)', '← SACRED FOREST SHRINES']);
-  dirBoard(740, 145.2, pi / 2, ['↑ SAKURA HORIZON BRIDGE', '← KIRI SHOPPING ST (商店街)', '→ KIRI RAILWAY STATION · FARMLANDS']);
-  dirBoard(790, 214.0, 0, ['↓ KIRI RAILWAY STATION (霧駅)  150m', '↓ GOLDEN RICE PADDIES', '← KIRI STONE BRIDGE']);
+  dirBoard(552, 145.0, pi / 2, ['↑ KIRI HIGHLANDS (霧高原)', '→ KIRI RAILWAY STATION · PADDIES', '← STILLWATER WATERFRONT'], true);
+  dirBoard(638.5, 145.4, pi / 2, ['↑ SHOPPING ST · SAKURA BRIDGE', '→ KIRI RAILWAY STATION (霧駅)', '← SACRED FOREST SHRINES']);
+  dirBoard(761.0, 145.4, pi / 2, ['↑ SAKURA HORIZON BRIDGE', '← KIRI SHOPPING ST (商店街)', '→ KIRI RAILWAY STATION · FARMLANDS']);
+  dirBoard(836.0, 205.8, 0, ['↓ KIRI RAILWAY STATION (霧駅)  150m', '↓ GOLDEN RICE PADDIES', '← KIRI STONE BRIDGE']);
   batch(signGroup);
   for (const fp of eh.forestPaths) {
     const f = ribbon(fp, 3.6, materials.stone, .04);

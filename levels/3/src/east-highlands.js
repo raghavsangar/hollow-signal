@@ -240,10 +240,10 @@ export function createEastHighlands(shorePoint,rawHeight){
     if(px<460||px>1350||pz<-280||pz>560)return y;
     let h=y;
     if(px>525){
-      const eastMask=ease((px-545)/35);
+      const eastMask=ease((px-568)/28);
       // Keep plateau level cleanly across x ∈ [570..1240], z ∈ [-165..+455] so distant mountains rise seamlessly beyond x=1205
       const platEdge=Math.max(570-px,px-1250,-165-pz,pz-455);
-      const platW=(1-ease(Math.max(0,platEdge)/45))*eastMask*ease((roadDistance-4.2)/4.2);
+      const platW=(1-ease(Math.max(0,platEdge)/45))*eastMask;
       h=mix(y,level,platW);
       // Gentle northern forest knoll undulation (flattened cleanly around shrine glades)
       if(pz<108&&px>570&&px<1060){

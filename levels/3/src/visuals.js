@@ -22,9 +22,9 @@ export function signTexture(title, subtitle = '', background = '#233436', ink = 
 }
 export function glowTexture() {
   return canvasTexture(256, (ctx) => {
-    const glow = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+    const glow = ctx.createRadialGradient(128, 128, 0, 128, 128, 120);
     glow.addColorStop(0, '#ffffff'); glow.addColorStop(0.15, '#ffffffc0');
-    glow.addColorStop(0.5, '#ffffff28'); glow.addColorStop(1, '#ffffff00');
+    glow.addColorStop(0.5, '#ffffff24'); glow.addColorStop(0.85, '#ffffff04'); glow.addColorStop(1, '#ffffff00');
     ctx.fillStyle = glow; ctx.fillRect(0, 0, 256, 256);
   });
 }

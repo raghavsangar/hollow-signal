@@ -121,7 +121,8 @@ export const WATERFRONT_PROPS=MARINE_STRETCHES.flatMap(([from,to],stretch)=>{
   const props=[],count=Math.ceil((to-from)*355/2.5);
   for(let i=4;i<=count;i+=9){
     const a=from+(to-from)*i/count,p=shorePoint(a,16),water=shorePoint(a,6.5);
-    if(marketArc(a)||marketArc(a+.012)||Math.abs(a-.235)<.032||Math.abs(a-2.588)<.032)continue;
+    if(marketArc(a)||marketArc(a+.012)||Math.abs(a-.235)<.032||Math.abs(a-2.588)<.032||
+      Math.abs(a-.410)<.045||Math.abs(a+2.356)<.045)continue;
     const angle=Math.atan2(water.x-p.x,water.z-p.z);
     props.push({...p,angle,kind:'bench',w:2.4,d:1,height:1.3},
       {...shorePoint(a+.012,17),angle:0,kind:'planter',w:2,d:2,height:1.4},

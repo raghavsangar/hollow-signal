@@ -49,7 +49,7 @@ function townSky() {
         float fid=ad.x>ad.y&&ad.x>ad.z?(d.x>0.?1.:2.):ad.y>ad.z?(d.y>0.?3.:4.):(d.z>0.?5.:6.);
         vec2 fuv=suv+vec2(fid*13.7,fid*7.1);
         float band=pow(max(0.,1.-abs(dot(d,normalize(vec3(.38,.48,-.78))))*2.1),2.1);
-        float dust=noise(fuv*3.1)*.58+noise(fuv*7.6)*.42;
+        float dust=noise(d.xz*2.8+d.y*1.9)*.58+noise(d.xy*5.4-d.z*3.1)*.42;
         float starMask=stars*smoothstep(.02,.18,h)*(1.-cloudMask*.85);
         sky+=vec3(.075,.115,.22)*band*(.35+.65*dust)*starMask;
         float s1=starLayer(fuv,235.,.82-band*.055,.16,clock);

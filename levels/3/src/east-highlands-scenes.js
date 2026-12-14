@@ -205,11 +205,21 @@ export function buildEastHighlandScenes({
     const jrSign = signWhiteMat('霧 駅', 'Kiri Railway Station', true);
     block(stH, darkTimber, 0, 3.68, 2.58, 5.0, 1.38, .14);
     piece(stH, plane, jrSign, 0, 3.68, 2.67, 4.75, 1.24, 1);
+    // Town-facing North Entrance Signboard + Canopy Eave + Downlights (facing southStreet arrival!)
+    const nEave = block(stH, darkRoofMat, 0, 4.06, -2.85, 62.6, .20, 2.2);
+    nEave.rotation.x = -.16;
+    for (let lx = -26; lx <= 26; lx += 5.2) block(stH, glowLamp, lx, 3.60, -3.05, 2.2, .07, .14);
+    block(stH, darkTimber, 0, 3.14, -3.00, 5.0, 1.38, .14);
+    piece(stH, plane, jrSign, 0, 3.14, -3.09, 4.75, 1.24, 1).rotation.y = pi;
 
     // 3) Upper Second-Story Timber Gallery & Cleanly Joined Pitched Front Gable (Kirizuma, NO roof gap!)
     block(stH, darkTimber, 0, 4.75, -1.8, 26.4, 2.1, 4.4);
     block(stH, windowPaneMat, 0, 4.75, .44, 24.4, 1.25, .08);
-    for (let mx = -11.5; mx <= 11.5; mx += 1.8) block(stH, darkTimber, mx, 4.75, .50, .14, 1.35, .08);
+    block(stH, windowPaneMat, 0, 4.75, -4.04, 24.4, 1.25, .08);
+    for (let mx = -11.5; mx <= 11.5; mx += 1.8) {
+      block(stH, darkTimber, mx, 4.75, .50, .14, 1.35, .08);
+      block(stH, darkTimber, mx, 4.75, -4.10, .14, 1.35, .08);
+    }
     for (const side of [-1, 1]) {
       const upperRoof = block(stH, darkRoofMat, 0, 6.45, -1.8 + side * 1.45, 28.0, .24, 3.8);
       upperRoof.rotation.x = side * .38;

@@ -215,7 +215,7 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
   const steelMat = new THREE.MeshStandardMaterial({ color: 0x8d959b, metalness: .65, roughness: .42 });
   const greenSign = (px, py, pz, yaw, lines, w = 4.6, h = 2.2) => {
     const sg = frame(root, px, py, pz, yaw);
-    for (const sx of [-w * .36, w * .36]) piece(sg, cyl, steelMat, sx, 2.2, 0, .11, 4.4, .11);
+    for (const sx of [-w * .36, w * .36]) piece(sg, cyl, steelMat, sx, 1.92, 0, .11, 4.96, .11);
     const tex = greenDirTex(lines);
     const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, roughness: .42, emissive: 0xffffff, emissiveIntensity: .28 });
     block(sg, steelMat, 0, 3.8, -.06, w + .18, h + .18, .10);
@@ -223,10 +223,10 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
     piece(sg, plane, mat, 0, 3.8, -.13, w, h, 1).rotation.y = pi;
   };
   {
-    const wb = shorePoint(-1.51, 39), eb = shorePoint(-0.955, 39);
+    const wb = shorePoint(-1.535, 42), eb = shorePoint(-0.985, 21);
     greenSign(wb.x, heightAt(wb.x, wb.z), wb.z, .25, ['↗ BYPASS TO UPPER RD', '↑ STILLWATER HIGH SCHOOL', '→ EAST TOWN · WATERFRONT']);
     greenSign(eb.x, heightAt(eb.x, eb.z), eb.z, -.25, ['↖ BYPASS TO UPPER RD', '↑ STILLWATER HIGH SCHOOL', '→ PINE SHRINE · CASTLE']);
-    const ep = shorePoint(0.352, 159);
+    const ep = shorePoint(0.372, 159.0);
     greenSign(ep.x, heightAt(ep.x, ep.z), ep.z, .38, ['↗ KIRI HIGHLANDS (霧高原)', '↗ KIRI RAILWAY STATION · PADDIES', '← HIGHMERE CASTLE · TOWN'], 5.4, 2.5);
   }
 
@@ -595,8 +595,11 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
     stairMesh(eastGroup, fl.a, fl.b, fl.width, fl.steps, materials.stone, materials.stone, cedar);
     const dx = fl.b.x - fl.a.x, dz = fl.b.z - fl.a.z, d = Math.hypot(dx, dz) || 1;
     const nx = dz / d, nz = -dx / d;
-    gorgeLamp(eastGroup, fl.a.x + nx * 1.95, fl.a.y, fl.a.z + nz * 1.95, 3.8);
-    gorgeLamp(eastGroup, fl.b.x + nx * 1.95, fl.b.y, fl.b.z + nz * 1.95, 3.8);
+    for (const p of [fl.a, fl.b]) {
+      const lx = p.x + nx * 1.95, lz = p.z + nz * 1.95;
+      const ly = Math.min(p.y, heightAt(lx, lz)) - .25;
+      gorgeLamp(eastGroup, lx, ly, lz, 3.8 + (p.y - ly));
+    }
   }
   // Cozy Wooden Garden Gazebo Pavilion on lower-right terrace (copilot-image-1bc989.png bottom-right!)
   {
@@ -806,8 +809,8 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
     const pL = yk.at(d, -s * 5.2), pR = yk.at(d + 5.5, s * 5.2);
     addString({ ...pL, y: heightAt(pL.x, pL.z) + 4.4 }, { ...pR, y: heightAt(pR.x, pR.z) + 4.4 }, .62, 8, false);
   }
-  // C) Lakeside promenade bank festoon strings (stopped cleanly outside promBridge stream mouth!)
-  for (const [startA, endA, steps] of [[0.24, 0.375, 4], [0.445, 0.56, 3], [2.04, 2.24, 6], [-1.25, -0.88, 10], [-2.40, -2.26, 4]]) {
+  // C) Lakeside promenade bank festoon strings (stopped cleanly outside promBridge & Ridge stream mouths!)
+  for (const [startA, endA, steps] of [[0.24, 0.375, 4], [0.445, 0.56, 3], [2.04, 2.24, 6], [-1.25, -0.88, 10], [-2.32, -2.23, 3]]) {
     for (let i = 0; i < steps; i++) {
       const a0 = startA + (endA - startA) * (i / steps), a1 = startA + (endA - startA) * ((i + 1) / steps);
       const p0 = shorePoint(a0, 11.1), p1 = shorePoint(a1, 11.1);
