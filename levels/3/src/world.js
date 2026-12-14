@@ -598,7 +598,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
     for(const [dial,cx]of[[0,.28],[1,.72]]){
       ctx.beginPath();ctx.ellipse(cx*s,s*.5,s*.16,s*.34,0,0,Math.PI*2);ctx.stroke();
       ctx.textAlign='center';ctx.font='25px monospace';
-      const divisions=dial?4:6;
+      const divisions=dial?4:8;
       for(let i=0;i<=divisions;i++){
         const a=2.35-i*4.7/divisions;
         ctx.fillText(String(i*(dial?2:10)),cx*s-Math.sin(a)*s*.12,s*.51-Math.cos(a)*s*.25);
@@ -901,7 +901,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
         model.x=car.x;model.z=car.z;model.yaw=car.yaw;model.front=front;model.frontY=fy;
       }
       model.lamps.emissiveIntensity=game?.driving===car.id&&game.flashlight?3:0;
-      model.needles[0].rotation.z=2.35-Math.abs(car.speed)*3.6/60*4.7;
+      model.needles[0].rotation.z=2.35-Math.abs(car.speed)*3.6/80*4.7;
       model.needles[1].rotation.z=2.35-(game?.driving===car.id ? .15+Math.abs(car.speed)/CAR_SPEED*.65 : 0)*4.7;
       if(game?.driving===car.id){
         const target=carPoint(car,0,-35);

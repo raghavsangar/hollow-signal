@@ -4,8 +4,8 @@ const ease=t=>{const x=clamp(t);return x*x*(3-2*x);};
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
 export function createEastCampus(shorePoint,rawHeight){
-  // ── 1. HUGE STILLWATER HIGH SCHOOL + COMPOUND BOUNDARY + UPPER-BYPASS & PARK ENTRANCES (a = -1.18, s = 54) ──
-  const sc=shorePoint(-1.18,54),lake=shorePoint(-1.18,0);
+  // ── 1. HUGE STILLWATER HIGH SCHOOL + COMPOUND BOUNDARY + UPPER-BYPASS & PARK ENTRANCES (a = -1.23, s = 41) ──
+  const sc=shorePoint(-1.23,41),lake=shorePoint(-1.23,0);
   const syaw=Math.atan2(lake.x-sc.x,lake.z-sc.z),scos=Math.cos(syaw),ssin=Math.sin(syaw);
   const slevel=rawHeight(sc.x,sc.z);
   const sw=(u,v)=>({x:sc.x+u*scos+v*ssin,z:sc.z-u*ssin+v*scos});
@@ -85,23 +85,27 @@ export function createEastCampus(shorePoint,rawHeight){
   }
 
   // Grand Landscaped Park Entrance Promenade (NO blocking valley road!) + Upper Bypass Road Walkways (TERRACE_ROADS[1] above)
-  const parkStart=sw(0,40.5),parkY=rawHeight(parkStart.x,parkStart.z);
-  const upP=sw(-45.5,-34.0),upY=rawHeight(upP.x,upP.z);
-  const upPE=sw(49.0,-34.0),upYE=rawHeight(upPE.x,upPE.z);
-  const loPW=sw(-45.5,35.5),loYW=rawHeight(loPW.x,loPW.z);
-  const loPE=sw(49.0,35.5),loYE=rawHeight(loPE.x,loPE.z);
+  const parkStart=sw(0,33.5),parkY=rawHeight(parkStart.x,parkStart.z);
+  const s90=(p)=>{const a=Math.atan2(p.z/.95,p.x),r=shorePoint(a,90);return {...r,y:rawHeight(r.x,r.z)};};
+  const upP=sw(-38.0,-37.5),upR=s90(upP),upY=upR.y;
+  const upPE=sw(49.0,-34.2),upRE=s90(upPE),upYE=upRE.y;
+  const loPW=sw(-45.5,27.5),loYW=rawHeight(loPW.x,loPW.z);
+  const loPE=sw(49.0,27.5),loYE=rawHeight(loPE.x,loPE.z);
   const schoolSteps={a:{...sw(0,32.0),y:parkY},b:{...sw(0,20.5),y:slevel},width:12.0,steps:14};
   const upperFlights=[
-    {a:{...sw(-45.5,-15.5),y:slevel},b:{...sw(-45.5,-34.0),y:upY},width:3.2,steps:24},
-    {a:{...sw(49.0,-15.5),y:slevel},b:{...sw(49.0,-34.0),y:upYE},width:3.2,steps:24},
-    {a:{...sw(-45.5,33.5),y:loYW},b:{...sw(-45.5,19.0),y:slevel},width:3.2,steps:18},
-    {a:{...sw(49.0,33.5),y:loYE},b:{...sw(49.0,19.0),y:slevel},width:3.2,steps:18},
+    {a:{...sw(-38.0,-23.0),y:slevel},b:{...upP,y:upY},width:3.2,steps:24},
+    {a:{...sw(49.0,-15.5),y:slevel},b:{...upPE,y:upYE},width:3.2,steps:24},
+    {a:{...sw(-45.5,27.0),y:loYW},b:{...sw(-45.5,19.0),y:slevel},width:3.2,steps:14},
+    {a:{...sw(49.0,27.0),y:loYE},b:{...sw(49.0,19.0),y:slevel},width:3.2,steps:14},
   ];
   const upperWalks=[
-    [{...sw(-45.5,-15.5),y:slevel},{...sw(-45.5,19.0),y:slevel}],
-    [{...sw(-45.5,33.5),y:loYW},{...loPW,y:loYW}],
+    [{...sw(-45.5,-23.0),y:slevel},{...sw(-45.5,19.0),y:slevel}],
+    [{...sw(-45.5,-23.0),y:slevel},{...sw(-38.0,-23.0),y:slevel}],
+    [{...upP,y:upY},upR],
+    [{...sw(-45.5,27.0),y:loYW},{...loPW,y:loYW}],
     [{...sw(49.0,-15.5),y:slevel},{...sw(49.0,19.0),y:slevel}],
-    [{...sw(49.0,33.5),y:loYE},{...loPE,y:loYE}],
+    [{...upPE,y:upYE},upRE],
+    [{...sw(49.0,27.0),y:loYE},{...loPE,y:loYE}],
   ];
   const schoolEntryPath=[
     {...parkStart,y:parkY},
@@ -258,24 +262,24 @@ export function createEastCampus(shorePoint,rawHeight){
 
   function terrain(px,pz,y,roadDistance){
     // Expanded Stillwater High School compound (u=-48..+52, v=-21..+21) + gentle park approach & upper bypass walks
-    if(Math.abs(px-sc.x)<92&&Math.abs(pz-sc.z)<92){
+    if(Math.abs(px-sc.x)<96&&Math.abs(pz-sc.z)<96){
       const [u,v]=sl(px,pz);
-      const padEdge=Math.max(-49-u,u-53,-22-v,v-21.5);
-      if(padEdge<14){
-        const cut=(1-ease(Math.max(0,padEdge)/14))*ease((roadDistance-5.0)/2.8);
+      const padEdge=Math.max(-49-u,u-53,-22-v,(v-21.5)*2.0);
+      if(padEdge<9.5){
+        const cut=(1-ease(Math.max(0,padEdge)/9.5))*ease((roadDistance-5.5)/5.5);
         y=mix(y,slevel,cut);
       }
-      if(Math.abs(u)<12.5&&v>=19.0&&v<=42.0){
+      if(Math.abs(u)<12.5&&v>=19.0&&v<=33.5){
         const t=clamp((32.0-v)/11.5);
         const target=v>32.0?parkY:mix(parkY,slevel,ease(t));
-        const w=ease((12.5-Math.abs(u))/3.5)*ease((roadDistance-4.8)/2.4);
+        const w=ease((12.5-Math.abs(u))/3.5)*ease((roadDistance-5.2)/3.2);
         y=mix(y,target,w);
       }
       for(const f of upperFlights){
         const dx=f.b.x-f.a.x,dz=f.b.z-f.a.z,l2=dx*dx+dz*dz||1;
         const t=clamp(((px-f.a.x)*dx+(pz-f.a.z)*dz)/l2),d=Math.hypot(px-f.a.x-t*dx,pz-f.a.z-t*dz);
         if(d<4.2){
-          const w=(1-ease((d-1.8)/2.4))*ease((roadDistance-4.8)/2.2);
+          const w=(1-ease((d-1.8)/2.4))*ease((roadDistance-5.2)/3.2);
           y=mix(y,mix(f.a.y,f.b.y,t)-.12,w);
         }
       }

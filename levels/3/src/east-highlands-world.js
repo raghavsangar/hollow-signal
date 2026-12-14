@@ -91,7 +91,7 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
     ctx.fillStyle = '#0c5c39'; ctx.fillRect(0, 0, s, 256);
     ctx.strokeStyle = '#f2f7f4'; ctx.lineWidth = 8; ctx.strokeRect(10, 10, s - 20, 236);
     ctx.fillStyle = '#ffffff'; ctx.font = 'bold 30px sans-serif'; ctx.textAlign = 'left';
-    lines.forEach((line, idx) => ctx.fillText(line, 26, 66 + idx * 62));
+    lines.forEach((line, idx) => ctx.fillText(line, 26, 66 + idx * 62, s - 52));
   });
   const signGroup = frame(root); signGroup.name = 'east-town-direction-boards';
   const dirBoard = (x, z, yaw, lines, gantry = false) => {
@@ -113,8 +113,10 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
       piece(sg, plane, m, 0, 3.8, -.13, w, h, 1).rotation.y = pi;
     }
   };
-  // Broaden passRoad highway (10.8m on mountain climb, 9.4m through Kyoto main avenue) + white center dashes & edge stripes
-  ribbon(eh.passRoad.slice(0, 4), 10.8, materials.asphalt, .045).name = 'east-pass-broad-highway';
+  // Broaden passRoad highway cleanly past TERRACE_ROADS[2] junction (zero rail crossing or asphalt lip!)
+  const p0 = eh.passRoad[0], p1 = eh.passRoad[1], pLen = Math.hypot(p1.x - p0.x, p1.z - p0.z), pT = Math.min(.25, 4.2 / pLen);
+  const passStart = { x: p0.x + (p1.x - p0.x) * pT, z: p0.z + (p1.z - p0.z) * pT, y: p0.y + (p1.y - p0.y) * pT };
+  ribbon([passStart, ...eh.passRoad.slice(1, 4)], 10.8, materials.asphalt, .095).name = 'east-pass-broad-highway';
   ribbon(eh.passRoad.slice(3), 9.4, materials.asphalt, .045).name = 'east-main-boulevard';
   for (const road of eh.roads) {
     if (road === eh.passRoad) continue;
@@ -125,7 +127,7 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
   const laneDashes = [];
   for (let i = 1; i < eh.passRoad.length; i++) {
     const a = eh.passRoad[i - 1], b = eh.passRoad[i], len = Math.hypot(b.x - a.x, b.z - a.z);
-    for (let d = 0; d < len; d += 7) {
+    for (let d = i === 1 ? 7 : 0; d < len; d += 7) {
       const t0 = d / len, t1 = Math.min(d + 3.0, len) / len;
       const p0 = { x: a.x + (b.x - a.x) * t0, z: a.z + (b.z - a.z) * t0 };
       const p1 = { x: a.x + (b.x - a.x) * t1, z: a.z + (b.z - a.z) * t1 };
@@ -140,6 +142,7 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
       for (const side of [-1, 1]) {
         for (let k = 0; k < segs; k++) {
           const t0 = k / segs, t1 = (k + 1) / segs;
+          if (i === 1 && t0 * len < 10.5) continue;
           const x0 = a.x + dx * t0 + nx * side * 5.4, z0 = a.z + dz * t0 + nz * side * 5.4;
           const x1 = a.x + dx * t1 + nx * side * 5.4, z1 = a.z + dz * t1 + nz * side * 5.4;
           const y0 = heightAt(x0, z0), y1 = heightAt(x1, z1);
@@ -150,10 +153,10 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
     }
   }
   instances(root, box, stripeMat, laneDashes, false);
-  dirBoard(552, 145.6, pi / 2, ['↑ KIRI HIGHLANDS (霧高原)', '→ KIRI STATION · RICE PADDIES', '← STILLWATER WATERFRONT'], true);
-  dirBoard(608, 145.2, pi / 2, ['↑ SHOPPING ST · SAKURA BRIDGE', '→ KIRI STATION (霧駅)', '← SACRED FOREST SHRINES']);
-  dirBoard(740, 145.2, pi / 2, ['↑ SAKURA HORIZON BRIDGE', '← KIRI SHOPPING ST (商店街)', '→ KIRI STATION · FARMLANDS']);
-  dirBoard(790, 214.0, 0, ['↓ KIRI STATION (霧駅)  150m', '↓ GOLDEN RICE PADDIES', '← KIRI STONE BRIDGE']);
+  dirBoard(552, 145.6, pi / 2, ['↑ KIRI HIGHLANDS (霧高原)', '→ KIRI RAILWAY STATION · PADDIES', '← STILLWATER WATERFRONT'], true);
+  dirBoard(608, 145.2, pi / 2, ['↑ SHOPPING ST · SAKURA BRIDGE', '→ KIRI RAILWAY STATION (霧駅)', '← SACRED FOREST SHRINES']);
+  dirBoard(740, 145.2, pi / 2, ['↑ SAKURA HORIZON BRIDGE', '← KIRI SHOPPING ST (商店街)', '→ KIRI RAILWAY STATION · FARMLANDS']);
+  dirBoard(790, 214.0, 0, ['↓ KIRI RAILWAY STATION (霧駅)  150m', '↓ GOLDEN RICE PADDIES', '← KIRI STONE BRIDGE']);
   batch(signGroup);
   for (const fp of eh.forestPaths) {
     const f = ribbon(fp, 3.6, materials.stone, .04);

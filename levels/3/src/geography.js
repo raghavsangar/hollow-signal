@@ -81,13 +81,13 @@ export const TERRACE_ROADS = TERRACES.map(({offset},tier) => {
   };
   for(let i=0;i<=256;i++){
     const a=i/256*Math.PI*2,ang=a>Math.PI?a-Math.PI*2:a;
-    if(ang>-1.505&&ang<-1.016){
+    if(ang>-1.505&&ang<-0.960){
       if(pts.length&&Math.atan2(pts.at(-1).z/.95,pts.at(-1).x)<=-1.505){
         ramp(-1.505+Math.PI*2,-1.312+Math.PI*2,32,90);
       }
-      if(ang>=-1.312&&ang<=-1.052)pts.push(raised(shorePoint(a,90)));
-      if(ang>-1.052&&pts.length&&Math.atan2(pts.at(-1).z/.95,pts.at(-1).x)<=-1.052){
-        ramp(-1.052+Math.PI*2,-1.016+Math.PI*2,90,32);
+      if(ang>=-1.312&&ang<=-1.030)pts.push(raised(shorePoint(a,90)));
+      if(ang>-1.030&&pts.length&&Math.atan2(pts.at(-1).z/.95,pts.at(-1).x)<=-1.030){
+        ramp(-1.030+Math.PI*2,-0.960+Math.PI*2,90,32);
       }
       continue;
     }

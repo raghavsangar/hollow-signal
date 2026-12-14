@@ -202,7 +202,7 @@ export function buildEastHighlandScenes({
       block(stH, darkTimber, nx, 2.85, 1.4, .52, .52, .08);
       piece(stH, plane, numMat, nx, 2.85, 1.46, .46, .46, 1);
     }
-    const jrSign = signWhiteMat('霧 駅', 'Kiri Station / Miyanoshita Line', true);
+    const jrSign = signWhiteMat('霧 駅', 'Kiri Railway Station', true);
     block(stH, darkTimber, 0, 3.68, 2.58, 5.0, 1.38, .14);
     piece(stH, plane, jrSign, 0, 3.68, 2.67, 4.75, 1.24, 1);
 

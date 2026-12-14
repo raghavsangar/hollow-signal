@@ -25,7 +25,7 @@ export const STAGES = ['arrival', 'blackout', 'equip', 'scout', 'approach', 'hid
   'feeder-danger','signal','return','shrine','moonstone','reveal-note','house','gargoyles','moonstone-found',
   'trap','purify','repair','lantern','banish','retire','balcony','celebration'];
 export const BLACKOUT_DELAY=7, SIGHTING_SECONDS=5, INITIAL_RUSH_SECONDS=12;
-export const WALK_SPEED = 3.2, CAR_SPEED = 50 / 3.6;
+export const WALK_SPEED = 3.2, CAR_SPEED = 80 / 3.6;
 export const SPEED = { roam: 6, chase: 6, search: 6, rush: 18 };
 export const SIGHT_RANGE = 50, SEARCH_SECONDS = 30, SEARCH_RADIUS = 10;
 const KEEPER_SEARCH_ENTRY={x:KEEPER.x+1,z:KEEPER.z+4,towerY:40};
@@ -465,7 +465,7 @@ function driveCar(game,input,dt,world) {
   const car=game.cars.find(car=>car.id===game.driving),p=game.player;
   const throttle=(input.forward||0)-(input.backward||0),steering=(input.left||0)-(input.right||0);
   const target=input.brake||game.binoculars?0:throttle*(throttle<0?4:CAR_SPEED);
-  const acceleration=target===0||Math.sign(target)!==Math.sign(car.speed)&&car.speed!==0?9:4;
+  const acceleration=target===0||Math.sign(target)!==Math.sign(car.speed)&&car.speed!==0?14:8;
   car.speed+=clamp(target-car.speed,-acceleration*dt,acceleration*dt);
   const steps=Math.max(1,Math.ceil(Math.abs(car.speed)*dt/.16));let travelled=0;
   for(let i=0;i<steps;i++){

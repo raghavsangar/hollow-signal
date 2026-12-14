@@ -941,13 +941,13 @@ test('binocular magnification reaches 20x, clamps at both limits and survives lo
   c.changeZoom(g,-1);assert.equal(g.zoom,2);
 });
 
-test('cars reach and hold 50 km/h, brake for optics, exit safely and are not hiding places',()=>{
+test('cars reach and hold 80 km/h, brake for optics, exit safely and are not hiding places',()=>{
   const g=c.createGame(),car=g.cars[0];Object.assign(g.player,c.carPoint(car,-1.85,0));
   g.hasBinoculars=true;
   assert.ok(c.enterCar(g,car,world));const start={...car};
-  tick(g,4,{forward:1});
-  assert.ok(c.distance(start,car)>30);assert.ok(Math.abs(car.speed*3.6-50)<.001);
-  tick(g,.5,{forward:1});assert.ok(Math.abs(car.speed*3.6-50)<.001);
+  tick(g,3,{forward:1});
+  assert.ok(c.distance(start,car)>30);assert.ok(Math.abs(car.speed*3.6-80)<.001);
+  tick(g,.3,{forward:1});assert.ok(Math.abs(car.speed*3.6-80)<.001);
   assert.equal(g.player.stamina,100);
   const yaw=car.yaw;tick(g,.2,{forward:1,left:.5});assert.notEqual(car.yaw,yaw);
   assert.ok(c.toggleBinoculars(g));tick(g,1.6,{forward:1});assert.equal(car.speed,0);

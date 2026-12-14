@@ -40,7 +40,7 @@ function greenDirTex(lines) {
     ctx.fillStyle = '#0c5c39'; ctx.fillRect(0, 0, s, 256);
     ctx.strokeStyle = '#f2f7f4'; ctx.lineWidth = 8; ctx.strokeRect(10, 10, s - 20, 236);
     ctx.fillStyle = '#ffffff'; ctx.font = 'bold 31px sans-serif'; ctx.textAlign = 'left';
-    lines.forEach((line, idx) => ctx.fillText(line, 28, 66 + idx * 64));
+    lines.forEach((line, idx) => ctx.fillText(line, 28, 66 + idx * 64, s - 56));
   });
 }
 
@@ -223,11 +223,11 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
     piece(sg, plane, mat, 0, 3.8, -.13, w, h, 1).rotation.y = pi;
   };
   {
-    const wb = shorePoint(-1.51, 39), eb = shorePoint(-1.005, 39);
+    const wb = shorePoint(-1.51, 39), eb = shorePoint(-0.955, 39);
     greenSign(wb.x, heightAt(wb.x, wb.z), wb.z, .25, ['↗ BYPASS TO UPPER RD', '↑ STILLWATER HIGH SCHOOL', '→ EAST TOWN · WATERFRONT']);
     greenSign(eb.x, heightAt(eb.x, eb.z), eb.z, -.25, ['↖ BYPASS TO UPPER RD', '↑ STILLWATER HIGH SCHOOL', '→ PINE SHRINE · CASTLE']);
     const ep = shorePoint(0.352, 159);
-    greenSign(ep.x, heightAt(ep.x, ep.z), ep.z, .38, ['↗ KIRI HIGHLANDS (霧高原)', '↗ KIRI STATION · PADDIES', '← HIGHMERE CASTLE · TOWN'], 5.4, 2.5);
+    greenSign(ep.x, heightAt(ep.x, ep.z), ep.z, .38, ['↗ KIRI HIGHLANDS (霧高原)', '↗ KIRI RAILWAY STATION · PADDIES', '← HIGHMERE CASTLE · TOWN'], 5.4, 2.5);
   }
 
   // Grand South Main Gatehouse & Brick Guard Booth + Gate Pillars (v = 20.5)
@@ -369,7 +369,8 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
   // 3F Walkable Rooftop Terrace Wing behind building (v=-28.5..-22.2, y=+13.4)
   const rY = 13.4;
   block(schoolGroup, concrete, 2.4, rY - .22, -25.35, 49.0, .44, 6.6);
-  block(schoolGroup, concrete, 2.4, rY / 2 - .2, -25.35, 48.2, rY, 6.0);
+  block(schoolGroup, schoolWallMat, 2.4, rY / 2 - .2, -25.35, 48.2, rY, 6.0);
+  for (let wu = -18; wu <= 18; wu += 6) block(schoolGroup, schoolWinMat, wu, rY - 2.4, -28.38, 4.2, 1.5, .08);
   block(schoolGroup, concrete, -22.0, rY + .65, -25.35, .28, 1.3, 6.4);
   block(schoolGroup, concrete, 2.4, rY + .65, -28.4, 48.8, 1.3, .28);
   block(schoolGroup, concrete, 26.7, rY + .65, -25.35, .28, 1.3, 6.4);

@@ -278,8 +278,8 @@ export function createEastHighlands(shorePoint,rawHeight){
       for(let i=1;i<passRoad.length;i++){
         const a=passRoad[i-1],b=passRoad[i],dx=b.x-a.x,dz=b.z-a.z,l2=dx*dx+dz*dz||1;
         const t=clamp(((px-a.x)*dx+(pz-a.z)*dz)/l2),d=Math.hypot(px-a.x-t*dx,pz-a.z-t*dz);
-        if(d<25.0&&px>=468&&px<=618){
-          const rw=(1-ease(Math.max(0,d-6.8)/18.2))*ease((roadDistance-4.5)/2.2);
+        if(d<25.0&&px>=474&&px<=618){
+          const rw=(1-ease(Math.max(0,d-6.8)/18.2))*ease((roadDistance-4.0)/4.2);
           h=mix(h,mix(a.y,b.y,t),rw);
         }
       }
