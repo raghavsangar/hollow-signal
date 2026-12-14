@@ -91,7 +91,7 @@ export function createEastCampus(shorePoint,rawHeight){
   const upPE=sw(49.0,-34.2),upRE=s90(upPE),upYE=upRE.y;
   const loPW=sw(-45.5,27.5),loYW=rawHeight(loPW.x,loPW.z);
   const loPE=sw(49.0,27.5),loYE=rawHeight(loPE.x,loPE.z);
-  const schoolSteps={a:{...sw(0,32.0),y:parkY},b:{...sw(0,20.5),y:slevel},width:12.0,steps:14};
+  const schoolSteps={a:{...sw(0,25.3),y:parkY},b:{...sw(0,20.5),y:slevel},width:12.0,steps:9};
   const upperFlights=[
     {a:{...sw(-38.0,-23.0),y:slevel},b:{...upP,y:upY},width:3.2,steps:24},
     {a:{...sw(49.0,-15.5),y:slevel},b:{...upPE,y:upYE},width:3.2,steps:24},
@@ -110,6 +110,7 @@ export function createEastCampus(shorePoint,rawHeight){
   const schoolEntryPath=[
     {...parkStart,y:parkY},
     {...sw(0,32.0),y:parkY},
+    {...sw(0,25.3),y:parkY},
     {...sw(0,20.5),y:slevel},
     {...sw(0,3.0),y:slevel},
   ];
@@ -282,9 +283,9 @@ export function createEastCampus(shorePoint,rawHeight){
         y=mix(y,slevel,cut);
       }
       if(Math.abs(u)<12.5&&v>=19.0&&v<=33.5){
-        const t=clamp((32.0-v)/11.5);
-        const drop=(Math.abs(u)<6.5&&v>=20.5&&v<=32.0)?.28*(1-Math.abs(t-.5)*1.4):0;
-        const target=(v>32.0?parkY:mix(parkY,slevel,ease(t)))-Math.max(0,drop);
+        const t=clamp((25.3-v)/4.8);
+        const drop=(Math.abs(u)<6.5&&v>=20.5&&v<=25.3)?.26*(1-Math.abs(t-.5)*1.4):0;
+        const target=(v>25.3?parkY:mix(parkY,slevel,ease(t)))-Math.max(0,drop);
         const w=ease((12.5-Math.abs(u))/3.5)*ease((roadDistance-5.2)/3.2);
         y=mix(y,target,w);
       }

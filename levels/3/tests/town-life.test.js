@@ -227,11 +227,15 @@ test('High School, East Waterfall, Sakura House, and lakeside promenade are trav
   for (const wk of hs.roadWalkways) {
     const wWalker = createTownGame();
     Object.assign(wWalker.player, wk[0]);
-    walkSeg(wWalker, [...wk.slice(1), hs.entryPath[2], hs.entryPath[3]]);
+    walkSeg(wWalker, [...wk.slice(1), ...hs.entryPath.slice(2)]);
   }
+  // Lateral passage along the coastal beach walkway right past High School must remain completely unobstructed
+  const passWalker = createTownGame();
+  Object.assign(passWalker.player, hs.roadWalkways[0][4]);
+  walkSeg(passWalker, [hs.world(0, 32.0), hs.roadWalkways[1][4]]);
   Object.assign(walker.player, hs.entryPath[0]);
   walkSeg(walker, [
-    hs.entryPath[1], hs.entryPath[2], hs.entryPath[3],
+    ...hs.entryPath.slice(1),
     hs.world(0, -2.2), hs.world(0, -7.6),
     hs.world(-16, -7.6), hs.world(-16, -15.8), hs.world(-16, -7.6),
     hs.world(0, -7.6), hs.world(0, -15.8), hs.world(0, -7.6),

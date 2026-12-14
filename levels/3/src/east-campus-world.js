@@ -241,7 +241,7 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
     beachMesh.name = 'high-school-golden-sand-beach'; beachMesh.receiveShadow = true; beachMesh.castShadow = false;
     root.add(beachMesh);
   }
-  const schoolDrive = ribbon(hs.entryPath.slice(0, 2), 12.0, materials.stone, .085);
+  const schoolDrive = ribbon([hs.entryPath[0], hs.entryPath[1], hs.entryPath[2]], 12.0, materials.stone, .085);
   schoolDrive.name = 'high-school-park-promenade';
   for (const [idx, wk] of (hs.roadWalkways || []).entries()) {
     const curb = ribbon(wk, 4.5, materials.concrete, .055);
@@ -281,12 +281,12 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
   }
   const schoolGroup = frame(root, hs.x, hs.level, hs.z, hs.yaw);
   schoolGroup.name = 'stillwater-high-school';
-  // Ceremonial lower park plaza stepped limestone cheek walls flanking south entrance staircase + Upper Bypass Direction Boards
-  for (const sx of [-6.6, 6.6]) {
-    const dyS = hs.steps.b.y - hs.steps.a.y, runS = 11.5, angS = Math.atan2(dyS, runS);
-    const cheek = block(schoolGroup, concrete, sx, -dyS / 2 - .5, 26.25, 1.0, dyS + 1.8, runS + .6, 0xc4b8a6);
+  // Ceremonial compact granite cheek walls flanking recessed 4.8m entrance staircase (well behind coastal walkway!)
+  for (const sx of [-6.45, 6.45]) {
+    const dyS = hs.steps.b.y - hs.steps.a.y, runS = 4.8, angS = Math.atan2(dyS, runS);
+    const cheek = block(schoolGroup, materials.stone, sx, -dyS / 2 - .25, 22.9, .85, dyS + .8, runS + .4, 0xd4cec2);
     cheek.rotation.x = angS;
-    const cap = block(schoolGroup, concrete, sx, -dyS / 2 + .55, 26.25, 1.18, .18, runS + .8, 0xe0d8cb);
+    const cap = block(schoolGroup, materials.stone, sx, -dyS / 2 + .22, 22.9, 1.02, .14, runS + .6, 0xeae4d8);
     cap.rotation.x = angS;
   }
   const steelMat = new THREE.MeshStandardMaterial({ color: 0x8d959b, metalness: .65, roughness: .42 });
