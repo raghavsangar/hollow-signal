@@ -429,7 +429,7 @@ export function carBlocked(car,world) {
     if(roadGrade(p.x,p.z).distance>4.7||towerSurface(p,0)!=null||blocked(p,world,1.1,world.gateOpen,car.id))return true;
   }
   const a=carPoint(car,0,-2),b=carPoint(car,0,2);
-  return Math.abs(heightAt(a.x,a.z)-heightAt(b.x,b.z))>1.8;
+  return Math.abs(walkHeightAt(a.x,a.z)-walkHeightAt(b.x,b.z))>1.8;
 }
 function clearCarAccess(from,to,car,world) {
   for(let i=1;i<=12;i++){
@@ -492,7 +492,7 @@ export function drivingCamera(game,world) {
   let clear=0;
   for(let i=1;i<=steps;i++){
     const t=i/steps,q={x:target.x+offset.x*t,y:target.y+offset.y*t,z:target.z+offset.z*t};
-    if(q.y<heightAt(q.x,q.z)+.35||launch&&q.y<(dockFloor(q.x,q.z)??BOAT_DECK)+.35)break;
+    if(q.y<walkHeightAt(q.x,q.z)+.35||launch&&q.y<(dockFloor(q.x,q.z)??BOAT_DECK)+.35)break;
     const obstacles=[...world.spatial.query(q.x,q.z,.3),...(world.upperObstacles||[]),world.gateOpen?null:world.gate];
     if(obstacles.some(o=>o&&q.y>o.y-.3&&q.y<o.y+o.height+.3&&intersects(q,o,.3)))break;
     if((world.cars||[]).some(car=>car.id!==game.driving&&carIntersects(q,car,.3)&&q.y<heightAt(car.x,car.z)+2))break;

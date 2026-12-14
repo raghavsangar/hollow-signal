@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ALL_DOCKS, BOAT_DOCKS, ISLAND, ISLAND_DOCK, PINE_SHRINE, YOKOCHO_MARKET, CHAPEL_STAIRS, RURAL_SITES,
-  EAST_HIGHLANDS, HIGH_SCHOOL, EAST_STREAM, SAKURA_HOUSE, PROMENADE, RIDGE_CASTLE, RING_ROAD, shorePoint,
-  aboard, blocked, boatBlocked, boatPoint, clamp, createTownGame, createWorldData, distance, drivingCamera,
-  floorHeight, interact, interaction, isValidSave, lakeBlocked, mooringFor, playerEye, roadGrade, saveGame,
+  EAST_HIGHLANDS, HIGH_SCHOOL, EAST_STREAM, SAKURA_HOUSE, PROMENADE, RIDGE_CASTLE, RING_ROAD, TERRACE_ROADS, shorePoint,
+  aboard, blocked, boatBlocked, boatPoint, carPoint, clamp, createTownGame, createWorldData, distance, drivingCamera,
+  enterCar, floorHeight, interact, interaction, isValidSave, lakeBlocked, mooringFor, playerEye, roadGrade, saveGame,
   toggleBinoculars, toggleDrivingView, updateGame, walkHeightAt,
 } from '../src/core.js';
 import { TOWN_PLACES, residentsAt, shopOpen } from '../src/residents.js';
@@ -393,4 +393,28 @@ test('High School valley bypass, waterfall gorge stairways without lamps, and Mi
   walkSeg(stWalk, [{ x: 845, z: 237 }, { x: 845, z: st.stairs.z1 }, { x: 845, z: st.northPlat.z }, { x: 828, z: st.northPlat.z }]);
   assert.ok(Math.abs(floorHeight(stWalk) - st.northPlat.y) < 0.06, 'station platform elevation matches deck');
   walkSeg(stWalk, [{ x: 845, z: st.northPlat.z }, { x: 845, z: st.northStairs.z0 }, { x: 845, z: 215 }]);
+
+  // Cars must physically drive across all gorge bridges, passRoad climb, Kiri River bridges, and farmCrossRoad
+  const driveTest = createTownGame();
+  const car = driveTest.cars[0];
+  const driveRoute = (wps) => {
+    Object.assign(car, { x: wps[0].x, z: wps[0].z, speed: 0, yaw: Math.atan2(-(wps[1].x - wps[0].x), -(wps[1].z - wps[0].z)) });
+    Object.assign(driveTest.player, carPoint(car, -1.85, 0));
+    if (!driveTest.driving) assert.ok(enterCar(driveTest, car, world));
+    for (let i = 1; i < wps.length; i++) {
+      for (let s = 0; s < 360; s++) {
+        if (Math.hypot(wps[i].x - car.x, wps[i].z - car.z) < 2.2) break;
+        car.yaw = Math.atan2(-(wps[i].x - car.x), -(wps[i].z - car.z));
+        updateGame(driveTest, { forward: 1 }, 1 / 60, world);
+      }
+    }
+    assert.ok(Math.hypot(car.x - wps.at(-1).x, car.z - wps.at(-1).z) < 3, `failed to reach end of bridge route at (${wps.at(-1).x},${wps.at(-1).z})`);
+  };
+  driveRoute(TERRACE_ROADS[0].slice(12, 23).reverse());
+  driveRoute(TERRACE_ROADS[1].slice(12, 22).reverse());
+  driveRoute([...TERRACE_ROADS[2].slice(14, 22).reverse(), ...EAST_HIGHLANDS.passRoad.slice(0, 4)]);
+  driveRoute([{ x: 640, z: 152 }, { x: 640, z: 212 }]);
+  driveRoute([{ x: 765, z: 152 }, { x: 765, z: 212 }]);
+  driveRoute([{ x: 925, z: 148 }, { x: 925, z: 210 }]);
+  driveRoute([{ x: 795, z: 212 }, { x: 795, z: 316 }]);
 });

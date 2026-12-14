@@ -1,5 +1,8 @@
 @import '../../2/src/style.css';
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
 :root{background:#091116}
+#hud{position:fixed;inset:0;overflow:hidden}
+.objective{left:max(56px,calc(env(safe-area-inset-left,0px) + 56px));top:max(42px,calc(env(safe-area-inset-top,0px) + 42px));max-width:calc(100vw - 112px)}
 .brand{font:11px Consolas,monospace;letter-spacing:3px}
 .title-block{top:22%;width:640px}
 .title-block h1{font-size:clamp(74px,7vw,118px)}
@@ -57,4 +60,4 @@
 body.in-optics #crosshair,body.in-optics #map-panel,body.in-optics .bottom-controls,body.in-optics #ingame-mode-btn{display:none}
 #ending{background:radial-gradient(ellipse at 50% 40%,#203039b8,#03090df5)}
 @media(max-height:780px){.title-block{top:17%}.title-block h1{font-size:74px}.menu-actions{gap:5px}.synopsis{line-height:1.6}.tagline{margin-bottom:12px}#controller-status{margin-top:8px}}
-@media(max-width:850px){.optics-readout{gap:12px;font-size:8px}.objective{max-width:48%}#objective-text{font-size:17px}#objective-detail{font-size:10px}.transmission{display:none}}
+@media(max-width:850px){.optics-readout{gap:12px;font-size:8px}.objective{left:max(40px,calc(env(safe-area-inset-left,0px) + 40px));top:max(34px,calc(env(safe-area-inset-top,0px) + 34px));max-width:48%}#objective-text{font-size:17px}#objective-detail{font-size:10px}.transmission{display:none}}

@@ -896,7 +896,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
     for(const car of game?.cars||data.cars){
       const model=carGroups.get(car.id);
       if(model.x!==car.x||model.z!==car.z||model.yaw!==car.yaw){
-        const front=carPoint(car,0,-2),back=carPoint(car,0,2),fy=heightAt(front.x,front.z),by=heightAt(back.x,back.z);
+        const front=carPoint(car,0,-2),back=carPoint(car,0,2),fy=walkHeightAt(front.x,front.z),by=walkHeightAt(back.x,back.z);
         model.group.position.set(car.x,(fy+by)/2+.05,car.z);model.group.rotation.set(Math.atan2(fy-by,4),car.yaw,0,'YXZ');
         model.x=car.x;model.z=car.z;model.yaw=car.yaw;model.front=front;model.frontY=fy;
       }
@@ -906,7 +906,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
       if(game?.driving===car.id){
         const target=carPoint(car,0,-35);
         headlights.position.set(model.front.x,model.frontY+.85,model.front.z);
-        headlights.target.position.set(target.x,heightAt(target.x,target.z)+.6,target.z);
+        headlights.target.position.set(target.x,walkHeightAt(target.x,target.z)+.6,target.z);
       }
     }
     launch.animate(t,game,headlights,motion);

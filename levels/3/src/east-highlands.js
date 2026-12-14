@@ -93,7 +93,7 @@ export function createEastHighlands(shorePoint,rawHeight){
     'Gion Spice Stall','Kamo Soba House','Bamboocraft Guild','Evening Lantern Inn',
   ];
   const northSpecs=[604,619,658,673,688,704,720,731,784,800,822,860].map(x=>[x,141]);
-  const southSpecs=[604,619,658,673,688,704,720,731,746,784,800,892].map(x=>[x,221]);
+  const southSpecs=[604,619,658,673,688,704,720,731,746,782,805,892].map(x=>[x,221]);
   northSpecs.forEach(([hx,hz],i)=>houses.push({
     id:`kyoto-n-${i}`,x:hx,z:hz,w:12.6,d:9.2,yaw:0,y:level,
     open:i%3===0,copperRoof:i%3===1,name:houseNames[i],
@@ -123,7 +123,7 @@ export function createEastHighlands(shorePoint,rawHeight){
     stairs:{x0:841.0,x1:849.0,z0:235.0,z1:233.4,y0:level,y1:level+.85},
     northStairs:{x0:841.0,x1:849.0,z0:226.4,z1:228.2,y0:level,y1:level+.85},
     ramp:{x0:806,x1:814,z0:229.0,z1:232.6,y0:level,y1:level+.85},
-    train:{x:792,z:235.6,cars:2,carLen:17.2,w:2.9},
+    train:{x:819,z:235.6,cars:2,carLen:17.2,w:2.9},
     crossings:[640,795,845,955],
     road:stationRoad,
   };
@@ -243,7 +243,7 @@ export function createEastHighlands(shorePoint,rawHeight){
       const eastMask=ease((px-545)/35);
       // Keep plateau level cleanly across x ∈ [570..1240], z ∈ [-165..+455] so distant mountains rise seamlessly beyond x=1205
       const platEdge=Math.max(570-px,px-1250,-165-pz,pz-455);
-      const platW=(1-ease(Math.max(0,platEdge)/45))*eastMask;
+      const platW=(1-ease(Math.max(0,platEdge)/45))*eastMask*ease((roadDistance-4.2)/4.2);
       h=mix(y,level,platW);
       // Gentle northern forest knoll undulation (flattened cleanly around shrine glades)
       if(pz<108&&px>570&&px<1060){
