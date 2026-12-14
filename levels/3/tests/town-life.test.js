@@ -386,10 +386,11 @@ test('High School valley bypass, waterfall gorge stairways without lamps, and Mi
     walkSeg(w, [fl.b]);
   }
 
-  // 3) Kiri Station crossing -> entrance stairs -> raised platform -> concourse is walkable
+  // 3) Kiri Station crossing -> entrance stairs -> raised platform -> walk-through concourse -> town street works cleanly
   const st = EAST_HIGHLANDS.station;
   const stWalk = createTownGame();
   Object.assign(stWalk.player, { x: 845, z: 244 });
   walkSeg(stWalk, [{ x: 845, z: 237 }, { x: 845, z: st.stairs.z1 }, { x: 845, z: st.northPlat.z }, { x: 828, z: st.northPlat.z }]);
   assert.ok(Math.abs(floorHeight(stWalk) - st.northPlat.y) < 0.06, 'station platform elevation matches deck');
+  walkSeg(stWalk, [{ x: 845, z: st.northPlat.z }, { x: 845, z: st.northStairs.z0 }, { x: 845, z: 215 }]);
 });

@@ -67,9 +67,12 @@ export function createEastHighlands(shorePoint,rawHeight){
     [{x:985,z:204,y:level},{x:1072,z:192,y:level},{x:1072,z:vistaBridge.z+vistaBridge.len/2,y:level}],
   ];
   const stationRoad=[
-    {x:795,z:246.5,y:level},{x:845,z:246.5,y:level},{x:845,z:239.8,y:level},
+    {x:795,z:246.5,y:level},{x:845,z:246.5,y:level},{x:845,z:239.2,y:level},
   ];
-  const roads=[passRoad,southStreet,farmMainRoad,farmCrossRoad,stationRoad,...bridgeLinks];
+  const stationTownLink=[
+    {x:845,z:212.0,y:level},{x:845,z:227.6,y:level},
+  ];
+  const roads=[passRoad,southStreet,farmMainRoad,farmCrossRoad,stationRoad,stationTownLink,...bridgeLinks];
 
   // ── 5. SACRED RIVER TORII GATE + FISHING DECKS (copilot-image-f5ca22, b06db3) ──
   const riverTorii={x:1006,z:166,y:riverY,yaw:-Math.PI/2,span:10.5,height:12.0};
@@ -118,8 +121,9 @@ export function createEastHighlands(shorePoint,rawHeight){
     platX0:814,platX1:876,
     northPlat:{x:845,z:230.8,w:62,d:5.2,y:level+.85},
     stairs:{x0:841.0,x1:849.0,z0:235.0,z1:233.4,y0:level,y1:level+.85},
+    northStairs:{x0:841.0,x1:849.0,z0:226.4,z1:228.2,y0:level,y1:level+.85},
     ramp:{x0:806,x1:814,z0:229.0,z1:232.6,y0:level,y1:level+.85},
-    train:{x:774,z:235.6,cars:2,carLen:17.2,w:2.9},
+    train:{x:792,z:235.6,cars:2,carLen:17.2,w:2.9},
     crossings:[640,795,845,955],
     road:stationRoad,
   };
@@ -179,10 +183,11 @@ export function createEastHighlands(shorePoint,rawHeight){
   for(const sh of farmSheds)addBox(sh.x,sh.z,sh.w,sh.d,4.2,sh.y,'farm-shed',sh.yaw);
   for(const sp of shoppingAlley.shops)addBox(sp.x,sp.z,sp.w,sp.d,6.4,sp.y,'kyoto-shop',sp.yaw);
   for(const ct of cottageLane.cottages)addBox(ct.x,ct.z,ct.w,ct.d,5.8,ct.y,'farm-cottage',ct.yaw);
-  // Railway station two-story concourse walls & parked KiHa train (center x=841..849 open for entrance stairs & ticket gates!)
-  addBox(station.northPlat.x-10.5,station.northPlat.z-2.1,13.0,.8,6.2,station.northPlat.y,'station-hall');
-  addBox(station.northPlat.x+10.5,station.northPlat.z-2.1,13.0,.8,6.2,station.northPlat.y,'station-hall');
-  addBox(station.northPlat.x,station.northPlat.z-3.6,34.0,.4,6.2,station.northPlat.y,'station-hall');
+  // Railway station two-story concourse walls & parked KiHa train (center x=841..849 open on BOTH track & town sides!)
+  addBox(station.northPlat.x-10.5,station.northPlat.z-1.9,13.0,.5,6.2,station.northPlat.y,'station-hall');
+  addBox(station.northPlat.x+10.5,station.northPlat.z-1.9,13.0,.5,6.2,station.northPlat.y,'station-hall');
+  addBox(station.northPlat.x-10.5,station.northPlat.z-2.5,13.0,.5,6.2,station.northPlat.y,'station-hall');
+  addBox(station.northPlat.x+10.5,station.northPlat.z-2.5,13.0,.5,6.2,station.northPlat.y,'station-hall');
   addBox(station.train.x,station.train.z,station.train.cars*station.train.carLen+.6,station.train.w,4.2,level,'highland-train');
   for(const dk of fishingDecks){
     for(const s of [-1,1])addBox(dk.x+s*(dk.w/2-.12),dk.z,.24,dk.d,1.1,dk.y,'fishing-deck-rail');
@@ -295,6 +300,9 @@ export function createEastHighlands(shorePoint,rawHeight){
     }
     if(px>=station.stairs.x0&&px<=station.stairs.x1&&pz>=station.stairs.z1&&pz<=station.stairs.z0){
       return mix(station.stairs.y0,station.stairs.y1,(station.stairs.z0-pz)/(station.stairs.z0-station.stairs.z1));
+    }
+    if(px>=station.northStairs.x0&&px<=station.northStairs.x1&&pz>=station.northStairs.z0&&pz<=station.northStairs.z1){
+      return mix(station.northStairs.y0,station.northStairs.y1,(pz-station.northStairs.z0)/(station.northStairs.z1-station.northStairs.z0));
     }
     if(px>=station.ramp.x0&&px<=station.ramp.x1&&pz>=station.ramp.z0&&pz<=station.ramp.z1){
       return mix(station.ramp.y0,station.ramp.y1,(px-station.ramp.x0)/(station.ramp.x1-station.ramp.x0));
