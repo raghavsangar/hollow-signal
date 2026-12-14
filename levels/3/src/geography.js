@@ -499,6 +499,8 @@ function baseHeight(x,z) {
     const edge=p===SHRINE?Math.max(Math.abs(x-p.x)-p.w/2,Math.abs(z-p.z)-p.d/2):distance({x,z},p)-radius;
     if(edge<blend)value=lerp(value,level,1-smooth(Math.max(0,edge)/blend));
   }
+  const parkEdge=Math.max(Math.abs(x+12.2)-10.4,Math.abs(z-365.8)-7.4);
+  if(parkEdge<6)value=lerp(value,11.7,(1-smooth(Math.max(0,parkEdge)/6))*smooth((grade.distance-5)/2));
   let nearest=Infinity,stairHeight=value;
   for(const s of gradeCells.get(`${Math.floor(x/32)},${Math.floor(z/32)}`)||[]){
     if(!s.flight)continue;

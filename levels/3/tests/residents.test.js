@@ -42,6 +42,10 @@ test('a repeating day has opening shifts, classes, a football match, after-schoo
   assert.ok(distance(...together)>.4&&distance(...together)<1.6);
   assert.ok(at(18.65,{festival:true}).some(p=>p.action==='Watching the lanterns'));
   assert.deepEqual(at(10),at(10),'seeking the clock must reproduce the same residents');
+  const pitch=DISTRICT.pitch,levelY=walkHeightAt(pitch.x,pitch.z);
+  for(const [dx,dz]of[[-7.5,-2.6],[7.5,-2.6],[-7.5,2.6],[7.5,2.6],[.1,5.25],[4.5,5.25]]){
+    assert.ok(Math.abs(walkHeightAt(pitch.x+dx,pitch.z+dz)-levelY)<.02,'park pitch and swings must sit on a level terrace');
+  }
 });
 
 test('commutes follow continuous dry lanes; no walking through a school wall, planter, rail car, or fountain',()=>{

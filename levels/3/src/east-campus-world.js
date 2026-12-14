@@ -494,6 +494,7 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
     const cragPos = [], cragUV = [];
     for (let x = 320; x < 525; x += TERRAIN_STEP) {
       for (let z = 120; z < 235; z += TERRAIN_STEP) {
+        if (Math.abs(Math.atan2((z + 1) / .95, x + 1) - 0.41) > 0.036) continue;
         for (const tri of [[[x, z], [x, z + TERRAIN_STEP], [x + TERRAIN_STEP, z]], [[x + TERRAIN_STEP, z], [x, z + TERRAIN_STEP], [x + TERRAIN_STEP, z + TERRAIN_STEP]]]) {
           const pts = tri.map(([xx, zz]) => [xx, heightAt(xx, zz) + .04, zz]), ys = pts.map(q => q[1]);
           if (Math.max(...ys) - Math.min(...ys) < 1.05) continue;
@@ -591,8 +592,10 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
   }
   for (const fl of [...EAST_STREAM.waterfall.flights, ...EAST_STREAM.gorgeFlights]) {
     stairMesh(eastGroup, fl.a, fl.b, fl.width, fl.steps, materials.stone, materials.stone, cedar);
-    gorgeLamp(eastGroup, fl.a.x, fl.a.y, fl.a.z, 3.8);
-    gorgeLamp(eastGroup, fl.b.x, fl.b.y, fl.b.z, 3.8);
+    const dx = fl.b.x - fl.a.x, dz = fl.b.z - fl.a.z, d = Math.hypot(dx, dz) || 1;
+    const nx = dz / d, nz = -dx / d;
+    gorgeLamp(eastGroup, fl.a.x + nx * 1.95, fl.a.y, fl.a.z + nz * 1.95, 3.8);
+    gorgeLamp(eastGroup, fl.b.x + nx * 1.95, fl.b.y, fl.b.z + nz * 1.95, 3.8);
   }
   // Cozy Wooden Garden Gazebo Pavilion on lower-right terrace (copilot-image-1bc989.png bottom-right!)
   {
@@ -606,11 +609,11 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
     piece(gg, new THREE.ConeGeometry(gz.r + .9, 1.8, 6), kawaraMat, 0, 4.05, 0);
     block(gg, lanternGlow, 0, 2.85, 0, .42, .52, .42);
   }
-  // Foreground Promenade Warm Overlook Streetlamp & Sakura Framing Trees + Dense Night Forest Backdrop!
+  // Foreground Promenade Warm Overlook Streetlamp on solid bank pavement (never in water channel!)
   {
-    const fgL = shorePoint(0.410, 14);
-    gorgeLamp(eastGroup, fgL.x, 8.0, fgL.z, 4.2);
-    emitters.push({ position: new THREE.Vector3(fgL.x, 12.6, fgL.z), fixture: 'gorge-promenade', color: 0xffb866, intensity: 100, distance: Infinity });
+    const fgL = shorePoint(0.434, 13.5), fgY = heightAt(fgL.x, fgL.z);
+    gorgeLamp(eastGroup, fgL.x, fgY, fgL.z, 4.2);
+    emitters.push({ position: new THREE.Vector3(fgL.x, fgY + 4.4, fgL.z), fixture: 'gorge-promenade', color: 0xffb866, intensity: 100, distance: Infinity });
   }
   for (const [a, s, sc] of [[0.365, 22, 1.25], [0.368, 42, 1.15], [0.370, 68, 1.1], [0.448, 24, 1.25], [0.452, 44, 1.15]]) {
     const tp = shorePoint(a, s);
@@ -750,20 +753,20 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
   }
   batch(eastGroup);
 
-  // ── 4. CATENARY HANGING LANTERN STRINGS ACROSS BANKS & MARKETS (1+1+1 = 3 draw calls!) ──
+  // ── 4. CATENARY HANGING LANTERN STRINGS ACROSS BANKS & MARKETS (visible 3D cables & sockets!) ──
   const festoonGroup = frame(root);
   festoonGroup.name = 'waterfront-market-lantern-strings';
   const festoonBulbMat = new THREE.MeshStandardMaterial({
     color: 0xffe4a0, emissive: 0xffb347, emissiveIntensity: .65, roughness: .35,
   });
-  const festoonCableMat = new THREE.LineBasicMaterial({ color: 0x1a1d20 });
-  const poleInstances = [], bulbInstances = [], wireVerts = [];
+  const festoonCableMat = new THREE.MeshStandardMaterial({ color: 0x2b3036, roughness: .6 });
+  const poleInstances = [], bulbInstances = [], capInstances = [], wireInstances = [];
   const addString = (p0, p1, sag = .75, nBulbs = 9, withPoles = true) => {
     const a = v(p0.x, p0.y, p0.z), b = v(p1.x, p1.y, p1.z);
     if (withPoles) {
       for (const p of [a, b]) {
-        const gy = heightAt(p.x, p.z);
-        poleInstances.push({ x: p.x, y: (p.y + gy) / 2, z: p.z, sx: .065, sy: Math.max(.5, p.y - gy), sz: .065 });
+        const gy = walkHeightAt(p.x, p.z);
+        poleInstances.push({ x: p.x, y: (p.y + gy) / 2, z: p.z, sx: .075, sy: Math.max(.5, p.y - gy + .15), sz: .075 });
       }
     }
     let prev = a;
@@ -771,8 +774,16 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
       const t = i / (nBulbs + 1);
       const cur = a.clone().lerp(b, t);
       cur.y -= 4 * sag * t * (1 - t);
-      wireVerts.push(prev.x, prev.y, prev.z, cur.x, cur.y, cur.z);
-      if (i <= nBulbs) bulbInstances.push({ x: cur.x, y: cur.y - .13, z: cur.z, sx: .125, sy: .145, sz: .125 });
+      const seg = cur.clone().sub(prev), len = seg.length();
+      if (len > .01) {
+        const mid = prev.clone().lerp(cur, .5);
+        wireInstances.push({ x: mid.x, y: mid.y, z: mid.z, sx: .022, sy: len, sz: .022,
+          q: new THREE.Quaternion().setFromUnitVectors(up, seg.normalize()) });
+      }
+      if (i <= nBulbs) {
+        capInstances.push({ x: cur.x, y: cur.y - .03, z: cur.z, sx: .045, sy: .06, sz: .045 });
+        bulbInstances.push({ x: cur.x, y: cur.y - .13, z: cur.z, sx: .125, sy: .145, sz: .125 });
+      }
       prev = cur;
     }
   };
@@ -794,8 +805,8 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
     const pL = yk.at(d, -s * 5.2), pR = yk.at(d + 5.5, s * 5.2);
     addString({ ...pL, y: heightAt(pL.x, pL.z) + 4.4 }, { ...pR, y: heightAt(pR.x, pR.z) + 4.4 }, .62, 8, false);
   }
-  // C) Lakeside promenade bank festoon strings (Cedar Bay bank, West Esplanade, Pine Cove bank, Highmere mouth)
-  for (const [startA, endA, steps] of [[0.24, 0.54, 8], [2.04, 2.24, 6], [-1.25, -0.88, 10], [-2.40, -2.26, 4]]) {
+  // C) Lakeside promenade bank festoon strings (stopped cleanly outside promBridge stream mouth!)
+  for (const [startA, endA, steps] of [[0.24, 0.375, 4], [0.445, 0.56, 3], [2.04, 2.24, 6], [-1.25, -0.88, 10], [-2.40, -2.26, 4]]) {
     for (let i = 0; i < steps; i++) {
       const a0 = startA + (endA - startA) * (i / steps), a1 = startA + (endA - startA) * ((i + 1) / steps);
       const p0 = shorePoint(a0, 11.1), p1 = shorePoint(a1, 11.1);
@@ -804,10 +815,9 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
     }
   }
   instances(festoonGroup, cyl, darkIron, poleInstances, false);
+  instances(festoonGroup, cyl, festoonCableMat, wireInstances, false);
+  instances(festoonGroup, cyl, darkIron, capInstances, false);
   instances(festoonGroup, sphere, festoonBulbMat, bulbInstances, false);
-  const wireGeo = new THREE.BufferGeometry();
-  wireGeo.setAttribute('position', new THREE.Float32BufferAttribute(wireVerts, 3));
-  festoonGroup.add(new THREE.LineSegments(wireGeo, festoonCableMat));
 
   function animate(t, power, game) {
     waterTex.offset.y = -(t * .42) % 1;

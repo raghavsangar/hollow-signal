@@ -149,32 +149,35 @@ export function createEastCampus(shorePoint,rawHeight){
   const epC=shorePoint(0.41,9),epA=shorePoint(0.392,9),epB=shorePoint(0.428,9);
   const promBridge={x:epC.x,z:epC.z,y:8.00,yaw:Math.atan2(epB.x-epA.x,epB.z-epA.z),len:11.6,width:5.6,arch:.85};
 
-  // Left & Right Diagonal Illuminated Gorge Staircases positioned cleanly OUTSIDE bridge abutments & road edges!
-  const shPt=(a,s)=>({...shorePoint(a,s),y:rawHeight(shorePoint(a,s).x,shorePoint(a,s).z)});
-  const wfBase=shPt(0.369,155.5),wfMid=shorePoint(0.369,167.5),wfTop=shorePoint(0.369,180.0);
+  // Left & Right Diagonal Illuminated Gorge Staircases anchored flush to exact road shoulder heights!
+  const roadAt=(a,s)=>rawHeight(shorePoint(a,s).x,shorePoint(a,s).z);
+  const ptAt=(a,s,y)=>({...shorePoint(a,s),y:y??roadAt(a,s)});
+  const lR0=roadAt(0.369,32),lR1=roadAt(0.369,90),lR2=roadAt(0.369,150);
+  const rR0=roadAt(0.451,32),rR1=roadAt(0.451,90),rR2=roadAt(0.451,150);
+  const wfBase=ptAt(0.369,155.8,lR2),wfMid=ptAt(0.369,170.0,48.7),wfTop=ptAt(0.369,184.0);
   const wfFlights=[
-    {a:wfBase,b:{...wfMid,y:48.8},width:3.0,steps:16},
-    {a:{...wfMid,y:48.8},b:{...wfTop,y:58.8},width:3.0,steps:20},
+    {a:wfBase,b:wfMid,width:3.0,steps:18},
+    {a:wfMid,b:wfTop,width:3.0,steps:24},
   ];
   const gorgeFlights=[
-    // Left flank walkways connecting Lower (s=32) -> Middle (s=90) -> Upper (s=150) cleanly past road shoulders
-    {a:shPt(0.369,38.0),b:shPt(0.369,84.0),width:3.2,steps:44},
-    {a:shPt(0.369,96.0),b:shPt(0.369,144.0),width:3.2,steps:52},
-    // Right flank walkways connecting Lower (s=32) -> Gazebo Terrace (s=54) -> Middle (s=90) -> Upper (s=150)
-    {a:shPt(0.451,38.0),b:{...shorePoint(0.451,51.8),y:12.4},width:3.2,steps:16},
-    {a:{...shorePoint(0.451,56.2),y:12.4},b:shPt(0.451,84.0),width:3.2,steps:26},
-    {a:shPt(0.451,96.0),b:shPt(0.451,144.0),width:3.2,steps:52},
+    // Left flank staircases matching exact Road 0 -> Road 1 -> Road 2 deck heights
+    {a:ptAt(0.369,37.8,lR0),b:ptAt(0.369,84.2,lR1),width:3.2,steps:44},
+    {a:ptAt(0.369,95.8,lR1),b:ptAt(0.369,144.2,lR2),width:3.2,steps:52},
+    // Right flank staircases matching Road 0 -> Gazebo Terrace (s=54) -> Road 1 -> Road 2
+    {a:ptAt(0.451,37.8,rR0),b:ptAt(0.451,51.8,12.22),width:3.2,steps:16},
+    {a:ptAt(0.451,56.2,12.22),b:ptAt(0.451,84.2,rR1),width:3.2,steps:26},
+    {a:ptAt(0.451,95.8,rR1),b:ptAt(0.451,144.2,rR2),width:3.2,steps:52},
   ];
   const gorgeWalks=[
-    [shPt(0.369,32.0),shPt(0.369,38.0)],
-    [shPt(0.369,84.0),shPt(0.369,96.0)],
-    [shPt(0.369,144.0),shPt(0.369,155.5)],
-    [shPt(0.451,32.0),shPt(0.451,38.0)],
-    [{...shorePoint(0.451,51.8),y:12.4},{...shorePoint(0.451,56.2),y:12.4}],
-    [shPt(0.451,84.0),shPt(0.451,96.0)],
-    [shPt(0.451,144.0),shPt(0.451,150.0)],
+    [ptAt(0.369,32.0,lR0),ptAt(0.369,37.8,lR0)],
+    [ptAt(0.369,84.2,lR1),ptAt(0.369,95.8,lR1)],
+    [ptAt(0.369,144.2,lR2),ptAt(0.369,155.8,lR2)],
+    [ptAt(0.451,32.0,rR0),ptAt(0.451,37.8,rR0)],
+    [ptAt(0.451,51.8,12.22),ptAt(0.451,56.2,12.22)],
+    [ptAt(0.451,84.2,rR1),ptAt(0.451,95.8,rR1)],
+    [ptAt(0.451,144.2,rR2),ptAt(0.451,150.0,rR2)],
   ];
-  const gazebo={...shorePoint(0.451,54),y:12.4,r:3.4};
+  const gazebo={...shorePoint(0.451,54),y:12.22,r:3.4};
 
   const hp=shorePoint(0.482,65),pondP=shorePoint(0.415,62),hyaw=Math.atan2(pondP.x-hp.x,pondP.z-hp.z);
   const hcos=Math.cos(hyaw),hsin=Math.sin(hyaw),hlevel=14.15;
@@ -300,8 +303,8 @@ export function createEastCampus(shorePoint,rawHeight){
       for(const f of [...wfFlights,...gorgeFlights]){
         const dx=f.b.x-f.a.x,dz=f.b.z-f.a.z,l2=dx*dx+dz*dz||1;
         const t=clamp(((px-f.a.x)*dx+(pz-f.a.z)*dz)/l2),d=Math.hypot(px-f.a.x-t*dx,pz-f.a.z-t*dz);
-        if(d<4.4){
-          const w=(1-ease((d-1.8)/2.6))*ease((roadDistance-5.2)/2.0);
+        if(d<4.6){
+          const w=(1-ease((d-1.9)/2.7))*ease((roadDistance-4.6)/1.6);
           y=mix(y,mix(f.a.y,f.b.y,t)-.18,w);
         }
       }

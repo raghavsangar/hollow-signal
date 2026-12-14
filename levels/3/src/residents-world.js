@@ -200,7 +200,7 @@ function storefronts(street,root,landmarks,k){
 }
 
 function schoolyard(street,root,k){
-  const {box,part,rod,ground,sign,timber}=k,b=D.school,g=frame(street,b.x,b.groundY,b.z,b.turn*pi/2),z=b.d/2+.38;
+  const {box,part,oval,rod,ground,sign,timber,stone,light}=k,b=D.school,g=frame(street,b.x,b.groundY,b.z,b.turn*pi/2),z=b.d/2+.38;
   sign(g,0,3.12,z,b.w-.9,1.14,'SOUTH QUAY SCHOOL','CLASS  08:30–15:00    /    VISITORS TO THE YARD','#40596a');
   box(g,0,2.55,z+.6,b.w-.4,.17,1.55,0x748e91).rotation.x=.09;
   const board=ground(street,b.x+b.w/2+.18,b.z-1,pi/2);
@@ -213,7 +213,30 @@ function schoolyard(street,root,k){
     box(porch,1.93,1.45,z,.12,3.63,.12,0x707b68);
     rod(porch,[1.94,2.55,z],[1.14,3.22,z],.05,0x707b68);
   }
-  const q=D.pitch;pavers(street,k,q.x,q.z,15.7,5.85,[0x758869,0x7d8d6d,0x81916f],1.2,.76,.07);
+  const q=D.pitch;
+  // Levelled neighborhood park terrace (turf apron, flagstone walkway, north stone retaining wall, benches, lanterns & trees)
+  const park=ground(street,q.x,q.z+.7);
+  box(park,0,-.04,0,20.8,.12,14.6,0x5a7349);
+  box(park,0,.02,-5.6,19.4,.08,2.2,0xdad4c6,stone);
+  box(park,0,1.15,7.3,21.2,3.1,.75,0xc7c0b0,stone);
+  box(park,0,2.76,7.3,21.5,.18,.95,0xe6dfd0,stone);
+  for(const s of [-1,1]){
+    box(park,s*10.4,.28,1.8,.34,.75,11.0,0xc7c0b0,stone);
+    box(park,s*8.2,.04,4.8,3.6,.08,3.4,0xdad4c6,stone);
+    const lx=s*8.4,lz=5.8;
+    box(park,lx,.75,lz,.36,1.5,.36,0xc4bdb0,stone);
+    box(park,lx,1.65,lz,.34,.36,.34,0xffe4a0,light);
+    part(park,'cone',lx,1.98,lz,.42,.26,.42,0x495354).rotation.y=pi/4;
+    const tx=s*8.9,tz=5.6;
+    part(park,'cyl',tx,1.7,tz,.17,3.4,.17,cedar,timber);
+    for(let b=0;b<4;b++){
+      part(park,'cone',tx,3.2+b*.65,tz,1.45-b*.24,1.25,1.45-b*.24,s<0?0xe8a4ba:0x4b6b42);
+    }
+    for(let f=0;f<4;f++)flower(park,k,s*(4.2+f*.45),.05,6.2,[0xe88ca9,0xf4d26b,0xffffff,0x85a9d9][f]);
+  }
+  bench(park,k,-4.4,.05,5.1);
+  bench(park,k,6.8,.05,5.1);
+  pavers(street,k,q.x,q.z,15.7,5.85,[0x758869,0x7d8d6d,0x81916f],1.2,.76,.07);
   const paint=(x,z,X,Z,c=cream)=>{
     const len=Math.hypot(X-x,Z-z),n=Math.ceil(len/.7);for(let i=0;i<n;i++){
       const t=(i+.5)/n,xx=x+(X-x)*t,zz=z+(Z-z)*t;

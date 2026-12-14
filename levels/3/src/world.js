@@ -417,8 +417,11 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   const waterfront=new THREE.Group();waterfront.name='marine-drive';scene.add(waterfront);
   const shoreRails=[],benchWood=[],benchFrames=[],planters=[],greenery=[],bollards=[];
   for(const [from,to]of MARINE_STRETCHES){
-    const path=Array.from({length:97},(_,i)=>shorePoint(from+(to-from)*i/96,11));
-    ribbon(path.filter((_,i)=>from>.2||i>99||Math.abs(from+(to-from)*i/96-0.41)>=0.015),8,materials.paving,.15).name='brick-waterfront-promenade';
+    const spans=from<.41&&to>.41?[[from,.391],[.429,to]]:[[from,to]];
+    for(const [a0,a1]of spans){
+      const n=Math.max(8,Math.round((a1-a0)*96/(to-from)));
+      ribbon(Array.from({length:n+1},(_,i)=>shorePoint(a0+(a1-a0)*i/n,11)),8,materials.paving,.15).name='brick-waterfront-promenade';
+    }
     const count=Math.ceil((to-from)*355/2.5);
     for(let i=0;i<=count;i++){
       const a=from+(to-from)*i/count,p=shorePoint(a,6.5),y=heightAt(p.x,p.z);
