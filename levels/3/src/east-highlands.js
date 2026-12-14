@@ -66,7 +66,10 @@ export function createEastHighlands(shorePoint,rawHeight){
     [{x:985,z:148,y:level},{x:1072,z:130,y:level},{x:1072,z:vistaBridge.z-vistaBridge.len/2,y:level}],
     [{x:985,z:204,y:level},{x:1072,z:192,y:level},{x:1072,z:vistaBridge.z+vistaBridge.len/2,y:level}],
   ];
-  const roads=[passRoad,southStreet,farmMainRoad,farmCrossRoad,...bridgeLinks];
+  const stationRoad=[
+    {x:795,z:246.5,y:level},{x:845,z:246.5,y:level},{x:845,z:239.8,y:level},
+  ];
+  const roads=[passRoad,southStreet,farmMainRoad,farmCrossRoad,stationRoad,...bridgeLinks];
 
   // ── 5. SACRED RIVER TORII GATE + FISHING DECKS (copilot-image-f5ca22, b06db3) ──
   const riverTorii={x:1006,z:166,y:riverY,yaw:-Math.PI/2,span:10.5,height:12.0};
@@ -87,7 +90,7 @@ export function createEastHighlands(shorePoint,rawHeight){
     'Gion Spice Stall','Kamo Soba House','Bamboocraft Guild','Evening Lantern Inn',
   ];
   const northSpecs=[604,619,658,673,688,704,720,731,784,800,822,860].map(x=>[x,141]);
-  const southSpecs=[604,619,658,673,688,704,720,731,784,800,822,860].map(x=>[x,221]);
+  const southSpecs=[604,619,658,673,688,704,720,731,746,784,800,892].map(x=>[x,221]);
   northSpecs.forEach(([hx,hz],i)=>houses.push({
     id:`kyoto-n-${i}`,x:hx,z:hz,w:12.6,d:9.2,yaw:0,y:level,
     open:i%3===0,copperRoof:i%3===1,name:houseNames[i],
@@ -108,16 +111,17 @@ export function createEastHighlands(shorePoint,rawHeight){
     ],
   };
 
-  // ── 7. KIRI RAILWAY STATION & SCENIC HIGHLAND RAIL CORRIDOR (copilot-image-0ab00f.png) ──
+  // ── 7. KIRI RAILWAY STATION & SCENIC HIGHLAND RAIL CORRIDOR (copilot-image-7032ce.png) ──
   const station={
     name:'Kiri Highlands Station',
     trackZ:237.0,x0:575,x1:1138,
-    platX0:815,platX1:875,
-    northPlat:{x:845,z:232.3,w:60,d:3.6,y:level+.76},
-    southPlat:{x:845,z:241.7,w:60,d:3.2,y:level+.76},
-    ramp:{x0:807,x1:815,z0:230.5,z1:234.1,y0:level,y1:level+.76},
-    train:{x:865,z:237.0,cars:2,carLen:17.2,w:2.9},
-    crossings:[640,795,955],
+    platX0:814,platX1:876,
+    northPlat:{x:845,z:230.8,w:62,d:5.2,y:level+.85},
+    stairs:{x0:841.0,x1:849.0,z0:235.0,z1:233.4,y0:level,y1:level+.85},
+    ramp:{x0:806,x1:814,z0:229.0,z1:232.6,y0:level,y1:level+.85},
+    train:{x:774,z:235.6,cars:2,carLen:17.2,w:2.9},
+    crossings:[640,795,845,955],
+    road:stationRoad,
   };
 
   // ── 8. GOLDEN RICE PADDIES & EMBEDDED FARMLAND COTTAGE LANE (copilot-image-d2f526.png) ──
@@ -175,10 +179,11 @@ export function createEastHighlands(shorePoint,rawHeight){
   for(const sh of farmSheds)addBox(sh.x,sh.z,sh.w,sh.d,4.2,sh.y,'farm-shed',sh.yaw);
   for(const sp of shoppingAlley.shops)addBox(sp.x,sp.z,sp.w,sp.d,6.4,sp.y,'kyoto-shop',sp.yaw);
   for(const ct of cottageLane.cottages)addBox(ct.x,ct.z,ct.w,ct.d,5.8,ct.y,'farm-cottage',ct.yaw);
-  // Railway station shelter wall & parked train car collision bounds (north platform ramp x=807..875 stays walkable!)
-  addBox(station.northPlat.x,station.northPlat.z-1.5,14.0,.4,3.2,station.northPlat.y,'station-shelter');
+  // Railway station two-story concourse walls & parked KiHa train (center x=841..849 open for entrance stairs & ticket gates!)
+  addBox(station.northPlat.x-10.5,station.northPlat.z-2.1,13.0,.8,6.2,station.northPlat.y,'station-hall');
+  addBox(station.northPlat.x+10.5,station.northPlat.z-2.1,13.0,.8,6.2,station.northPlat.y,'station-hall');
+  addBox(station.northPlat.x,station.northPlat.z-3.6,34.0,.4,6.2,station.northPlat.y,'station-hall');
   addBox(station.train.x,station.train.z,station.train.cars*station.train.carLen+.6,station.train.w,4.2,level,'highland-train');
-  addBox(station.southPlat.x,station.southPlat.z,station.southPlat.w,station.southPlat.d,2.0,level,'station-south-plat');
   for(const dk of fishingDecks){
     for(const s of [-1,1])addBox(dk.x+s*(dk.w/2-.12),dk.z,.24,dk.d,1.1,dk.y,'fishing-deck-rail');
     addBox(dk.x,dk.z+dk.side*(dk.d/2-.12),dk.w,.24,1.1,dk.y,'fishing-deck-rail');
@@ -268,8 +273,8 @@ export function createEastHighlands(shorePoint,rawHeight){
       for(let i=1;i<passRoad.length;i++){
         const a=passRoad[i-1],b=passRoad[i],dx=b.x-a.x,dz=b.z-a.z,l2=dx*dx+dz*dz||1;
         const t=clamp(((px-a.x)*dx+(pz-a.z)*dz)/l2),d=Math.hypot(px-a.x-t*dx,pz-a.z-t*dz);
-        if(d<22.0&&px>=468&&px<=618){
-          const rw=(1-ease(Math.max(0,d-4.8)/17.2))*ease((roadDistance-4.5)/2.2);
+        if(d<25.0&&px>=468&&px<=618){
+          const rw=(1-ease(Math.max(0,d-6.8)/18.2))*ease((roadDistance-4.5)/2.2);
           h=mix(h,mix(a.y,b.y,t),rw);
         }
       }
@@ -287,6 +292,9 @@ export function createEastHighlands(shorePoint,rawHeight){
     }
     if(Math.abs(px-station.northPlat.x)<=station.northPlat.w/2&&Math.abs(pz-station.northPlat.z)<=station.northPlat.d/2){
       return station.northPlat.y;
+    }
+    if(px>=station.stairs.x0&&px<=station.stairs.x1&&pz>=station.stairs.z1&&pz<=station.stairs.z0){
+      return mix(station.stairs.y0,station.stairs.y1,(station.stairs.z0-pz)/(station.stairs.z0-station.stairs.z1));
     }
     if(px>=station.ramp.x0&&px<=station.ramp.x1&&pz>=station.ramp.z0&&pz<=station.ramp.z1){
       return mix(station.ramp.y0,station.ramp.y1,(px-station.ramp.x0)/(station.ramp.x1-station.ramp.x0));

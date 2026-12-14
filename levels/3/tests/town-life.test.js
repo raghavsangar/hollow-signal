@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ALL_DOCKS, BOAT_DOCKS, ISLAND, ISLAND_DOCK, PINE_SHRINE, YOKOCHO_MARKET, CHAPEL_STAIRS, RURAL_SITES,
-  EAST_HIGHLANDS, HIGH_SCHOOL, EAST_STREAM, SAKURA_HOUSE, PROMENADE, RIDGE_CASTLE, shorePoint,
+  EAST_HIGHLANDS, HIGH_SCHOOL, EAST_STREAM, SAKURA_HOUSE, PROMENADE, RIDGE_CASTLE, RING_ROAD, shorePoint,
   aboard, blocked, boatBlocked, boatPoint, clamp, createTownGame, createWorldData, distance, drivingCamera,
   floorHeight, interact, interaction, isValidSave, lakeBlocked, mooringFor, playerEye, roadGrade, saveGame,
   toggleBinoculars, toggleDrivingView, updateGame, walkHeightAt,
@@ -361,4 +361,35 @@ test('streams and courtyard pond block player foot and bike entry while keeping 
   for (const pt of SAKURA_HOUSE.courtyardSteps) {
     assert.equal(blocked(pt, world), false, 'Sakura House courtyard steps must stay dry and passable');
   }
+});
+
+test('High School valley bypass, waterfall gorge stairways without lamps, and Miyanoshita Kiri Station stairs work cleanly', () => {
+  const walkSeg = (walker, pts) => {
+    for (const p of pts) {
+      let n = 0;
+      while (distance(walker.player, p) > 0.1 && n++ < 2200) {
+        walker.player.yaw = Math.atan2(walker.player.x - p.x, walker.player.z - p.z);
+        tick(walker, 0.05, { forward: Math.min(1, distance(walker.player, p) / 0.16) });
+      }
+      assert.ok(n < 2200, `walk blocked near (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
+    }
+  };
+  // 1) RING_ROAD bypasses High School valley via upper road cleanly (no road blocking park entrance)
+  assert.ok(roadGrade(HIGH_SCHOOL.entryPath[0].x, HIGH_SCHOOL.entryPath[0].z).distance > 12, 'valley below High School has no road');
+  assert.ok(RING_ROAD.some(p => Math.atan2(p.z / 0.95, p.x) > -1.24 && Math.atan2(p.z / 0.95, p.x) < -1.12 && walkHeightAt(p.x, p.z) > 20), 'RING_ROAD routes onto upper road');
+
+  // 2) Gorge waterfall stairs stay clear of streetlamps and are walkable end-to-end
+  for (const fl of [...EAST_STREAM.waterfall.flights, ...EAST_STREAM.gorgeFlights]) {
+    assert.ok(world.streetLamps.every(l => distance(l, fl.a) > 4 && distance(l, fl.b) > 4), 'no streetlamp inside waterfall stairs');
+    const w = createTownGame();
+    Object.assign(w.player, fl.a);
+    walkSeg(w, [fl.b]);
+  }
+
+  // 3) Kiri Station crossing -> entrance stairs -> raised platform -> concourse is walkable
+  const st = EAST_HIGHLANDS.station;
+  const stWalk = createTownGame();
+  Object.assign(stWalk.player, { x: 845, z: 244 });
+  walkSeg(stWalk, [{ x: 845, z: 237 }, { x: 845, z: st.stairs.z1 }, { x: 845, z: st.northPlat.z }, { x: 828, z: st.northPlat.z }]);
+  assert.ok(Math.abs(floorHeight(stWalk) - st.northPlat.y) < 0.06, 'station platform elevation matches deck');
 });

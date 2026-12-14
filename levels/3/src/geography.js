@@ -70,8 +70,31 @@ export const KEEPER_MAP={x:KEEPER.x-.5,z:KEEPER.z+4.6};
 export const STAIRS = {x:LIGHTHOUSE.x-10,z:LIGHTHOUSE.z-12};
 export const TERRACES = [{offset:32},{offset:90},{offset:150}];
 function raised(p) {return {...p,y:rawHeight(p.x,p.z)};}
-export const TERRACE_ROADS = TERRACES.map(({offset}) =>
-  Array.from({length:257},(_,i)=>raised(shorePoint(i/256*Math.PI*2,offset))));
+export const TERRACE_ROADS = TERRACES.map(({offset},tier) => {
+  if(tier>0)return Array.from({length:257},(_,i)=>raised(shorePoint(i/256*Math.PI*2,offset)));
+  const pts=[];
+  const ramp=(a0,a1,s0,s1)=>{
+    for(let k=1;k<=16;k++){
+      const t=k/16,e=.8*t+.2*smooth(t);
+      pts.push(raised(shorePoint(lerp(a0,a1,t),lerp(s0,s1,e))));
+    }
+  };
+  for(let i=0;i<=256;i++){
+    const a=i/256*Math.PI*2,ang=a>Math.PI?a-Math.PI*2:a;
+    if(ang>-1.505&&ang<-1.016){
+      if(pts.length&&Math.atan2(pts.at(-1).z/.95,pts.at(-1).x)<=-1.505){
+        ramp(-1.505+Math.PI*2,-1.312+Math.PI*2,32,90);
+      }
+      if(ang>=-1.312&&ang<=-1.052)pts.push(raised(shorePoint(a,90)));
+      if(ang>-1.052&&pts.length&&Math.atan2(pts.at(-1).z/.95,pts.at(-1).x)<=-1.052){
+        ramp(-1.052+Math.PI*2,-1.016+Math.PI*2,90,32);
+      }
+      continue;
+    }
+    pts.push(raised(shorePoint(a,32)));
+  }
+  return pts;
+});
 export const RING_ROAD = TERRACE_ROADS[0];
 export const PROMENADE = Array.from({length:513},(_,i)=>shorePoint(i/512*Math.PI*2,9));
 export const MARINE_STRETCHES = [[.1,.68],[1.45,2.05],[2.5,2.95],[-2.65,-2.15]];
@@ -132,7 +155,7 @@ export const HILL_ROADS = [.95,2.7,-.45,-2.65].map(a=>{
   }
   return path;
 });
-export const VALLEY_STAIRS = Array.from({length:8},(_,i)=>i*Math.PI/4+.18).flatMap((a,i)=>
+export const VALLEY_STAIRS = Array.from({length:8},(_,i)=>i===6?-1.535:i*Math.PI/4+.18).flatMap((a,i)=>
   [[32,58,60,90],[90,118,120,150]].map((offsets,tier)=>{
     const path=offsets.map((s,j)=>raised(shorePoint(a+[0,.012,.026,.013][j],s)));
     const first=distance(path[0],path[1])-9,last=distance(path[2],path[3])-9;
@@ -141,7 +164,8 @@ export const VALLEY_STAIRS = Array.from({length:8},(_,i)=>i*Math.PI/4+.18).flatM
   })).filter(stair=>stair.path.slice(1).every((b,i)=>{
     const a=stair.path[i],count=Math.ceil(distance(a,b));
     return Array.from({length:count+1},(_,j)=>({x:lerp(a.x,b.x,j/count),z:lerp(a.z,b.z,j/count)}))
-      .every(p=>pathDistance(p,HILL_ROADS)>10);
+      .every(p=>pathDistance(p,HILL_ROADS)>10&&
+        (stair.id.endsWith('-1')||distance(p,stair.path[0])<12||distance(p,stair.path.at(-1))<12||pathDistance(p,[TERRACE_ROADS[0]])>10));
   }));
 export const STAIR_PATHS = VALLEY_STAIRS.map(s=>s.path);
 export const VALLEY_LANDINGS=VALLEY_STAIRS.flatMap(stair=>stair.path.slice(1,-1).map((p,j)=>{
@@ -272,7 +296,7 @@ export const BUILDINGS = (() => {
     Object.assign(b,{turn:choice.turn,w:choice.w,d:choice.d,frontRoad:choice.p});
   }
   // Closed infill lots cleared for shrines, temple, east stream, highland pass, Sakura Villa & expanded High School.
-  return buildings.filter(b=>!['block-2-57','block-1-43','block-2-43','block-0-7','block-1-7','block-2-7','block-2-5','block-0-9','block-1-97','block-0-95','block-0-99'].includes(b.id));
+  return buildings.filter(b=>!['block-2-57','block-1-43','block-2-43','block-0-7','block-1-7','block-2-7','block-2-5','block-0-9','block-1-13','block-1-97','block-1-98','block-0-95','block-0-97','block-0-99','block-0-94','block-0-96','block-1-94'].includes(b.id));
 })();
 export const HIDDEN_HOUSE={...BUILDINGS.find(b=>b.open&&!b.shop&&b.tier===1&&b.x<0&&b.z>0),address:'17 WILLOW LANE'};
 export const HOLY_WATER=localPoint(HIDDEN_HOUSE,1.5,-1.8);
@@ -694,9 +718,11 @@ export function streetLampSites(){
       pathDistance(p,ROADS)>5.8&&pathDistance(p,[FOREST_PATH,GRID_ROAD])>4&&
       ENTRANCE_PATHS.every(a=>pathDistance(p,[a.path])>a.width/2+1.4)&&
       pathDistance(p,[SAKURA_HOUSE.stepPath])>2.6&&
-      pathDistance(p,[EAST_HIGHLANDS.passRoad])>5.0&&
+      pathDistance(p,[EAST_HIGHLANDS.passRoad])>6.8&&
       pathDistance(p,[HIGH_SCHOOL.entryPath])>6.5&&
       pathDistance(p,HIGH_SCHOOL.upperWalks||[])>4.5&&
+      pathDistance(p,(HIGH_SCHOOL.upperFlights||[]).map(f=>[f.a,f.b]))>4.5&&
+      pathDistance(p,[...(EAST_STREAM.gorgeFlights||[]).map(f=>[f.a,f.b]),...(EAST_STREAM.waterfall?.flights||[]).map(f=>[f.a,f.b])])>5.2&&
       VALLEY_STAIRS.every(s=>pathDistance(p,[s.path])>s.width/2+1.5)&&
       VALLEY_LANDINGS.every(l=>distance(p,l)>Math.max(...l.outline.map(q=>distance(q,l)))+1)&&
       (HIGH_SCHOOL.local(p.x,p.z)[0]<-51||HIGH_SCHOOL.local(p.x,p.z)[0]>54||HIGH_SCHOOL.local(p.x,p.z)[1]<-26||HIGH_SCHOOL.local(p.x,p.z)[1]>24)&&

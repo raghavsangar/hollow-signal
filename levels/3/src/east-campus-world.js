@@ -10,24 +10,38 @@ import { canvasTexture, instances, signTexture } from './visuals.js';
 const pi = Math.PI, up = new THREE.Vector3(0, 1, 0), v = (x, y, z) => new THREE.Vector3(x, y, z);
 
 function stairMesh(parent, a, b, width, steps, riserMat, treadMat, railMat) {
-  const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz);
+  const dx = b.x - a.x, dz = b.z - a.z, dy = b.y - a.y, len = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz);
   const g = frame(parent, a.x, a.y, a.z, yaw);
-  const run = len / steps, rise = (b.y - a.y) / steps, box = new THREE.BoxGeometry(1, 1, 1);
+  const run = len / steps, rise = dy / steps, box = new THREE.BoxGeometry(1, 1, 1);
+  const slope = Math.hypot(len, dy), pitch = -Math.atan2(dy, len);
+  // Continuous deeply grounded stone soffit & end piers (prevents floating corners on steep hillsides)
+  const spine = piece(g, box, riserMat, 0, dy / 2 - 3.6, len / 2, width - .12, 7.2, slope + .6);
+  spine.rotation.x = pitch;
+  piece(g, box, riserMat, 0, -2.65, .25, width - .06, 5.2, 1.1);
+  piece(g, box, riserMat, 0, dy - 2.65, len - .25, width - .06, 5.2, 1.1);
   for (let i = 0; i < steps; i++) {
-    const zc = (i + .5) * run, yc = (i + .5) * rise;
-    piece(g, box, riserMat, 0, yc / 2 - 1.2, zc, width - .14, Math.max(.2, yc) + 2.4, run + .02);
-    piece(g, box, treadMat, 0, (i + 1) * rise - .03, zc, width, .08, run + .04);
+    const zc = (i + .5) * run;
+    piece(g, box, treadMat, 0, (i + 1) * rise - .04, zc, width, .10, run + .05);
   }
   if (railMat) {
-    const slope = Math.hypot(len, b.y - a.y), pitch = -Math.atan2(b.y - a.y, len);
     for (const sx of [-width / 2 + .12, width / 2 - .12]) {
       for (let t = 0; t <= 1.001; t += .25) {
-        piece(g, box, railMat, sx, t * (b.y - a.y) + .52, t * len, .07, 1.04, .07);
+        piece(g, box, railMat, sx, t * dy + .52, t * len, .07, 1.04, .07);
       }
-      const bar = piece(g, box, railMat, sx, (b.y - a.y) / 2 + 1.04, len / 2, .07, .07, slope);
+      const bar = piece(g, box, railMat, sx, dy / 2 + 1.04, len / 2, .07, .07, slope);
       bar.rotation.x = pitch;
     }
   }
+}
+
+function greenDirTex(lines) {
+  return canvasTexture(512, (ctx, s) => {
+    ctx.canvas.height = 256;
+    ctx.fillStyle = '#0c5c39'; ctx.fillRect(0, 0, s, 256);
+    ctx.strokeStyle = '#f2f7f4'; ctx.lineWidth = 8; ctx.strokeRect(10, 10, s - 20, 236);
+    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 31px sans-serif'; ctx.textAlign = 'left';
+    lines.forEach((line, idx) => ctx.fillText(line, 28, 66 + idx * 64));
+  });
 }
 
 export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageTex) {
@@ -178,15 +192,41 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
     }
   };
 
-  // ── 1. HUGE STILLWATER HIGH SCHOOL + BOUNDARY WALL + UPPER-TO-LOWER WALKWAYS ──
+  // ── 1. HUGE STILLWATER HIGH SCHOOL + BOUNDARY WALL + UPPER-BYPASS & PARK ENTRANCES ──
   const hs = HIGH_SCHOOL;
-  const schoolDrive = ribbon(hs.entryPath.slice(0, 3), 12.0, materials.asphalt, .04);
-  schoolDrive.name = 'high-school-driveway';
+  const schoolDrive = ribbon(hs.entryPath.slice(0, 2), 12.0, materials.paving, .04);
+  schoolDrive.name = 'high-school-park-promenade';
+  stairMesh(root, hs.steps.a, hs.steps.b, hs.steps.width, hs.steps.steps, materials.stone, materials.paving, concrete);
   for (const wk of hs.upperWalks) {
     ribbon(wk, 3.6, materials.paving, .05).name = 'school-perimeter-walkway';
   }
   const schoolGroup = frame(root, hs.x, hs.level, hs.z, hs.yaw);
   schoolGroup.name = 'stillwater-high-school';
+  // Ceremonial lower park plaza stepped limestone cheek walls flanking south entrance staircase + Upper Bypass Direction Boards
+  for (const sx of [-6.6, 6.6]) {
+    const dyS = hs.steps.b.y - hs.steps.a.y, runS = 11.5, angS = Math.atan2(dyS, runS);
+    const cheek = block(schoolGroup, concrete, sx, -dyS / 2 - .5, 26.25, 1.0, dyS + 1.8, runS + .6, 0xc4b8a6);
+    cheek.rotation.x = angS;
+    const cap = block(schoolGroup, concrete, sx, -dyS / 2 + .55, 26.25, 1.18, .18, runS + .8, 0xe0d8cb);
+    cap.rotation.x = angS;
+  }
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x8d959b, metalness: .65, roughness: .42 });
+  const greenSign = (px, py, pz, yaw, lines, w = 4.6, h = 2.2) => {
+    const sg = frame(root, px, py, pz, yaw);
+    for (const sx of [-w * .36, w * .36]) piece(sg, cyl, steelMat, sx, 2.2, 0, .11, 4.4, .11);
+    const tex = greenDirTex(lines);
+    const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, roughness: .42, emissive: 0xffffff, emissiveIntensity: .28 });
+    block(sg, steelMat, 0, 3.8, -.06, w + .18, h + .18, .10);
+    piece(sg, plane, mat, 0, 3.8, .01, w, h, 1);
+    piece(sg, plane, mat, 0, 3.8, -.13, w, h, 1).rotation.y = pi;
+  };
+  {
+    const wb = shorePoint(-1.51, 39), eb = shorePoint(-1.005, 39);
+    greenSign(wb.x, heightAt(wb.x, wb.z), wb.z, .25, ['↗ BYPASS TO UPPER RD', '↑ STILLWATER HIGH SCHOOL', '→ EAST TOWN · WATERFRONT']);
+    greenSign(eb.x, heightAt(eb.x, eb.z), eb.z, -.25, ['↖ BYPASS TO UPPER RD', '↑ STILLWATER HIGH SCHOOL', '→ PINE SHRINE · CASTLE']);
+    const ep = shorePoint(0.352, 159);
+    greenSign(ep.x, heightAt(ep.x, ep.z), ep.z, .38, ['↗ KIRI HIGHLANDS (霧高原)', '↗ KIRI STATION · PADDIES', '← HIGHMERE CASTLE · TOWN'], 5.4, 2.5);
+  }
 
   // Grand South Main Gatehouse & Brick Guard Booth + Gate Pillars (v = 20.5)
   for (const gx of [-7.0, 7.0]) {
@@ -529,9 +569,9 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
         midR.rotation.x = pitch;
       }
     }
-    // Stone bridge abutment towers anchored deep into both canyon cliff walls + 6 warm bridge lampposts!
-    for (const [sz, yb] of [[-gb.len / 2 + .8, gb.yL - gb.y], [gb.len / 2 - .8, gb.yR - gb.y]]) {
-      block(bg, materials.stone, 0, yb - 4.2, sz, gb.width + .8, 8.6, 2.4);
+    // Deeply anchored stone bridge abutment towers & wing walls sealing bridge ends into cliff rock (zero sky gap!)
+    for (const [sz, yb] of [[-gb.len / 2 + 1.0, gb.yL - gb.y], [gb.len / 2 - 1.0, gb.yR - gb.y]]) {
+      block(bg, materials.stone, 0, yb - 6.8, sz, gb.width + 1.4, 14.0, 3.8);
     }
     for (const sz of [-gb.len * .38, 0, gb.len * .38]) {
       const tb = (sz + gb.len / 2) / gb.len, ub = sz / (gb.len / 2);
@@ -543,7 +583,10 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
     root.add(bl);
   }
 
-  // Diagonal Illuminated Gorge Staircases & Pedestrian Walkways across Lower -> Middle -> Upper Levels!
+  // Diagonal Illuminated Gorge Staircases & Clean Level Sidewalk Connectors across Lower -> Middle -> Upper Levels!
+  for (const wk of EAST_STREAM.gorgeWalks || []) {
+    ribbon(wk, 3.4, materials.stone, .05).name = 'gorge-stair-walkway';
+  }
   for (const fl of [...EAST_STREAM.waterfall.flights, ...EAST_STREAM.gorgeFlights]) {
     stairMesh(eastGroup, fl.a, fl.b, fl.width, fl.steps, materials.stone, materials.stone, cedar);
     gorgeLamp(eastGroup, fl.a.x, fl.a.y, fl.a.z, 3.8);
@@ -702,7 +745,7 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
     leafC.rotation.set(-.25, i * .9, 0);
   }
   // Real foliage pastel-pink Sakura trees framing Sakura Villa!
-  for (const [tu, tv, sc] of [[-7.2, 2.5, 1.25], [6.8, -1.5, 1.35], [-6.5, -5.8, 1.15], [5.8, 5.4, 1.05]]) {
+  for (const [tu, tv, sc] of [[-7.2, 2.5, 1.25], [6.2, -5.2, 1.35], [-6.5, -5.8, 1.15], [5.8, 5.4, 1.05]]) {
     naturalTree(houseGroup, tu, 0, tv, sakuraLeafMat, sc);
   }
   batch(eastGroup);

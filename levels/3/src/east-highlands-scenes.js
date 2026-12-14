@@ -8,7 +8,7 @@ const pi = Math.PI;
 export function buildEastHighlandScenes({
   root, eh, materials, ribbon, block, rod,
   cedar, darkTimber, darkRoofMat, creamWall, shojiMat, lampGlow, vermilion, goldMat,
-  sakuraLeafMat, redLeafMat,
+  sakuraLeafMat, redLeafMat, treeOrn,
 }) {
   const random = randomGenerator(77419);
   const box = new THREE.BoxGeometry(1, 1, 1);
@@ -16,27 +16,52 @@ export function buildEastHighlandScenes({
   const plane = new THREE.PlaneGeometry(1, 1);
   const rockGeo = new THREE.DodecahedronGeometry(1, 0);
 
-  // ── 1. DEDICATED KIRI RAILWAY STATION & 2-CAR KIHA TRAIN (copilot-image-0ab00f.png) ──
+  // ── 1. MIYANOSHITA-STYLE TWO-STORY KIRI RAILWAY STATION, LEVEL CROSSING & KIHA TRAIN (copilot-image-7032ce.png) ──
   const stGroup = frame(root);
   stGroup.name = 'kiri-railway-station';
   const st = eh.station;
-  const ballastMat = materials.stone.clone(); ballastMat.color.set(0x6d706a);
-  const ballastRibbon = ribbon([{ x: st.x0, z: st.trackZ }, { x: st.x1, z: st.trackZ }], 4.6, ballastMat, .04);
+  const trackZs = [st.trackZ - 1.4, st.trackZ + 1.4];
+  const ballastMat = materials.stone.clone(); ballastMat.color.set(0x686b65);
+  const ballastRibbon = ribbon([{ x: st.x0, z: st.trackZ }, { x: st.x1, z: st.trackZ }], 7.4, ballastMat, .04);
   ballastRibbon.name = 'highland-rail-ballast';
 
   const tieMat = new THREE.MeshStandardMaterial({ color: 0x38281d, roughness: .92 });
-  const railMat = new THREE.MeshStandardMaterial({ color: 0x89929a, roughness: .35, metalness: .72 });
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x9aa4ac, roughness: .32, metalness: .76 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x6f777d, roughness: .48, metalness: .62 });
+  const concMat = materials.concrete.clone(); concMat.color.set(0xbabbb3);
+  const glowFluorescent = new THREE.MeshStandardMaterial({ color: 0xfff3d4, emissive: 0xffd082, emissiveIntensity: 1.55, roughness: .3 });
+  const signWhiteMat = (title, sub, jr = false) => {
+    const tex = canvasTexture(512, (ctx, s) => {
+      ctx.canvas.height = 160;
+      ctx.fillStyle = '#f5f2e9'; ctx.fillRect(0, 0, s, 160);
+      ctx.strokeStyle = '#1f282a'; ctx.lineWidth = 6; ctx.strokeRect(4, 4, s - 8, 152);
+      if (jr) {
+        ctx.fillStyle = '#0e8542'; ctx.fillRect(24, 34, 68, 52);
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('JR', 58, 72);
+      }
+      ctx.fillStyle = '#14191c'; ctx.font = 'bold 54px serif'; ctx.textAlign = 'center';
+      ctx.fillText(title, s / 2 + (jr ? 22 : 0), 80);
+      ctx.font = 'bold 24px sans-serif';
+      ctx.fillText(sub, s / 2 + (jr ? 22 : 0), 128);
+    });
+    return new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffe6ba, emissiveIntensity: .18, roughness: .42 });
+  };
+  const hallGlassMat = new THREE.MeshStandardMaterial({ map: shojiMat.map, emissiveMap: shojiMat.map, emissive: 0xffa842, emissiveIntensity: .34, roughness: .45 });
+
+  // Double Railway Tracks (timber ties + 4 steel rails + wide concrete level crossing at x=845 & road crossings!)
   const ties = [];
-  for (let x = st.x0 + 1; x <= st.x1 - 1; x += .75) {
-    if (st.crossings.some(cx => Math.abs(x - cx) < 3.6)) continue;
-    ties.push({ x, y: eh.level + .08, z: st.trackZ, sx: .22, sy: .10, sz: 2.35, ry: 0 });
+  for (const tz of trackZs) {
+    for (let x = st.x0 + 1; x <= st.x1 - 1; x += .75) {
+      if (st.crossings.some(cx => Math.abs(x - cx) < (cx === 845 ? 4.8 : 3.6))) continue;
+      ties.push({ x, y: eh.level + .08, z: tz, sx: .22, sy: .10, sz: 2.2, ry: 0 });
+    }
+    for (const rz of [-.54, .54]) {
+      block(stGroup, railMat, (st.x0 + st.x1) / 2, eh.level + .14, tz + rz, st.x1 - st.x0, .09, .08);
+    }
   }
   instances(stGroup, box, tieMat, ties, false);
-  for (const rz of [-.54, .54]) {
-    block(stGroup, railMat, (st.x0 + st.x1) / 2, eh.level + .14, st.trackZ + rz, st.x1 - st.x0, .09, .08);
-  }
 
-  // Level railway crossings (Fumikiri) at road intersections x = 640, 795, 955
   const hazardMat = new THREE.MeshStandardMaterial({
     map: canvasTexture(128, (ctx, s) => {
       ctx.fillStyle = '#e4bc32'; ctx.fillRect(0, 0, s, s);
@@ -47,16 +72,33 @@ export function buildEastHighlandScenes({
     }),
     roughness: .65,
   });
-  const redSignalMat = new THREE.MeshStandardMaterial({ color: 0xe62922, emissive: 0xd92218, emissiveIntensity: .85 });
+  const redSignalMat = new THREE.MeshStandardMaterial({ color: 0xe62922, emissive: 0xd92218, emissiveIntensity: .95 });
   for (const cx of st.crossings) {
-    for (const sx of [-4.6, 4.6]) for (const sz of [-3.4, 3.4]) {
-      block(stGroup, hazardMat, cx + sx, eh.level + 1.4, st.trackZ + sz, .16, 2.8, .16);
-      block(stGroup, redSignalMat, cx + sx, eh.level + 2.3, st.trackZ + sz + Math.sign(sz) * .12, .22, .22, .14);
+    const hw = cx === 845 ? 4.6 : 3.8;
+    for (const sx of [-hw - .4, hw + .4]) for (const sz of [-3.8, 3.8]) {
+      block(stGroup, hazardMat, cx + sx, eh.level + 1.4, st.trackZ + sz, .18, 2.8, .18);
+      block(stGroup, redSignalMat, cx + sx, eh.level + 2.35, st.trackZ + sz + Math.sign(sz) * .12, .24, .24, .14);
     }
-    block(stGroup, materials.asphalt, cx, eh.level + .04, st.trackZ, 7.6, .08, 4.2);
+    block(stGroup, concMat, cx, eh.level + .05, st.trackZ, hw * 2, .10, 6.2);
   }
+  // Station Forecourt Asphalt Street & Sidewalks + Perimeter Iron Crossing Fences + Red Japanese Postbox!
+  block(stGroup, concMat, st.northPlat.x, eh.level + .03, st.trackZ + 7.2, 34.0, .06, 8.2, 0x45494e);
+  for (const fx of [824, 836, 854, 866]) {
+    for (let px = -5.5; px <= 5.5; px += .75) block(stGroup, steelMat, fx + px, eh.level + .55, st.trackZ + 3.7, .06, 1.1, .06);
+    block(stGroup, steelMat, fx, eh.level + 1.08, st.trackZ + 3.7, 11.4, .08, .08);
+  }
+  block(stGroup, concMat, 851.8, eh.level + .08, st.trackZ + 6.4, 3.6, .16, 6.4);
+  block(stGroup, vermilion, 851.8, eh.level + .75, st.trackZ + 4.8, .54, 1.35, .54);
+  block(stGroup, darkRoofMat, 851.8, eh.level + 1.46, st.trackZ + 4.8, .60, .12, .60);
+  // Warm Heritage Streetlamp right beside the level crossing & postbox
+  piece(stGroup, cyl, steelMat, 850.5, eh.level + 2.2, st.trackZ + 4.2, .09, 4.4, .09);
+  block(stGroup, glowFluorescent, 850.5, eh.level + 4.55, st.trackZ + 4.2, .38, .46, .38);
+  piece(stGroup, new THREE.ConeGeometry(.42, .26, 4), darkRoofMat, 850.5, eh.level + 4.90, st.trackZ + 4.2).rotation.y = pi / 4;
+  const stLight = new THREE.PointLight(0xffb55c, 22, 38, 1.4);
+  stLight.position.set(845, eh.level + 4.5, st.trackZ + 2.5);
+  root.add(stLight);
 
-  // Platforms with ashlar stone base, concrete deck & yellow tactile braille edge strip
+  // Ashlar Stone Raised Station Platform + Broad Concrete Level-Crossing Entrance Stairs + West Ramp
   const tactileTex = canvasTexture(128, (ctx, s) => {
     ctx.fillStyle = '#e5bd2b'; ctx.fillRect(0, 0, s, s);
     ctx.fillStyle = '#cca018';
@@ -66,63 +108,110 @@ export function buildEastHighlandScenes({
   });
   tactileTex.wrapS = tactileTex.wrapT = THREE.RepeatWrapping; tactileTex.repeat.set(40, 1);
   const tactileMat = new THREE.MeshStandardMaterial({ map: tactileTex, roughness: .75 });
-  const concMat = materials.concrete.clone(); concMat.color.set(0xbabbb3);
-
-  for (const pl of [st.northPlat, st.southPlat]) {
-    const isNorth = pl === st.northPlat;
-    block(stGroup, materials.stone, pl.x, eh.level + .34, pl.z, pl.w, .72, pl.d);
-    block(stGroup, concMat, pl.x, pl.y - .04, pl.z, pl.w + .16, .10, pl.d + .16);
-    block(stGroup, tactileMat, pl.x, pl.y + .018, pl.z + (isNorth ? pl.d / 2 - .38 : -pl.d / 2 + .38), pl.w, .02, .42);
+  const pl = st.northPlat;
+  block(stGroup, materials.stone, pl.x, eh.level + .40, pl.z, pl.w, .82, pl.d);
+  block(stGroup, concMat, pl.x, pl.y - .04, pl.z, pl.w + .18, .10, pl.d + .18);
+  block(stGroup, tactileMat, pl.x, pl.y + .018, pl.z + pl.d / 2 - .42, pl.w, .02, .42);
+  // Broad central concrete staircase rising cleanly from level crossing (z=235.0 -> 233.4) up onto platform!
+  for (let i = 0; i < 6; i++) {
+    const t = (i + .5) / 6;
+    block(stGroup, concMat, 845, eh.level + t * .85 - .08, 235.0 - t * 1.6, 8.0, .18, .36);
   }
-  // West sloped concrete ramp onto North Platform (walkable in deckHeight!)
+  for (const sx of [840.8, 849.2]) block(stGroup, steelMat, sx, eh.level + .85, 234.2, .12, .95, 1.8);
   {
     const r = st.ramp, len = r.x1 - r.x0, dy = r.y1 - r.y0, ang = Math.atan2(dy, len);
     const rSlab = block(stGroup, concMat, (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2 - .06, (r.z0 + r.z1) / 2, Math.hypot(len, dy) + .2, .14, r.z1 - r.z0);
     rSlab.rotation.z = ang;
-    block(stGroup, materials.stone, (r.x0 + r.x1) / 2, eh.level + .18, (r.z0 + r.z1) / 2, len, .42, r.z1 - r.z0 - .1);
+    block(stGroup, materials.stone, (r.x0 + r.x1) / 2, eh.level + .20, (r.z0 + r.z1) / 2, len, .45, r.z1 - r.z0 - .1);
   }
 
-  // Open Dark-Timber Waiting Shelter + Station Sign + Benches + Embankment Greenery (copilot-image-0ab00f.png)
+  // Sweeping Two-Story Miyanoshita-Style Timber & Kawara-Tiled Station Hall (`x = 814..876, z = 226..234`)
   {
-    const sh = frame(stGroup, st.northPlat.x - 10, st.northPlat.y, st.northPlat.z - .4);
-    block(sh, darkTimber, 0, 1.35, -1.05, 14.2, 2.7, .16);
-    for (let px = -6.8; px <= 6.8; px += 3.4) {
-      block(sh, darkTimber, px, 1.5, -1.0, .18, 3.0, .18);
-      block(sh, darkTimber, px, 1.5, 1.15, .18, 3.0, .18);
-      rod(sh, [px, 2.2, 1.15], [px, 2.9, .45], .06, darkTimber);
+    const stH = frame(stGroup, pl.x, pl.y, pl.z);
+    // 1) Long 62m 1F Timber Canopy Colonnade + Diagonal Braces + Warm Fluorescent Tubes + Track Number Boards!
+    for (let px = -29; px <= 29; px += 4.8) {
+      for (const pz of [-1.8, 1.9]) {
+        block(stH, darkTimber, px, 1.65, pz, .20, 3.3, .20);
+        if (px > -28 && px < 28) {
+          rod(stH, [px, 2.35, pz], [px + 1.0, 3.10, pz], .055, darkTimber);
+          rod(stH, [px, 2.35, pz], [px - 1.0, 3.10, pz], .055, darkTimber);
+        }
+      }
+      block(stH, darkTimber, px, 3.15, .05, .18, .20, 4.0);
     }
-    const canopy = block(sh, darkRoofMat, 0, 3.05, .25, 15.2, .16, 3.8);
-    canopy.rotation.x = .12;
-    block(sh, cedar, -2.5, .42, -.45, 3.6, .12, .55);
-    block(sh, cedar, 2.8, .42, -.45, 3.6, .12, .55);
-    for (const bx of [-3.9, -1.1, 1.4, 4.2]) block(sh, darkTimber, bx, .22, -.45, .14, .42, .45);
-    const stSign = new THREE.MeshStandardMaterial({ map: signTexture('KIRI STATION', 'HIGHLAND LINE / 霧駅', '#f3efe4', '#1f282a', 3.4), roughness: .6 });
-    piece(sh, plane, stSign, 0, 2.25, -.94, 3.0, .86, 1);
-    for (const lx of [-5.2, 0, 5.2]) block(sh, lampGlow, lx, 2.78, .25, .42, .12, .22);
-    // Station signpost & overhead utility poles + green shrub borders along track
-    const post = frame(stGroup, st.northPlat.x + 14, st.northPlat.y, st.northPlat.z + .5);
-    for (const sx of [-.8, .8]) block(post, darkTimber, sx, 1.1, 0, .09, 2.2, .09);
-    piece(post, plane, stSign, 0, 1.9, .06, 2.1, .62, 1);
+    const canopyEave = block(stH, darkRoofMat, 0, 3.55, .25, 62.6, .20, 5.4);
+    canopyEave.rotation.x = .15;
+    for (let lx = -26; lx <= 26; lx += 5.2) block(stH, glowFluorescent, lx, 3.12, .65, 2.4, .08, .16);
+
+    // 2) Open Glazed Ticket Concourse Hall + 4 IC Ticket Gates (Kaisatsuki) + Glowing Vending Machine + Benches!
+    for (const side of [-1, 1]) {
+      block(stH, darkTimber, side * 10.5, 1.65, -2.05, 13.0, 3.3, .36);
+      block(stH, hallGlassMat, side * 10.5, 1.85, -1.85, 11.4, 2.1, .08);
+    }
+    block(stH, darkTimber, 0, 1.65, -3.55, 34.0, 3.3, .36);
+    block(stH, hallGlassMat, 0, 1.95, -3.35, 31.0, 2.2, .08);
+    // 4 Automatic IC Ticket Gates (x = -2.4..+2.4 around central stair entrance)
+    for (const gx of [-2.4, -.8, .8, 2.4]) {
+      block(stH, steelMat, gx, .52, -.4, .24, 1.04, 1.25);
+      block(stH, new THREE.MeshStandardMaterial({ color: 0x3be87a, emissive: 0x22c85e, emissiveIntensity: 1.2 }), gx, 1.06, .12, .18, .08, .18);
+    }
+    // Illuminated Beverage Vending Machine & Timetable Noticeboard
+    block(stH, concMat, -5.2, 1.0, -1.6, 1.1, 2.0, .85, 0xf2f0ea);
+    block(stH, glowFluorescent, -5.2, 1.35, -1.16, .88, .92, .04);
+    for (const bx of [-17.5, -12.0, 12.0, 17.5]) {
+      block(stH, cedar, bx, .46, .35, 3.2, .12, .56);
+      block(stH, darkTimber, bx, .23, .35, 2.8, .44, .46);
+    }
+    // Hanging [1] and [2] Platform Number Signs & JR Kiri Station Main Signboard!
+    const numMat = signWhiteMat('1', 'LOCAL', false);
+    for (const nx of [-18, -8, 12]) {
+      block(stH, darkTimber, nx, 2.85, 1.4, .52, .52, .08);
+      piece(stH, plane, numMat, nx, 2.85, 1.46, .46, .46, 1);
+    }
+    const jrSign = signWhiteMat('霧 駅', 'Kiri Station / Miyanoshita Line', true);
+    block(stH, darkTimber, 0, 3.68, 2.52, 5.2, 1.45, .14);
+    piece(stH, plane, jrSign, 0, 3.68, 2.61, 4.9, 1.30, 1);
+
+    // 3) Upper Second-Story Timber Gallery & Front Gable (Kirizuma, matching copilot-image-7032ce.png!)
+    block(stH, darkTimber, 0, 4.9, -2.0, 26.4, 2.4, 4.2);
+    block(stH, shojiMat, 0, 4.9, .14, 24.4, 1.35, .10);
+    for (let mx = -11.5; mx <= 11.5; mx += 1.8) block(stH, darkTimber, mx, 4.9, .20, .14, 1.5, .10);
+    for (const side of [-1, 1]) {
+      const upperRoof = block(stH, darkRoofMat, 0, 6.75, -2.0 + side * 1.4, 28.0, .24, 3.6);
+      upperRoof.rotation.x = side * .38;
+    }
+    block(stH, darkRoofMat, 0, 7.45, -2.0, 28.4, .26, .38);
+    // Projecting Front Entrance Gable Roof over the main signboard & glowing clerestory triangle!
+    for (const side of [-1, 1]) {
+      const gSlope = block(stH, darkRoofMat, side * 3.2, 5.85, .5, 7.6, .22, 4.2);
+      gSlope.rotation.z = -side * .36;
+    }
+    block(stH, shojiMat, 0, 5.4, 1.2, 6.8, 1.3, .12);
+    for (let gx = -3.0; gx <= 3.0; gx += 1.0) block(stH, darkTimber, gx, 5.4, 1.28, .12, 1.4, .12);
+  }
+
+  // Overhead Railway Steel Catenary Portal Gantries & Contact Wires (copilot-image-7032ce.png upper left!)
+  for (let x = 765; x <= 915; x += 28) {
+    for (const pz of [st.trackZ - 3.6, st.trackZ + 3.8]) piece(stGroup, cyl, steelMat, x, eh.level + 3.2, pz, .11, 6.4, .11);
+    block(stGroup, steelMat, x, eh.level + 6.1, st.trackZ + .1, .16, .26, 7.8);
+    if (x < 915) for (const tz of trackZs) {
+      rod(stGroup, [x, eh.level + 5.7, tz], [x + 28, eh.level + 5.7, tz], .025, steelMat);
+      rod(stGroup, [x, eh.level + 6.2, tz], [x + 28, eh.level + 6.2, tz], .025, steelMat);
+    }
+  }
+  // Overhanging Left Foreground Sakura Cherry Tree & Background Pines framing the station (copilot-image-7032ce.png!)
+  if (treeOrn) {
+    treeOrn(stGroup, 833, eh.level, st.trackZ + 7.2, sakuraLeafMat, 1.72);
+    treeOrn(stGroup, 868, eh.level, st.trackZ - 11.5, sakuraLeafMat, 1.35);
+    treeOrn(stGroup, 822, eh.level, st.trackZ - 11.5, redLeafMat, 1.25);
   }
   const hedgeMat = new THREE.MeshStandardMaterial({ color: 0x3b622c, roughness: .92 });
-  const grassEdgeMat = new THREE.MeshStandardMaterial({ color: 0x627a44, roughness: .95 });
-  block(stGroup, grassEdgeMat, st.northPlat.x, eh.level + .02, st.northPlat.z + 1.9, st.northPlat.w + 16, .06, 1.4);
-  block(stGroup, grassEdgeMat, st.southPlat.x, eh.level + .02, st.southPlat.z - 1.9, st.southPlat.w + 16, .06, 1.4);
-  for (let x = 775; x <= 940; x += 2.6) {
-    if (Math.abs(x - 795) < 4.5) continue;
-    if (x < 810 || x > 878) {
-      piece(stGroup, rockGeo, hedgeMat, x, eh.level + .42, st.trackZ - 2.9, 1.35, .72, 1.15).rotation.y = x;
-      piece(stGroup, rockGeo, hedgeMat, x, eh.level + .42, st.trackZ + 4.4, 1.45, .82, 1.25).rotation.y = x * 1.3;
-    } else {
-      piece(stGroup, rockGeo, hedgeMat, x, eh.level + .42, st.southPlat.z + 2.4, 1.35, .78, 1.15).rotation.y = x * 1.3;
-    }
-  }
-  for (let x = 785; x <= 940; x += 38) {
-    block(stGroup, cedar, x, eh.level + 4.8, st.trackZ + 5.6, .24, 9.6, .24);
-    block(stGroup, darkTimber, x, eh.level + 8.6, st.trackZ + 5.6, .16, .16, 2.2);
+  for (let x = 775; x <= 940; x += 3.2) {
+    if (Math.abs(x - 795) < 4.5 || Math.abs(x - 845) < 8) continue;
+    piece(stGroup, rockGeo, hedgeMat, x, eh.level + .42, st.trackZ + 4.4, 1.45, .82, 1.25).rotation.y = x * 1.3;
   }
 
-  // Detailed 2-Car Red & Cream Vintage Japanese KiHa Diesel Train (copilot-image-0ab00f.png)
+  // Detailed 2-Car Red & Cream Vintage Japanese KiHa Diesel Train parked on Track 1 left of station hall
   {
     const tr = frame(stGroup, st.train.x, eh.level + .18, st.train.z);
     const bodyRed = new THREE.MeshStandardMaterial({ color: 0xc42f2a, roughness: .42, metalness: .16 });
