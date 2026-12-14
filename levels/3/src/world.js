@@ -323,7 +323,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
       if(i%2===0)hillRails.push({x,z,y:y+.5,sx:.1,sy:1.05,sz:.1});
     }
   }
-  instances(scene,box,metal,hillRails).name='hill-road-crash-barriers';
+  instances(scene,box,metal,hillRails,false).name='hill-road-crash-barriers';
   function stairEdge(a,b){
     const vector=new THREE.Vector3(b.x-a.x,b.y-a.y,b.z-a.z),length=vector.length();
     const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),vector.normalize());
@@ -338,7 +338,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
       const shape=new THREE.Shape(landing.outline.map(p=>new THREE.Vector2(p.x,-p.z)));
       const geometry=new THREE.ExtrudeGeometry(shape,{depth:.24,bevelEnabled:false}).rotateX(-Math.PI/2);
       geometry.translate(0,landing.y-.16,0);
-      const slab=mesh(scene,geometry,materials.stone,0,0,0);slab.name=landing.id;slab.userData.stairLanding=true;
+      const slab=mesh(scene,geometry,materials.stone,0,0,0);slab.name=landing.id;slab.userData.stairLanding=true;slab.castShadow=false;
       for(let i=0;i<landing.outline.length;i++){
         const a=landing.outline[i],b=landing.outline[(i+1)%landing.outline.length],openings=[];
         for(const opening of [landing.entry,landing.exit]){
@@ -376,9 +376,9 @@ export async function createScene(canvas, data, onProgress = () => {}) {
       }
     }
   }
-  instances(scene,box,materials.stone,parapets).name='hillside-stair-parapets';
-  instances(scene,box,metal,rails).name='valley-guardrails';
-  instances(scene,box,materials.stone,stairs).name='public-valley-stairs';
+  instances(scene,box,materials.stone,parapets,false).name='hillside-stair-parapets';
+  instances(scene,box,metal,rails,false).name='valley-guardrails';
+  instances(scene,box,materials.stone,stairs,false).name='public-valley-stairs';
   for(const access of ENTRANCE_PATHS){
     const group=new THREE.Group(),treads=STAIR_TREADS.filter(t=>t.id===access.id).map(treadTransform),edges=[];
     const edgeHeight=access.landings?walkHeightAt:heightAt;
@@ -408,9 +408,9 @@ export async function createScene(canvas, data, onProgress = () => {}) {
         }
       }
     }
-    const steps=instances(group,box,materials.stone,treads);if(steps)steps.name='entrance-stair-treads';
+    const steps=instances(group,box,materials.stone,treads,false);if(steps)steps.name='entrance-stair-treads';
     if(!access.id.startsWith('pine-shrine-')&&access.id!=='chapel-approach'){
-      const handrails=instances(group,box,metal,edges);if(handrails)handrails.name='entrance-handrails';
+      const handrails=instances(group,box,metal,edges,false);if(handrails)handrails.name='entrance-handrails';
     }
     group.userData.stairCount=treads.length;
   }
@@ -475,11 +475,11 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   const railPaint=whitePaint.clone();railPaint.color.set(0xd8dcd1);
   const flagstones=materials.paving.clone();flagstones.color.set(0xc3b09e);
   ribbon(LANTERN_MARKET.path,15.2,flagstones,.18).name='market-flagstone-quay';
-  instances(waterfront,box,railPaint,shoreRails);
-  instances(waterfront,box,materials.wood,benchWood);instances(waterfront,box,metal,benchFrames);
-  instances(waterfront,cylinder,materials.stone,planters);
-  instances(waterfront,new THREE.IcosahedronGeometry(1,1),new THREE.MeshStandardMaterial({color:0x52654b,roughness:1}),greenery);
-  instances(waterfront,cylinder,metal,bollards);
+  instances(waterfront,box,railPaint,shoreRails,false);
+  instances(waterfront,box,materials.wood,benchWood,false);instances(waterfront,box,metal,benchFrames,false);
+  instances(waterfront,cylinder,materials.stone,planters,false);
+  instances(waterfront,new THREE.IcosahedronGeometry(1,1),new THREE.MeshStandardMaterial({color:0x52654b,roughness:1}),greenery,false);
+  instances(waterfront,cylinder,metal,bollards,false);
   const lakePositions = [0, 0, 0], lakeIndices = [];
   for (let i = 0; i <= 192; i++) {
     const p = shorePoint(i / 192 * Math.PI * 2, 1.5);
@@ -508,7 +508,7 @@ export async function createScene(canvas, data, onProgress = () => {}) {
     const stone={ ...p, y: heightAt(p.x, p.z) - 0.25, sx: 1.1 + random(), sy: 0.7 + random() * 0.5, sz: 1.1 + random(), ry: random() * 6.28 };
     if(!marketArc(i/280*Math.PI*2)&&dockFloor(p.x,p.z,1.8)===null)stoneEdges.push(stone);
   }
-  instances(scene, new THREE.IcosahedronGeometry(1, 1), materials.rock, stoneEdges);
+  instances(scene, new THREE.IcosahedronGeometry(1, 1), materials.rock, stoneEdges, false);
   function label(parent, text, subtitle, x, y, z, w, h, color) {
     const material = new THREE.MeshStandardMaterial({ map: signTexture(text, subtitle, color,undefined,w/h), roughness: 0.8 });
     const sign = mesh(parent, new THREE.PlaneGeometry(w, h), material, x, y, z); sign.castShadow = false; return sign;
@@ -526,28 +526,41 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   const ruralWorld=buildRuralWorld(scene,materials);
   const eastCampusWorld=buildEastCampusWorld(scene,materials,whitePaint,ribbon,leaf);
   const eastHighlandsWorld=buildEastHighlandsWorld(scene,materials,whitePaint,ribbon,leaf,glowMap);
-  const {streetLights,lampGroup,animateStreetLighting}=buildStreetLighting(scene,data.streetLamps,materials,glowMap,[...market.emitters,...ruralWorld.emitters]);
+  const {streetLights,lampGroup,animateStreetLighting}=buildStreetLighting(scene,data.streetLamps,materials,glowMap,
+    [...market.emitters,...ruralWorld.emitters,...eastCampusWorld.emitters,...eastHighlandsWorld.emitters]);
   const polesMesh=ruralWorld.root.getObjectByName('rural-utility-poles');
-  const forestBranches=[],forestShrubs=[];
-  let reflectionTime=0,reflectionInterval=0,reflectionView='',previousView='',generation=0;
+  const marketRoot=scene.getObjectByName('lantern-quay-market'),ridgeRoot=scene.getObjectByName('highmere-castle-precinct');
+  const forestBranches=[],forestShrubs=[],forestChunks=[];
+  let reflectionTime=0,reflectionInterval=0,reflectionView='',previousView='',generation=0,frame=0;
   function limitReflection(surface){
-    const draw=surface.onBeforeRender,lastPos=new THREE.Vector3();let last=-Infinity,seen=-1;
+    const draw=surface.onBeforeRender,lastPos=new THREE.Vector3();let last=-Infinity,lastF=-10,seen=-1;
     surface.onBeforeRender=function(r,sc,cam){
       if(cam!==camera)return;
-      if(seen===generation&&reflectionTime>=last&&reflectionTime-last<reflectionInterval&&lastPos.distanceToSquared(cam.position)<25)return;
-      seen=generation;last=reflectionTime;lastPos.copy(cam.position);
+      if(seen===generation&&reflectionTime>=last&&(reflectionTime-last<reflectionInterval||(quality!=='high'&&frame-lastF<2))&&lastPos.distanceToSquared(cam.position)<25)return;
+      seen=generation;last=reflectionTime;lastF=frame;lastPos.copy(cam.position);
       draw.call(this,r,sc,cam);
     };
   }
   const origLakeRender=lake.onBeforeRender,prevLights=[],prevCandles=[],prevHomes=[];
   lake.onBeforeRender=function(r,sc,cam){
     const prevLamps=lampGroup.visible,prevPoles=polesMesh?.visible,prevGrid=gridGroup.visible;
+    const prevRural=ruralWorld.root.visible,prevEastVal=eastHighlandsWorld.valleyGroup.visible;
+    const prevSchool=eastCampusWorld.schoolGroup.visible,prevSchoolSt=eastCampusWorld.schoolStairs.visible,prevFest=eastCampusWorld.festoonGroup.visible;
+    const townPropsObj=scene.getObjectByName('town-life-props'),prevTownProps=townPropsObj?.visible;
     for(let i=0;i<streetLights.length;i++){prevLights[i]=streetLights[i].visible;streetLights[i].visible=false;}
     for(let i=0;i<candleLights.length;i++){prevCandles[i]=candleLights[i].visible;candleLights[i].visible=false;}
     for(let i=0;i<homeLights.length;i++){prevHomes[i]=homeLights[i].visible;homeLights[i].visible=false;}
     for(let i=0;i<forestBranches.length;i++)forestBranches[i].visible=false;
     for(let i=0;i<forestShrubs.length;i++)forestShrubs[i].visible=false;
+    const prevBoughs=[];
+    for(let i=0;i<forestChunks.length;i++){
+      const c=forestChunks[i];prevBoughs[i]=c.boughs?.visible;
+      if(c.boughs&&c.cx*c.cx+c.cz*c.cz>400*400)c.boughs.visible=false;
+    }
     lampGroup.visible=false;gridGroup.visible=false;
+    ruralWorld.root.visible=false;eastHighlandsWorld.valleyGroup.visible=false;
+    eastCampusWorld.schoolGroup.visible=false;eastCampusWorld.schoolStairs.visible=false;eastCampusWorld.festoonGroup.visible=false;
+    if(townPropsObj)townPropsObj.visible=false;
     if(polesMesh)polesMesh.visible=false;
     try{origLakeRender.call(this,r,sc,cam);}
     finally{
@@ -556,7 +569,11 @@ export async function createScene(canvas, data, onProgress = () => {}) {
       for(let i=0;i<homeLights.length;i++)homeLights[i].visible=prevHomes[i];
       for(let i=0;i<forestBranches.length;i++)forestBranches[i].visible=true;
       for(let i=0;i<forestShrubs.length;i++)forestShrubs[i].visible=true;
+      for(let i=0;i<forestChunks.length;i++)if(forestChunks[i].boughs)forestChunks[i].boughs.visible=prevBoughs[i];
       lampGroup.visible=prevLamps;gridGroup.visible=prevGrid;
+      ruralWorld.root.visible=prevRural;eastHighlandsWorld.valleyGroup.visible=prevEastVal;
+      eastCampusWorld.schoolGroup.visible=prevSchool;eastCampusWorld.schoolStairs.visible=prevSchoolSt;eastCampusWorld.festoonGroup.visible=prevFest;
+      if(townPropsObj)townPropsObj.visible=prevTownProps;
       if(polesMesh)polesMesh.visible=prevPoles;
     }
   };
@@ -701,10 +718,11 @@ export async function createScene(canvas, data, onProgress = () => {}) {
           sx:length*1.16,sy:length*1.38,sz:length,q:q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(up,(random()-.5)*1.8))});
       }
     }
-    const trunk=instances(scene,trunkGeo,materials.bark,trunks);if(trunk)trunk.name='town-forest-trunks';
+    const trunk=instances(scene,trunkGeo,materials.bark,trunks,false);if(trunk)trunk.name='town-forest-trunks';
     const br=instances(scene,branchGeo,materials.bark,branches,false);
     if(br){br.name='town-forest-branches';forestBranches.push(br);}
-    instances(scene,boughGeometry,treeMaterial,boughs,false);
+    const boughsMesh=instances(scene,boughGeometry,treeMaterial,boughs,false);
+    forestChunks.push({cx:gx*240-480,cz:gz*240-480,trunk,br,boughs:boughsMesh});
   }
   const shrubTexture=canvasTexture(512,(ctx,s)=>{
     for(let stem=0;stem<11;stem++){
@@ -858,12 +876,11 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   for(const o of hiddenLights)o.visible=true;
   renderer.toneMapping=prevTone;renderer.setRenderTarget(prevTarget);
   warmTarget.dispose();
-  let frame=0;
   function animate(time,game){
     frame++;const t=game?.elapsed??time,now=townNow(game?.life);
     reflectionTime=time;
     const fast=!!(game?.driving||game?.life?.cycling||game?.player?.sprinting);
-    reflectionInterval=fast?1/(quality==='high'?16:quality==='low'?5:8):1/(quality==='high'?24:quality==='low'?8:15);
+    reflectionInterval=fast?1/(quality==='high'?12:quality==='low'?4:6):1/(quality==='high'?20:quality==='low'?6:10);
     reflectionView=game?.driving?`${game.driving}:${game.carView}:${!!game.binoculars}`:game?.life?.cycling?'bike':'foot';
     if(reflectionView!==previousView){generation++;previousView=reflectionView;}
     const wMix=animateTownAtmosphere.mix;
@@ -967,6 +984,26 @@ export async function createScene(canvas, data, onProgress = () => {}) {
     ruralWorld.animate(t,power,game);
     eastCampusWorld.animate(t,power,game);
     eastHighlandsWorld.animate(t,power,game);
+    const camX=camera.position.x,camY=camera.position.y,camZ=camera.position.z;
+    const inEast=camX>665&&camY<95,inWestCore=camX<340&&camY<85;
+    eastHighlandsWorld.valleyGroup.visible=!inWestCore;
+    lake.visible=!inEast;waterfront.visible=!inEast;
+    if(marketRoot)marketRoot.visible=!inEast;
+    if(ridgeRoot)ridgeRoot.visible=!inEast;
+    ruralWorld.root.visible=!inEast;
+    eastCampusWorld.schoolGroup.visible=!inEast;
+    eastCampusWorld.schoolStairs.visible=!inEast;
+    eastCampusWorld.festoonGroup.visible=!inEast;
+    gridGroup.visible=!inEast;
+    townWorld.boathouse.visible=!inEast;
+    townWorld.islandGroup.visible=!inEast;
+    for(const sh of forestShrubs)sh.visible=!inEast;
+    for(const c of forestChunks){
+      const d2=(c.cx-camX)*(c.cx-camX)+(c.cz-camZ)*(c.cz-camZ);
+      if(c.br)c.br.visible=!inEast&&quality!=='low'&&d2<360*360;
+      if(c.boughs)c.boughs.visible=!inEast&&d2<880*880;
+      if(c.trunk)c.trunk.visible=!inEast&&d2<920*920;
+    }
     composer.render();
   }
   return {scene,camera,renderer,composer,configure,animate,faceURL:face.url,monster,ghostSmoke,lake,ground,fireGroup,tower,gatePivot,materials,streetLights,carGroups,headlights,storyWorld,townWorld};

@@ -8,7 +8,7 @@ const pi = Math.PI;
 export function buildEastHighlandScenes({
   root, eh, materials, ribbon, block, rod,
   cedar, darkTimber, darkRoofMat, creamWall, shojiMat, lampGlow, vermilion, goldMat,
-  sakuraLeafMat, redLeafMat, treeOrn,
+  sakuraLeafMat, redLeafMat, treeOrn, emitters = [],
 }) {
   const random = randomGenerator(77419);
   const box = new THREE.BoxGeometry(1, 1, 1);
@@ -94,9 +94,7 @@ export function buildEastHighlandScenes({
   piece(stGroup, cyl, steelMat, 850.5, eh.level + 2.2, st.trackZ + 4.2, .09, 4.4, .09);
   block(stGroup, glowFluorescent, 850.5, eh.level + 4.55, st.trackZ + 4.2, .38, .46, .38);
   piece(stGroup, new THREE.ConeGeometry(.42, .26, 4), darkRoofMat, 850.5, eh.level + 4.90, st.trackZ + 4.2).rotation.y = pi / 4;
-  const stLight = new THREE.PointLight(0xffb55c, 22, 38, 1.4);
-  stLight.position.set(845, eh.level + 4.5, st.trackZ + 2.5);
-  root.add(stLight);
+  emitters.push({ position: new THREE.Vector3(845, eh.level + 4.5, st.trackZ + 2.5), fixture: 'kiri-station-lamp', color: 0xffb55c, intensity: 95, distance: Infinity });
 
   // Ashlar Stone Raised Station Platform + Broad Concrete Level-Crossing Entrance Stairs + West Ramp
   const tactileTex = canvasTexture(128, (ctx, s) => {

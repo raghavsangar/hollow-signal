@@ -248,10 +248,13 @@ export function buildTownWorld(scene, camera, materials, glowMap) {
       rig.bikeGroup.visible = !(isActive && game.binoculars);
       if (rig.bikeGroup.visible) {
         if (b.color && rig.color !== b.color) { rig.paint.color.setHex(b.color); rig.color = b.color; }
-        const sx = Math.sin(b.yaw) * 0.56, cz = Math.cos(b.yaw) * 0.56;
-        const fy = walkHeightAt(b.x - sx, b.z - cz), ry = walkHeightAt(b.x + sx, b.z + cz);
-        rig.bikeGroup.position.set(b.x, (fy + ry) * 0.5, b.z);
-        rig.bikeGroup.rotation.set(Math.atan2(fy - ry, 1.12), b.yaw, b.steer * Math.min(1, Math.abs(b.speed) / 4) * 0.06, 'YXZ');
+        if (rig.lx !== b.x || rig.lz !== b.z || rig.lyaw !== b.yaw || isActive) {
+          const sx = Math.sin(b.yaw) * 0.56, cz = Math.cos(b.yaw) * 0.56;
+          const fy = walkHeightAt(b.x - sx, b.z - cz), ry = walkHeightAt(b.x + sx, b.z + cz);
+          rig.bikeGroup.position.set(b.x, (fy + ry) * 0.5, b.z);
+          rig.bikeGroup.rotation.set(Math.atan2(fy - ry, 1.12), b.yaw, b.steer * Math.min(1, Math.abs(b.speed) / 4) * 0.06, 'YXZ');
+          rig.lx = b.x; rig.lz = b.z; rig.lyaw = b.yaw;
+        }
         rig.fork.rotation.y = b.steer * 0.45;
         if (rig.frontWheel) rig.frontWheel.rotation.x = -b.wheelSpin;
         if (rig.rearWheel) rig.rearWheel.rotation.x = -b.wheelSpin;

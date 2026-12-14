@@ -8,7 +8,9 @@ import { mesh, instances, canvasTexture, signTexture } from './visuals.js';
 
 export function buildArchitecture(scene,data,materials,metal,warmWindows,whitePaint) {
   const box=new THREE.BoxGeometry(1,1,1),cylinder=new THREE.CylinderGeometry(1,1,1,10);
-  const furnitureGroups=new Map(),houseGroups=[],signs=new Map(),candles=[],candleLights=[],homeLights=[],homeMirrors=[];
+  const furnitureGroups=new Map(),houseGroups=[],signs=new Map(),candles=[],candleLights=[],homeLights=[],candleSites=[],homeSites=[],homeMirrors=[];
+  const groundCandle=new THREE.PointLight(0xffbd7b,0,11,1.7);groundCandle.visible=false;scene.add(groundCandle);candleLights.push(groundCandle);
+  const groundHome=new THREE.PointLight(0xffdda6,0,18,1.7);groundHome.visible=false;scene.add(groundHome);homeLights.push(groundHome);
   const wallMaterials=[0xc77656,0xc3a359,0x57928e,0xb87981,0xd1c4a0,0x6889b0,0x8a9e70,0xb15b54].map(color=>{
     const material=whitePaint.clone();material.color.set(color);return material;
   });
@@ -154,12 +156,12 @@ export function buildArchitecture(scene,data,materials,metal,warmWindows,whitePa
         flame.userData.dynamic=true;candles.push(flame);
         for(const x of [-.12,.12])beam(f,[x,.07,0],[x,.5,0],.02,brass);
         mesh(f,new THREE.ConeGeometry(.19,.12,12),brass,0,.53,0);
-        const light=new THREE.PointLight(0xffbd7b,8,11,1.7);light.position.y=.36;light.visible=false;f.add(light);candleLights.push(light);
+        const marker=new THREE.Object3D();marker.position.y=.36;f.add(marker);candleSites.push(marker);
       }else if(item.kind==='pendant'){
         beam(f,[0,0,0],[0,.6,0],.015);
         mesh(f,new THREE.CylinderGeometry(.13,.33,.28,12,1,true),cloth,0,0,0);
         mesh(f,new THREE.SphereGeometry(.09,10,8),warmWindows,0,-.08,0);
-        const light=new THREE.PointLight(0xffdda6,0,18,1.7);light.position.y=-.22;light.visible=false;f.add(light);homeLights.push(light);
+        const marker=new THREE.Object3D();marker.position.y=-.22;f.add(marker);homeSites.push(marker);
       }
     }
     const palette=data.interiors.find(item=>item.building===b).palette;
@@ -446,6 +448,8 @@ export function buildArchitecture(scene,data,materials,metal,warmWindows,whitePa
   const batches=new Map(),posTmp=new THREE.Vector3();
   for(const l of candleLights){l.getWorldPosition(posTmp);l.userData.wx=posTmp.x;l.userData.wy=posTmp.y;l.userData.wz=posTmp.z;}
   for(const l of homeLights){l.getWorldPosition(posTmp);l.userData.wx=posTmp.x;l.userData.wy=posTmp.y;l.userData.wz=posTmp.z;}
+  const groundCandleSites=candleSites.map(m=>{m.getWorldPosition(posTmp);return {wx:posTmp.x,wy:posTmp.y,wz:posTmp.z};});
+  const groundHomeSites=homeSites.map(m=>{m.getWorldPosition(posTmp);return {wx:posTmp.x,wy:posTmp.y,wz:posTmp.z};});
   for(const item of homeMirrors){item.mirror.getWorldPosition(posTmp);item.wx=posTmp.x;item.wy=posTmp.y;item.wz=posTmp.z;}
   for(const g of houseGroups){
     g.traverse(o=>{
@@ -459,32 +463,36 @@ export function buildArchitecture(scene,data,materials,metal,warmWindows,whitePa
     const geometry=mergeGeometries(geometries);geometries.forEach(g=>g.dispose());
     if(!geometry)continue;
     const merged=mesh(scene,geometry,material,0,0,0);merged.name='urban-block-batch';
+    merged.castShadow=false;
     objects.forEach(o=>o.removeFromParent());
   }
   function animateArchitecture(t,camera,power=0){
     const cx=camera.position.x,cy=camera.position.y,cz=camera.position.z;
     candles.forEach((flame,i)=>{flame.scale.y=.12+Math.sin(t*11+i)*.025;flame.rotation.z=Math.sin(t*7+i)*.15;});
-    let nearCandle=null,nearCandleD2=144;
-    for(const light of candleLights){
-      const dx=light.userData.wx-cx,dy=light.userData.wy-cy,dz=light.userData.wz-cz,d2=dx*dx+dy*dy+dz*dz;
-      const towerRoom=light.userData.wy>30&&cy>30&&d2<324;
-      if(towerRoom){light.visible=true;continue;}
-      light.visible=false;
-      if(d2<nearCandleD2){nearCandleD2=d2;nearCandle=light;}
+    for(let i=1;i<candleLights.length;i++){
+      const light=candleLights[i],dx=light.userData.wx-cx,dy=light.userData.wy-cy,dz=light.userData.wz-cz;
+      const on=cy>30&&dx*dx+dy*dy+dz*dz<324;
+      light.visible=on;if(on)light.intensity=8+Math.sin(t*9+i)*1.2+Math.sin(t*17)*.6;
     }
-    if(nearCandle)nearCandle.visible=true;
-    for(let i=0;i<candleLights.length;i++){
-      if(candleLights[i].visible)candleLights[i].intensity=8+Math.sin(t*9+i)*1.2+Math.sin(t*17)*.6;
+    let nearC=null,nearCD2=144;
+    for(const s of groundCandleSites){
+      const dx=s.wx-cx,dy=s.wy-cy,dz=s.wz-cz,d2=dx*dx+dy*dy+dz*dz;
+      if(d2<nearCD2){nearCD2=d2;nearC=s;}
     }
-    let nearHome=null,nearHomeD2=196;
-    for(const light of homeLights){
-      const dx=light.userData.wx-cx,dy=light.userData.wy-cy,dz=light.userData.wz-cz,d2=dx*dx+dy*dy+dz*dz;
-      const towerRoom=light.userData.wy>30&&cy>30&&d2<324;
-      if(power>0&&towerRoom){light.visible=true;light.intensity=50*power;continue;}
-      light.visible=false;
-      if(power>0&&d2<nearHomeD2){nearHomeD2=d2;nearHome=light;}
+    groundCandle.visible=!!nearC;
+    if(nearC){groundCandle.position.set(nearC.wx,nearC.wy,nearC.wz);groundCandle.intensity=8+Math.sin(t*9)*1.2;}
+    for(let i=1;i<homeLights.length;i++){
+      const light=homeLights[i],dx=light.userData.wx-cx,dy=light.userData.wy-cy,dz=light.userData.wz-cz;
+      const on=power>0&&cy>30&&dx*dx+dy*dy+dz*dz<324;
+      light.visible=on;if(on)light.intensity=50*power;
     }
-    if(nearHome){nearHome.visible=true;nearHome.intensity=50*power;}
+    let nearH=null,nearHD2=196;
+    if(power>0)for(const s of groundHomeSites){
+      const dx=s.wx-cx,dy=s.wy-cy,dz=s.wz-cz,d2=dx*dx+dy*dy+dz*dz;
+      if(d2<nearHD2){nearHD2=d2;nearH=s;}
+    }
+    groundHome.visible=!!nearH;
+    if(nearH){groundHome.position.set(nearH.wx,nearH.wy,nearH.wz);groundHome.intensity=50*power;}
     let active=null,nearest=324;
     for(const item of homeMirrors){
       const dx=item.wx-cx,dy=item.wy-cy,dz=item.wz-cz,d2=dx*dx+dy*dy+dz*dz;

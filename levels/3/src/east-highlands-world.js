@@ -205,7 +205,9 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
   }
 
   // ── 4. KYOTO TOWNSHIP, STONE EMBANKMENTS, BRIDGES & FISHING DECKS ──
-  const townGroup = frame(root);
+  const valleyGroup = frame(root);
+  valleyGroup.name = 'east-highland-valley';
+  const townGroup = frame(valleyGroup);
   townGroup.name = 'kyoto-highland-township';
 
   // Dressed stone retaining river walls + crimson bank railings running flush to EVERY bridge & deck ramp (2m granularity, zero gaps!)
@@ -423,7 +425,7 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
   batch(tg);
 
   // ── 6. GOLDEN RICE PADDIES & FARMLANDS FOR BIKING (copilot-image-d4c219.png) ──
-  const farmGroup = frame(root);
+  const farmGroup = frame(valleyGroup);
   farmGroup.name = 'highland-golden-farmlands';
   const paddyTex = canvasTexture(256, (ctx, s) => {
     ctx.fillStyle = '#cfac38'; ctx.fillRect(0, 0, s, s);
@@ -438,8 +440,8 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
   });
   paddyTex.wrapS = paddyTex.wrapT = THREE.RepeatWrapping; paddyTex.repeat.set(16, 8);
   const paddyMat = new THREE.MeshStandardMaterial({ map: paddyTex, roughness: .90 });
-  const riceTuftGeo = new THREE.BoxGeometry(.18, .38, .18);
-  const riceMat = new THREE.MeshStandardMaterial({ color: 0xdfb93b, roughness: .9 });
+  const riceTuftGeo = new THREE.PlaneGeometry(.24, .42);
+  const riceMat = new THREE.MeshStandardMaterial({ color: 0xdfb93b, roughness: .9, side: THREE.DoubleSide });
   const grassBundMat = new THREE.MeshStandardMaterial({ color: 0x5c7238, roughness: .95 });
   const riceTufts = [];
   for (const fp of eh.farmlands) {
@@ -448,12 +450,12 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
       block(farmGroup, grassBundMat, fp.x, eh.level + .06, fp.z + s * fp.d / 2, fp.w + 1.5, .12, 1.4);
       block(farmGroup, grassBundMat, fp.x + s * fp.w / 2, eh.level + .06, fp.z, 1.4, .12, fp.d + 1.5);
     }
-    for (let i = 0; i < 420; i++) {
+    for (let i = 0; i < 240; i++) {
       riceTufts.push({
         x: fp.x + (random() - .5) * (fp.w - 4),
-        y: eh.level + .24,
+        y: eh.level + .26,
         z: fp.z + (random() - .5) * (fp.d - 4),
-        sx: .9 + random() * .5, sy: .7 + random() * .5, sz: .9 + random() * .5, ry: random() * pi,
+        sx: .9 + random() * .5, sy: .7 + random() * .5, sz: 1, ry: random() * pi,
       });
     }
   }
@@ -466,16 +468,17 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
     }
   }
   batch(farmGroup);
-  instances(root, riceTuftGeo, riceMat, riceTufts, false);
+  instances(valleyGroup, riceTuftGeo, riceMat, riceTufts, false);
 
+  const emitters = [];
   buildEastHighlandScenes({
-    root, eh, materials, ribbon, block, rod,
+    root: valleyGroup, eh, materials, ribbon, block, rod,
     cedar, darkTimber, darkRoofMat, creamWall, shojiMat, lampGlow, vermilion, goldMat,
-    sakuraLeafMat, redLeafMat, treeOrn,
+    sakuraLeafMat, redLeafMat, treeOrn, emitters,
   });
 
   // ── 7. DENSE NORTH FOREST & ANCIENT SHIMENAWA CEDAR SHRINES (copilot-image-e9908b.png) ──
-  const shrineGroup = frame(root);
+  const shrineGroup = frame(valleyGroup);
   shrineGroup.name = 'highland-forest-shrines';
   const treeMat = new THREE.MeshStandardMaterial({ map: foliageTex, alphaTest: .14, side: THREE.DoubleSide, roughness: 1, color: 0x9eb48d, emissive: 0x16261a, emissiveIntensity: .16 });
   const trunkGeo = new THREE.CylinderGeometry(.08, 1, 1, 6), boughGeo = new THREE.PlaneGeometry(1, 1);
@@ -519,26 +522,26 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
   }
   batch(shrineGroup);
 
-  // Dense Instanced North Forest Canopy & Ferns (~540 trees, varied natural bough angles!)
+  // Dense Instanced North Forest Canopy & Ferns (~540 trees, 3 tiers x 3 boughs for dense look with low alpha overdraw!)
   for (const t of eh.forestTrees) {
     const ty = heightAt(t.x, t.z);
     trunks.push({ x: t.x, y: ty + t.height / 2 - .5, z: t.z, sx: t.radius, sy: t.height + 1, sz: t.radius, ry: t.angle });
-    for (const tier of [0, 1.2, 2.4, 3.6, 4.8]) for (let side = 0; side < 4; side++) {
-      const a = t.angle + side * (pi / 2) + tier * 1.9, len = (1 - tier * .11) * (7.2 + t.radius * 1.5);
+    for (const tier of [0, 1.8, 3.6]) for (let side = 0; side < 3; side++) {
+      const a = t.angle + side * (pi * 2 / 3) + tier * 2.1, len = (1 - tier * .11) * (8.2 + t.radius * 1.5);
       const dir = v(Math.cos(a), -.18 + tier * .065 + (random() - .5) * .18, Math.sin(a)).normalize();
       const right = v().crossVectors(dir, up).normalize(), norm = v().crossVectors(right, dir).normalize();
       const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, dir, norm));
       q.multiply(new THREE.Quaternion().setFromAxisAngle(up, (random() - .5) * 1.4));
-      const base = ty + t.height * (.22 + tier * .115);
-      boughs.push({ x: t.x + dir.x * len / 2, y: base + dir.y * len / 2, z: t.z + dir.z * len / 2, sx: len * 1.32, sy: len * 1.55, sz: len, q });
+      const base = ty + t.height * (.24 + tier * .12);
+      boughs.push({ x: t.x + dir.x * len / 2, y: base + dir.y * len / 2, z: t.z + dir.z * len / 2, sx: len * 1.42, sy: len * 1.65, sz: len, q });
     }
-    if (random() < .80) {
+    if (random() < .60) {
       ferns.push({ x: t.x + (random() - .5) * 4, y: ty + .65, z: t.z + (random() - .5) * 4, sx: 2.0, sy: 1.6, ry: random() * pi });
     }
   }
-  instances(root, trunkGeo, materials.bark, trunks, true);
-  instances(root, boughGeo, treeMat, boughs, false);
-  instances(root, boughGeo, treeMat, ferns, false);
+  instances(valleyGroup, trunkGeo, materials.bark, trunks, false);
+  instances(valleyGroup, boughGeo, treeMat, boughs, false);
+  instances(valleyGroup, boughGeo, treeMat, ferns, false);
 
   // Soft forest mist sprites hovering between the ancient cedars
   const mist = [];
@@ -546,7 +549,7 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
     const mx = 620 + random() * 340, mz = -85 + random() * 175, my = heightAt(mx, mz) + 2.8;
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap, color: 0xc2d5cb, transparent: true, opacity: .16, depthWrite: false }));
     sp.position.set(mx, my, mz); sp.scale.set(22, 9, 1);
-    root.add(sp); mist.push({ sp, x0: mx });
+    valleyGroup.add(sp); mist.push({ sp, x0: mx });
   }
 
   function animate(t, power, game) {
@@ -562,5 +565,5 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
     shojiMat.emissiveIntensity = (.25 + glow * .5) * (power ? 1 : .08);
   }
 
-  return { root, animate };
+  return { root, valleyGroup, hTerrain, emitters, animate };
 }

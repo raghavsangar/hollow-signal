@@ -196,7 +196,9 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
   const hs = HIGH_SCHOOL;
   const schoolDrive = ribbon(hs.entryPath.slice(0, 2), 12.0, materials.paving, .04);
   schoolDrive.name = 'high-school-park-promenade';
-  stairMesh(root, hs.steps.a, hs.steps.b, hs.steps.width, hs.steps.steps, materials.stone, materials.paving, concrete);
+  const schoolStairs = frame(root);
+  schoolStairs.name = 'stillwater-high-school-stairs';
+  stairMesh(schoolStairs, hs.steps.a, hs.steps.b, hs.steps.width, hs.steps.steps, materials.stone, materials.paving, concrete);
   for (const wk of hs.upperWalks) {
     ribbon(wk, 3.6, materials.paving, .05).name = 'school-perimeter-walkway';
   }
@@ -378,11 +380,12 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
     block(schoolGroup, concrete, tx, rY + .4, -25.5, 1.5, .8, 2.4);
     block(schoolGroup, solid, tx, rY + 1.6, -25.5, 1.55, 1.7, 2.3, 0xd4ba8a);
   }
-  stairMesh(root, hs.stair.a, hs.stair.b, hs.stair.width, hs.stair.steps, concrete, concrete, darkIron);
-  // Illuminated Upper-to-Lower Campus Pedestrian Stairways (linking TERRACE_ROADS[1] above -> School -> RING_ROAD below!)
+  stairMesh(schoolStairs, hs.stair.a, hs.stair.b, hs.stair.width, hs.stair.steps, concrete, concrete, darkIron);
+  // Illuminated Upper-to-Lower Campus Pedestrian Stairways (linking TERRACE_ROADS[1] above -> School -> park below!)
   for (const fl of hs.upperFlights) {
-    stairMesh(root, fl.a, fl.b, fl.width, fl.steps, concrete, concrete, darkIron);
+    stairMesh(schoolStairs, fl.a, fl.b, fl.width, fl.steps, concrete, concrete, darkIron);
   }
+  batch(schoolStairs);
 
   // Huge Expanded Basketball Gymnasium (u=+28.5..+47.5, v=-18..+10, 19m x 28m x 9.2m tall!) + 2F Skybridge
   block(schoolGroup, courtMat, 38.0, .10, -4.0, 18.6, .08, 27.6);
@@ -532,6 +535,7 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
   }
 
   // Three Grand Arched Concrete & Stone Road Bridges spanning high above the roaring gorge waterfall!
+  const emitters = [];
   for (const gb of EAST_STREAM.gorgeBridges) {
     const bg = frame(eastGroup, gb.x, gb.y, gb.z, gb.yaw);
     const deckMat = concrete;
@@ -578,9 +582,7 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
       const yu = (gb.yL + (gb.yR - gb.yL) * tb - gb.y) + gb.arch * (1 - ub * ub);
       for (const side of [-1, 1]) gorgeLamp(bg, side * (gb.width / 2 - .35), yu, sz, 4.0);
     }
-    const bl = new THREE.PointLight(0xffb866, 26, 48, 1.4);
-    bl.position.set(gb.x, gb.y + 4.8, gb.z);
-    root.add(bl);
+    emitters.push({ position: new THREE.Vector3(gb.x, gb.y + 4.8, gb.z), fixture: `gorge-bridge-${gb.s}`, color: 0xffb866, intensity: 110, distance: Infinity });
   }
 
   // Diagonal Illuminated Gorge Staircases & Clean Level Sidewalk Connectors across Lower -> Middle -> Upper Levels!
@@ -608,9 +610,7 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
   {
     const fgL = shorePoint(0.410, 14);
     gorgeLamp(eastGroup, fgL.x, 8.0, fgL.z, 4.2);
-    const flPt = new THREE.PointLight(0xffb866, 24, 42, 1.4);
-    flPt.position.set(fgL.x, 12.6, fgL.z);
-    root.add(flPt);
+    emitters.push({ position: new THREE.Vector3(fgL.x, 12.6, fgL.z), fixture: 'gorge-promenade', color: 0xffb866, intensity: 100, distance: Infinity });
   }
   for (const [a, s, sc] of [[0.365, 22, 1.25], [0.368, 42, 1.15], [0.370, 68, 1.1], [0.448, 24, 1.25], [0.452, 44, 1.15]]) {
     const tp = shorePoint(a, s);
@@ -823,5 +823,5 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
     shojiMat.emissiveIntensity = (.28 + night * .52) * (power ? 1 : .08);
   }
 
-  return { root, animate };
+  return { root, schoolGroup, schoolStairs, eastGroup, festoonGroup, emitters, animate };
 }
