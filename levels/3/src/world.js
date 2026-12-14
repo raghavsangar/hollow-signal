@@ -9,7 +9,7 @@ import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { LIGHTHOUSE, FIRE, FIRST_SIGHTING, KEY, GRID, GRID_GATE, SWITCH, RING_ROAD, PROMENADE, TERRACE_ROADS,
   ROADS, FOREST_PATH, WATER_LEVEL, TERRAIN_SIZE, TERRAIN_STEP, VALLEY_STAIRS, HILL_ROADS, STAIR_PATHS,
   pathDistance, actorFloor, carPoint, CAR_SPEED, roadGrade, heightAt, strobeActive, shorePoint, shoreDistance, randomGenerator, clamp } from './core.js';
-import { MARINE_STRETCHES, WATERFRONT_PROPS, LANTERN_MARKET, marketArc, ENTRANCE_PATHS, VALLEY_LANDINGS, STAIR_TREADS, GRID_ROAD, EAST_CAMPUS, walkHeightAt, distance } from './geography.js';
+import { MARINE_STRETCHES, WATERFRONT_PROPS, LANTERN_MARKET, marketArc, ENTRANCE_PATHS, VALLEY_LANDINGS, STAIR_TREADS, GRID_ROAD, EAST_CAMPUS, LAKE_STRETCH, walkHeightAt, distance } from './geography.js';
 import { canvasTexture, signTexture, glowTexture, isolateFace, foliageTexture, mesh, instances } from './visuals.js';
 import { buildArchitecture } from './architecture.js';
 import { dockFloor } from './boat.js';
@@ -134,7 +134,9 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   for (let i = 0; i < vertices.count; i++) {
     const x = vertices.getX(i), z = vertices.getZ(i), y = heightAt(x, z);
     vertices.setY(i, y);
-    const color = new THREE.Color(shoreDistance(x, z) < 10 ? 0x878a72 : 0x8d9878);
+    const a = Math.atan2(z / LAKE_STRETCH, x), s = shoreDistance(x, z);
+    const sandBeach = a >= -1.515 && a <= -0.960 && s >= -2 && s <= 28.5;
+    const color = new THREE.Color(sandBeach ? 0xe8cb72 : s < 10 ? 0x878a72 : 0x8d9878);
     color.multiplyScalar(0.84 + random() * 0.16); tints.push(color.r, color.g, color.b);
   }
   terrain.setAttribute('color', new THREE.Float32BufferAttribute(tints, 3)); terrain.computeVertexNormals();
@@ -290,7 +292,8 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   roadSurface(8.5,materials.asphalt,.13).name='town-road';
   roadCells.clear();roadSamples.clear();
   const roadLines = [];
-  ribbon(PROMENADE.slice(34).concat(PROMENADE.slice(0, 33)), 3.5, materials.concrete, 0.08);
+  ribbon(PROMENADE.slice(34, 392), 3.5, materials.concrete, 0.08);
+  ribbon(PROMENADE.slice(432).concat(PROMENADE.slice(0, 33)), 3.5, materials.concrete, 0.08);
   const trailMaterial=materials.ground.clone();trailMaterial.vertexColors=false;trailMaterial.color.set(0x88785b);
   for(const key of ['map','normalMap','roughnessMap']){trailMaterial[key]=materials.ground[key].clone();trailMaterial[key].repeat.set(1,1);}
   ribbon(FOREST_PATH, 4, trailMaterial, 0.12);
@@ -507,9 +510,10 @@ export async function createScene(canvas, data, onProgress = () => {}) {
   lake.material.uniforms.size.value = 1.1;
   const stoneEdges = [];
   for (let i = 0; i < 280; i++) {
-    const p = shorePoint(i / 280 * Math.PI * 2, 3 + random() * 2);
+    const a = i / 280 * Math.PI * 2, ang = a > Math.PI ? a - Math.PI * 2 : a;
+    const p = shorePoint(a, 3 + random() * 2);
     const stone={ ...p, y: heightAt(p.x, p.z) - 0.25, sx: 1.1 + random(), sy: 0.7 + random() * 0.5, sz: 1.1 + random(), ry: random() * 6.28 };
-    if(!marketArc(i/280*Math.PI*2)&&dockFloor(p.x,p.z,1.8)===null)stoneEdges.push(stone);
+    if(!marketArc(a)&&dockFloor(p.x,p.z,1.8)===null&&(ang<-1.52||ang>-0.96))stoneEdges.push(stone);
   }
   instances(scene, new THREE.IcosahedronGeometry(1, 1), materials.rock, stoneEdges, false);
   function label(parent, text, subtitle, x, y, z, w, h, color) {

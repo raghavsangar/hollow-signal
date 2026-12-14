@@ -192,10 +192,87 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
     }
   };
 
-  // ── 1. HUGE STILLWATER HIGH SCHOOL + BOUNDARY WALL + UPPER-BYPASS & PARK ENTRANCES ──
+  // ── 1. HUGE STILLWATER HIGH SCHOOL + GOLDEN SANDY BEACH + CLEAN ROAD-TO-SCHOOL WALKWAY ──
   const hs = HIGH_SCHOOL;
-  const schoolDrive = ribbon(hs.entryPath.slice(0, 2), 12.0, materials.paving, .04);
+  // Golden-Yellow Sandy Beach Cove across the full school waterfront (s = 0.6..20.4, zero houses!)
+  {
+    const sandTex = canvasTexture(256, (ctx, s) => {
+      const g = ctx.createLinearGradient(0, 0, 0, s);
+      g.addColorStop(0, '#c89e3c'); g.addColorStop(.18, '#e6c360'); g.addColorStop(1, '#f2d579');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, s, s);
+      for (let y = 0; y < s; y += 6) {
+        ctx.fillStyle = y % 12 === 0 ? 'rgba(255,244,195,0.16)' : 'rgba(170,128,42,0.10)';
+        ctx.fillRect(0, y, s, 2);
+      }
+      for (let i = 0; i < 2400; i++) {
+        ctx.fillStyle = i % 3 ? 'rgba(255,246,204,0.22)' : 'rgba(165,124,42,0.18)';
+        ctx.fillRect(random() * s, random() * s, 1.5, 1.5);
+      }
+    });
+    sandTex.wrapS = sandTex.wrapT = THREE.RepeatWrapping; sandTex.repeat.set(16, 4);
+    const sandMat = new THREE.MeshStandardMaterial({
+      map: sandTex, color: 0xf4d87c, emissive: 0x3b2c0d, emissiveIntensity: .14, roughness: .90,
+    });
+    const aSegs = 68, sSegs = 18, pos = [], uv = [], idx = [];
+    for (let j = 0; j <= sSegs; j++) {
+      const sv = .4 + (j / sSegs) * 26.6;
+      for (let i = 0; i <= aSegs; i++) {
+        const av = hs.beachBay.a0 + (hs.beachBay.a1 - hs.beachBay.a0) * (i / aSegs);
+        let pt = shorePoint(av, sv);
+        const [lu, lv] = hs.local(pt.x, pt.z);
+        if (Math.abs(lu) < 51 && lv < 20.6) {
+          pt = hs.world(lu, 20.6);
+        }
+        const [fu, fv] = hs.local(pt.x, pt.z);
+        const underDeckOrRamp = Math.abs(fu) < 7.2 && fv >= 19.5 && fv <= 36.2;
+        pos.push(pt.x, heightAt(pt.x, pt.z) + (underDeckOrRamp ? -.35 : .055), pt.z);
+        uv.push(i / aSegs, j / sSegs);
+      }
+    }
+    for (let j = 0; j < sSegs; j++) for (let i = 0; i < aSegs; i++) {
+      const a = j * (aSegs + 1) + i, b = a + 1, c = a + aSegs + 1, d = c + 1;
+      idx.push(a, c, b, b, c, d);
+    }
+    const sandGeo = new THREE.BufferGeometry();
+    sandGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    sandGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    sandGeo.setIndex(idx); sandGeo.computeVertexNormals();
+    const beachMesh = new THREE.Mesh(sandGeo, sandMat);
+    beachMesh.name = 'high-school-golden-sand-beach'; beachMesh.receiveShadow = true; beachMesh.castShadow = false;
+    root.add(beachMesh);
+  }
+  const schoolDrive = ribbon(hs.entryPath.slice(0, 2), 12.0, materials.stone, .085);
   schoolDrive.name = 'high-school-park-promenade';
+  for (const [idx, wk] of (hs.roadWalkways || []).entries()) {
+    const curb = ribbon(wk, 4.5, materials.concrete, .055);
+    curb.name = `high-school-walkway-curb-${idx}`;
+    const path = ribbon(wk, 3.8, materials.stone, .082);
+    path.name = `high-school-road-walkway-${idx}`;
+  }
+  {
+    const wkGroup = frame(root); wkGroup.name = 'high-school-walkway-bollards';
+    for (const wk of (hs.roadWalkways || []).slice(0, 2)) {
+      for (let i = 1; i < wk.length - 1; i++) {
+        const a = wk[i - 1], b = wk[i], dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz) || 1;
+        const bx = b.x - (dz / len) * 2.15, bz = b.z + (dx / len) * 2.15, by = heightAt(bx, bz);
+        block(wkGroup, materials.stone, bx, by + .28, bz, .26, .58, .26);
+        block(wkGroup, shojiMat, bx, by + .62, bz, .20, .18, .20);
+      }
+    }
+    // Beach overlook deck & benches at end of central sand boardwalk spur
+    const endP = hs.roadWalkways[2][1], ey = heightAt(endP.x, endP.z);
+    const dk = frame(wkGroup, endP.x, ey, endP.z, hs.yaw);
+    block(dk, materials.stone, 0, .14, 0, 9.6, .24, 4.2);
+    block(dk, warmWood, 0, .28, 0, 9.0, .08, 3.6);
+    for (const bx of [-2.8, 2.8]) {
+      block(dk, warmWood, bx, .64, -1.1, 2.2, .10, .62);
+      block(dk, darkIron, bx - .8, .44, -1.1, .12, .42, .52);
+      block(dk, darkIron, bx + .8, .44, -1.1, .12, .42, .52);
+      block(dk, materials.stone, bx * 1.4, .44, 1.4, .28, .56, .28);
+      block(dk, shojiMat, bx * 1.4, .78, 1.4, .22, .18, .22);
+    }
+    batch(wkGroup);
+  }
   const schoolStairs = frame(root);
   schoolStairs.name = 'stillwater-high-school-stairs';
   stairMesh(schoolStairs, hs.steps.a, hs.steps.b, hs.steps.width, hs.steps.steps, materials.stone, materials.paving, concrete);
@@ -223,7 +300,7 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
     piece(sg, plane, mat, 0, 3.8, -.13, w, h, 1).rotation.y = pi;
   };
   {
-    const wb = shorePoint(-1.535, 42), eb = shorePoint(-0.985, 21);
+    const wb = shorePoint(-1.535, 42), eb = shorePoint(-0.985, 34);
     greenSign(wb.x, heightAt(wb.x, wb.z), wb.z, .25, ['↗ BYPASS TO UPPER RD', '↑ STILLWATER HIGH SCHOOL', '→ EAST TOWN · WATERFRONT']);
     greenSign(eb.x, heightAt(eb.x, eb.z), eb.z, -.25, ['↖ BYPASS TO UPPER RD', '↑ STILLWATER HIGH SCHOOL', '→ PINE SHRINE · CASTLE']);
     const ep = shorePoint(0.372, 159.0);
@@ -426,7 +503,7 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
     block(schoolGroup, chalkMat, 38.0, 3.45, hz + dir * .48, 1.8, 1.1, .08);
     piece(schoolGroup, new THREE.TorusGeometry(.28, .038, 6, 14), solid, 38.0, 3.1, hz + dir * .9, 1, 1, 1, 0xc84c28).rotation.x = pi / 2;
   }
-  for (const [cx, cz, m, s] of [[-24, 18.2, greenLeafMat, 1.1], [-12, 18.2, sakuraLeafMat, 1.05], [12, 18.2, sakuraLeafMat, 1.05], [24, 18.2, greenLeafMat, 1.1], [-44, 17, sakuraLeafMat, 1.15], [46, 16, greenLeafMat, 1.15]]) {
+  for (const [cx, cz, m, s] of [[-26, 18.2, greenLeafMat, 1.1], [26, 18.2, greenLeafMat, 1.1], [-44, 17, sakuraLeafMat, 1.15], [46, 16, greenLeafMat, 1.15]]) {
     naturalTree(schoolGroup, cx, 0, cz, m, s);
   }
   batch(schoolGroup);
@@ -809,8 +886,8 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
     const pL = yk.at(d, -s * 5.2), pR = yk.at(d + 5.5, s * 5.2);
     addString({ ...pL, y: heightAt(pL.x, pL.z) + 4.4 }, { ...pR, y: heightAt(pR.x, pR.z) + 4.4 }, .62, 8, false);
   }
-  // C) Lakeside promenade bank festoon strings (stopped cleanly outside promBridge & Ridge stream mouths!)
-  for (const [startA, endA, steps] of [[0.24, 0.375, 4], [0.445, 0.56, 3], [2.04, 2.24, 6], [-1.25, -0.88, 10], [-2.32, -2.23, 3]]) {
+  // C) Lakeside promenade bank festoon strings (stopped cleanly outside promBridge, High School beach bay & Ridge stream mouths!)
+  for (const [startA, endA, steps] of [[0.24, 0.375, 4], [0.445, 0.56, 3], [2.04, 2.24, 6], [-0.95, -0.85, 3], [-2.32, -2.23, 3]]) {
     for (let i = 0; i < steps; i++) {
       const a0 = startA + (endA - startA) * (i / steps), a1 = startA + (endA - startA) * ((i + 1) / steps);
       const p0 = shorePoint(a0, 11.1), p1 = shorePoint(a1, 11.1);

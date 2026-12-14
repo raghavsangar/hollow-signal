@@ -113,8 +113,20 @@ export function createEastCampus(shorePoint,rawHeight){
     {...sw(0,20.5),y:slevel},
     {...sw(0,3.0),y:slevel},
   ];
+  const roadPt=(a,s)=>{const p=shorePoint(a,s);return {...p,y:rawHeight(p.x,p.z)};};
+  const westRoadWalk=[
+    roadPt(-1.515,32),roadPt(-1.49,25),roadPt(-1.45,18),roadPt(-1.39,12.5),roadPt(-1.31,9.5),{...sw(0,32.0),y:parkY},
+  ];
+  const eastRoadWalk=[
+    roadPt(-0.960,32),roadPt(-0.99,25),roadPt(-1.03,18),roadPt(-1.09,12.5),roadPt(-1.16,9.5),{...sw(0,32.0),y:parkY},
+  ];
+  const beachSpur=[
+    {...sw(0,32.0),y:parkY},{...sw(0,33.8),y:rawHeight(sw(0,33.8).x,sw(0,33.8).z)},
+  ];
+  const roadWalkways=[westRoadWalk,eastRoadWalk,beachSpur];
   const school={name:'Stillwater High School',x:sc.x,z:sc.z,yaw:syaw,level:slevel,world:sw,local:sl,
-    stair:schoolStair,rooftopDeck,steps:schoolSteps,upperFlights,upperWalks,entryPath:schoolEntryPath,solids:sSolids,
+    stair:schoolStair,rooftopDeck,steps:schoolSteps,upperFlights,upperWalks,entryPath:schoolEntryPath,
+    roadWalkways,beachBay:{a0:-1.505,a1:-0.965},solids:sSolids,
     center:{...sc,y:slevel},gym:{...sw(38.0,-4),y:slevel}};
 
   // ── 2. MONUMENTAL DEEP CENTRAL GORGE WATERFALL & 3 ARCHED ROAD BRIDGES (copilot-image-1bc989.png!) ──
@@ -271,7 +283,8 @@ export function createEastCampus(shorePoint,rawHeight){
       }
       if(Math.abs(u)<12.5&&v>=19.0&&v<=33.5){
         const t=clamp((32.0-v)/11.5);
-        const target=v>32.0?parkY:mix(parkY,slevel,ease(t));
+        const drop=(Math.abs(u)<6.5&&v>=20.5&&v<=32.0)?.28*(1-Math.abs(t-.5)*1.4):0;
+        const target=(v>32.0?parkY:mix(parkY,slevel,ease(t)))-Math.max(0,drop);
         const w=ease((12.5-Math.abs(u))/3.5)*ease((roadDistance-5.2)/3.2);
         y=mix(y,target,w);
       }
@@ -281,6 +294,17 @@ export function createEastCampus(shorePoint,rawHeight){
         if(d<4.2){
           const w=(1-ease((d-1.8)/2.4))*ease((roadDistance-5.2)/3.2);
           y=mix(y,mix(f.a.y,f.b.y,t)-.12,w);
+        }
+      }
+    }
+    // Smooth walkway grading from both coastal roads across the sandy beach plaza to High School entrance
+    if(pz<-270&&px>5&&px<225){
+      for(const wk of roadWalkways)for(let i=1;i<wk.length;i++){
+        const a=wk[i-1],b=wk[i],dx=b.x-a.x,dz=b.z-a.z,l2=dx*dx+dz*dz||1;
+        const t=clamp(((px-a.x)*dx+(pz-a.z)*dz)/l2),d=Math.hypot(px-a.x-t*dx,pz-a.z-t*dz);
+        if(d<4.6){
+          const w=(1-ease((d-2.0)/2.6))*ease((roadDistance-4.8)/2.4);
+          y=mix(y,mix(a.y,b.y,t),w);
         }
       }
     }

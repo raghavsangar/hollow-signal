@@ -516,6 +516,7 @@ function createMap(){
   drawPath(ctx,EAST_HIGHLANDS.riverPts,'#56a7ba',2.5);
   drawPath(ctx,SAKURA_HOUSE.stepPath,'#e6b6c2cc',1.2);
   drawPath(ctx,HIGH_SCHOOL.entryPath,'#d4ccb8cc',1.4);
+  for(const wk of HIGH_SCHOOL.roadWalkways||[])drawPath(ctx,wk,'#d4ccb8cc',1.2);
   for(const b of EAST_HIGHLANDS.bridges){const p=mapPoint(b);ctx.fillStyle='#e8a878';ctx.fillRect(p.x-2,p.y-3,4,6);}
   for(const h of EAST_HIGHLANDS.houses){const p=mapPoint(h);ctx.fillStyle=h.open?'#e2c694':'#787e75';ctx.fillRect(p.x-1.5,p.y-1.5,3,3);}
   const crag=mapPoint(RIDGE_CASTLE);ctx.fillStyle='#eee2bb';ctx.font='bold 9px monospace';ctx.textAlign='left';

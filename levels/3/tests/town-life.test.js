@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ALL_DOCKS, BOAT_DOCKS, ISLAND, ISLAND_DOCK, PINE_SHRINE, YOKOCHO_MARKET, CHAPEL_STAIRS, RURAL_SITES,
+  ALL_DOCKS, BOAT_DOCKS, BUILDINGS, ISLAND, ISLAND_DOCK, PINE_SHRINE, YOKOCHO_MARKET, CHAPEL_STAIRS, RURAL_SITES,
   EAST_HIGHLANDS, HIGH_SCHOOL, EAST_STREAM, SAKURA_HOUSE, PROMENADE, RIDGE_CASTLE, RING_ROAD, TERRACE_ROADS, shorePoint,
   aboard, blocked, boatBlocked, boatPoint, carPoint, clamp, createTownGame, createWorldData, distance, drivingCamera,
   enterCar, floorHeight, interact, interaction, isValidSave, lakeBlocked, mooringFor, playerEye, roadGrade, saveGame,
@@ -216,9 +216,19 @@ test('High School, East Waterfall, Sakura House, and lakeside promenade are trav
       assert.ok(n < 2200, `walk blocked near (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
     }
   };
-  // 1) Stillwater High School: driveway -> Genkan Entrance Hall & shoe racks -> 46m corridor -> 3 classrooms -> 3F stair -> rooftop -> gym
+  // 1) Stillwater High School: coastal road walkways across yellow sand -> Grand Steps -> Genkan -> classrooms -> rooftop -> gym
   const walker = createTownGame();
   const hs = HIGH_SCHOOL;
+  const frontBuildings = BUILDINGS.filter(b => {
+    const a = Math.atan2(b.z / 0.95, b.x);
+    return a > -1.52 && a < -0.96 && b.tier === 0;
+  });
+  assert.equal(frontBuildings.length, 0, 'no houses should block the lake view in front of High School');
+  for (const wk of hs.roadWalkways) {
+    const wWalker = createTownGame();
+    Object.assign(wWalker.player, wk[0]);
+    walkSeg(wWalker, [...wk.slice(1), hs.entryPath[2], hs.entryPath[3]]);
+  }
   Object.assign(walker.player, hs.entryPath[0]);
   walkSeg(walker, [
     hs.entryPath[1], hs.entryPath[2], hs.entryPath[3],
