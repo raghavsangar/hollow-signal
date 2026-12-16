@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createFireworkShow } from '../../2/src/fireworks.js';
 import { FEEDER_HUT, WORKSHOP_KEY, WORKSHOP, SHRINE, SHRINE_SCROLL, SHRINE_POOL, PAPER_SCROLL, POND_OUTLINE, POND_ROCKS, SHRINE_TORII, SHRINE_LANTERNS,
   FRIEND, FRIEND_NOTE, FRIEND_FLARES, HIDDEN_HOUSE, LIGHTHOUSE, SWITCH, heightAt, localPoint, distance } from './geography.js';
-import { flarePosition, FLARE_IDS } from './story.js';
+import { flarePosition, FLARE_IDS, rescueSignalOn } from './story.js';
 import { mesh, canvasTexture, signTexture } from './visuals.js';
 import { buildFinaleWorld } from './finale-world.js';
 
@@ -392,7 +392,7 @@ export function buildStoryWorld(scene,materials,metal,glowMap,normals,moonOffset
   revealGlow.visible=false;scene.add(revealGlow);
   const paperMap=canvasTexture(512,(ctx,s)=>{
     ctx.fillStyle='#ddcfad';ctx.fillRect(0,0,s,s);ctx.fillStyle='#4b4d45';ctx.font='italic 22px Georgia';
-    for(const [i,text]of['Dear friend,','The Geisha is back.','I cannot go home.','May the kami guide us.'].entries())ctx.fillText(text,45,38+i*28);
+    for(const [i,text]of['I fired the flare. Sorry about your ears.','Forty-one tickets. One folded into a boat.','Two short flashes, then a long one.','                                            Ren'].entries())ctx.fillText(text,45,38+i*28);
     ctx.strokeStyle='#9e8d6a33';for(let i=0;i<6;i++){ctx.beginPath();ctx.moveTo(0,150+i*64);ctx.lineTo(s,148+i*64);ctx.stroke();}
   });
   wetPaper.material=new THREE.MeshStandardMaterial({map:paperMap,roughness:.5,color:0xc2d5d9});
@@ -410,6 +410,14 @@ export function buildStoryWorld(scene,materials,metal,glowMap,normals,moonOffset
   for(let i=0;i<positions.count;i++){const z=positions.getZ(i);if(z>.38){positions.setY(i,-(z-.38)*1.8);positions.setZ(i,.38+(z-.38)*.25);}}
   sheet.computeVertexNormals();
   const towerFloor=heightAt(LIGHTHOUSE.x,LIGHTHOUSE.z)+40;
+  const shoes=group('mios-shoes',{x:FRIEND_NOTE.x+.63,z:FRIEND_NOTE.z},towerFloor+.91);
+  for(const x of [-.077,.077]){
+    mesh(shoes,box,dark,x,.013,0,.12,.026,.24);
+    mesh(shoes,new THREE.SphereGeometry(1,12,8),red,x,.054,0,.064,.047,.13);
+    mesh(shoes,new THREE.SphereGeometry(1,12,8),dark,x,.088,-.042,.041,.014,.058);
+    mesh(shoes,box,ivory,x,.097,.018,.106,.01,.021);
+  }
+  groups.push(shoes);
   const letter=mesh(scene,sheet,new THREE.MeshStandardMaterial({map:paperMap,side:THREE.DoubleSide,roughness:1}),
     FRIEND_NOTE.x,towerFloor+.91,FRIEND_NOTE.z);
   letter.name='friends-long-letter';letter.visible=false;
@@ -432,6 +440,9 @@ export function buildStoryWorld(scene,materials,metal,glowMap,normals,moonOffset
   const arm=new THREE.Group();arm.position.set(.25,1.4,0);friend.add(arm);
   beam(arm,[0,0,0],[.25,.3,0],.085,coat);beam(arm,[.25,.3,0],[.24,.65,.02],.075,coat);
   mesh(arm,new THREE.SphereGeometry(.075,12,8),ivory,.24,.68,.02);
+  const handSignal=new THREE.Sprite(new THREE.SpriteMaterial({map:glowMap,color:0xffc172,depthWrite:false,
+    blending:THREE.AdditiveBlending,fog:false}));
+  handSignal.position.set(.24,.68,.08);handSignal.scale.setScalar(2.4);arm.add(handSignal);
   const rim=new THREE.PointLight(0xe5be80,0,6,2);rim.position.set(FRIEND.x-1,towerFloor+2.5,FRIEND.z+1);rim.visible=false;scene.add(rim);
   const address=localPoint(HIDDEN_HOUSE,0,HIDDEN_HOUSE.d/2+.23);
   const plaque=board(scene,HIDDEN_HOUSE.address,'PRIVATE RESIDENCE',address.x,heightAt(HIDDEN_HOUSE.x,HIDDEN_HOUSE.z)+3.1,address.z,2.3,.38);
@@ -476,12 +487,14 @@ export function buildStoryWorld(scene,materials,metal,glowMap,normals,moonOffset
     key.visible=!!game&&!game.workshopKey;
     hutDoor.rotation.y=game?.feederHutOpen?Math.PI/2:0;
     letter.visible=rescued;
+    shoes.visible=!!game&&!game.life&&!game.broughtHome&&distance(camera.position,LIGHTHOUSE)<65;
     supply.visible=rescued;
     pickups.forEach((p,id)=>p.visible=!game?.pickedFlares.includes(id));
     workshopDoor.rotation.y=game?.workshopOpen?-Math.PI*.48:0;lock.visible=!game?.workshopOpen;
     friend.visible=rescued&&!game.noteRead&&distance(camera.position,LIGHTHOUSE)>45;
     friend.rotation.y=Math.atan2(camera.position.x-FRIEND.x,camera.position.z-FRIEND.z);
     arm.rotation.z=-.2+Math.sin(time*4)*.3;
+    handSignal.visible=rescueSignalOn(time);
     rim.visible=friend.visible;rim.intensity=friend.visible?7:0;
     pool.visible=distance(camera.position,SHRINE_POOL)<90&&camera.position.y>pool.position.y;
     pool.material.uniforms.time.value=time*.16;pool.material.uniforms.eye.value.copy(camera.position);

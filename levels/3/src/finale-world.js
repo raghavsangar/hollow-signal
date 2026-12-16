@@ -5,8 +5,8 @@ import { WORKSHOP, WORKSHOP_FUSE, WORKSHOP_FLARES, HIDDEN_HOUSE, HOLY_WATER, PRI
   MOON_YAW, MOONSTONE_POINT, CAGE, CAGE_ROPE, CAGE_POSTS, FIRE, GRID_GATE, LIGHTHOUSE, CELEBRATION_SITES,
   heightAt, walkHeightAt, distance, clamp } from './geography.js';
 import { LANTERN_HEIGHT, LANTERN_STAIR, LANTERN_DECK, LANTERN_LENS, LANTERN_WHEEL } from './tower.js';
-import { celebrationFlares } from './story.js';
-import { darkBarrierActive, lanternReady } from './finale.js';
+import { celebrationFlares, rescueSignalOn } from './story.js';
+import { darkBarrierActive, lanternReady, tenderPosition } from './finale.js';
 import { mesh, canvasTexture, signTexture } from './visuals.js';
 
 export function buildFinaleWorld(scene,materials,metal,glowMap,lensMaterial){
@@ -53,6 +53,42 @@ export function buildFinaleWorld(scene,materials,metal,glowMap,lensMaterial){
       depthWrite:false,blending:THREE.AdditiveBlending}));
     obj.position.set(x,y,z);obj.scale.setScalar(size);root.add(obj);return obj;
   }
+
+  const tender=group('mio-tender',tenderPosition(0),0);
+  const hull=new THREE.MeshBasicMaterial({color:0x57858a}),trim=new THREE.MeshBasicMaterial({color:0xdfc286});
+  mesh(tender,box,hull,0,.36,0,2.25,.64,5.3);
+  for(const side of [-1,1]){
+    beam(tender,[side*1.15,.72,2.65],[side*1.15,.72,-2.65],.09,trim);
+    beam(tender,[side*1.15,.72,-2.65],[0,1.07,-4.25],.09,trim);
+    mesh(tender,box,hull,side*.57,.48,-3.43,.12,.73,2).rotation.y=side*.63;
+  }
+  for(const z of [-1.6,0,1.6])mesh(tender,box,trim,0,.75,z,2.24,.13,.38);
+  mesh(tender,cylinder,hull,0,2.3,0,.065,3.2,.065);
+  mesh(tender,cylinder,trim,0,4,0,.29,.55,.29);
+  mesh(tender,new THREE.ConeGeometry(.45,.32,8),hull,0,4.44,0);
+  const child=group('mio',tenderPosition(0),0);
+  mesh(child,new THREE.CylinderGeometry(.19,.38,.85,12),glow,0,.43,0);
+  mesh(child,sphere,dark,0,1.05,0,.22,.26,.23);
+  const mother=group('waiting-at-stream-landing',tenderPosition(1),0);
+  mesh(mother,new THREE.CylinderGeometry(.28,.55,1.55,14),hull,0,.79,0);
+  mesh(mother,sphere,glow,0,1.76,0,.19,.24,.2);
+  mesh(mother,sphere,dark,0,1.85,-.06,.22,.24,.19);
+  mesh(mother,sphere,dark,0,2.08,-.12,.15,.14,.16);
+  for(const side of [-1,1])beam(mother,[side*.21,1.4,0],[side*.35,.95,.47],.11,hull);
+  halo(mother,0xffdc96,4,0,1,0);
+  batch(tender);
+  const lamp=halo(tender,0xffba50,13,0,4,0);
+  lamp.material.fog=false;lamp.material.color.multiplyScalar(3);
+  const reflection=halo(tender,0xffb353,1,0,.15,1);
+  reflection.scale.set(3,5,1);
+  const start=tenderPosition(0),end=tenderPosition(1);
+  const unanswered=lamp.clone();
+  unanswered.name='unanswered-signal';
+  unanswered.position.set(start.x,start.y,start.z);
+  scene.add(unanswered);
+  tender.rotation.y=Math.atan2(start.x-end.x,start.z-end.z);
+  mother.rotation.y=tender.rotation.y;
+  mother.position.set(end.x-6,.78,end.z-6);
 
   const fuse=group('replacement-feeder-fuse',WORKSHOP_FUSE,heightAt(WORKSHOP.x,WORKSHOP.z)+.91);
   mesh(fuse,cylinder,ivory,0,0,0,.065,.37,.065).rotation.z=Math.PI/2;
@@ -291,6 +327,19 @@ export function buildFinaleWorld(scene,materials,metal,glowMap,lensMaterial){
     const show=createFireworkShow(scene,glowMap);show.group.name=`shore-celebration-${i}`;show.group.scale.setScalar(2.2);return show;
   });
   function animate(time,game,camera){
+    unanswered.visible=!!game?.celebrating&&!game.broughtHome&&rescueSignalOn(time-game.celebrationAt);
+    if(unanswered.visible)lamp.material.opacity=1;
+    tender.visible=child.visible=!!game?.moonstonePlaced&&(!game.banished||game.broughtHome);
+    mother.visible=!!game?.broughtHome;
+    if(tender.visible){
+      const p=tenderPosition(game.crossing);
+      tender.position.set(p.x,.08*Math.sin(time*2),p.z);
+      const reunion=game.broughtHome?clamp((time-game.banishedAt)/3,0,1):0;
+      child.position.set(p.x+1-reunion*6.6,.79+Math.abs(Math.sin(reunion*18))*.12,p.z+1-reunion*6.6);
+      const steady=game.lampReplies===2||game.broughtHome;
+      lamp.material.opacity=game.broughtHome?1-reunion:steady||rescueSignalOn(time)?1:.14;
+      reflection.material.opacity=lamp.material.opacity*(.44+.09*Math.sin(time*3));
+    }
     fuse.visible=!!game?.rescued&&!game.fuseFound;
     shopFlares.forEach((root,i)=>root.visible=!!game?.rescued&&!game.pickedFlares.includes(i+2));
     water.visible=!!game?.rescued&&!game.holyWaterFound;
@@ -318,7 +367,7 @@ export function buildFinaleWorld(scene,materials,metal,glowMap,lensMaterial){
       s.material.opacity=Math.sin(age*Math.PI)*.8*(game?.barrierCleared?clamp(1-cleanse/2,0,1):1);
     });
     const burn=game?.banished?time-game.banishedAt:-1;
-    ash.visible=burn>=0&&burn<7;
+    ash.visible=burn>=0&&burn<7&&!game.broughtHome;
     if(ash.visible){
       ash.position.set(game.enemy.x,walkHeightAt(game.enemy.x,game.enemy.z),game.enemy.z);
       for(let i=0;i<90;i++){

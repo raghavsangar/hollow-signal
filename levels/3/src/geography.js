@@ -1,6 +1,7 @@
 import { createRidge } from './ridge.js';
 import { createEastCampus } from './east-campus.js';
 import { createEastHighlands } from './east-highlands.js';
+import { cars } from './cars.js';
 
 export const MAP_SIZE = 1200, BOUNDARY = 598, WATER_LEVEL = 0, TERRAIN_SIZE = 1240, TERRAIN_STEP = 2;
 export const LAKE_STRETCH = .95;
@@ -545,13 +546,22 @@ function baseHeight(x,z) {
   if(pineDist<14)value=lerp(value,PINE_SHRINE.sanctuary.y,(1-smooth(Math.max(0,pineDist-8)/6))*smooth((grade.distance-5.4)/1.6));
   return EAST_HIGHLANDS.terrain(x,z,EAST_CAMPUS.terrain(x,z,RIDGE_CASTLE.terrain(x,z,value,grade.distance),grade.distance),grade.distance);
 }
-export const CAR_SPAWNS=[
-  [1.84,93],[1.35,35],[.75,35],[.15,35],[-.25,93],[-.9,93],[-1.3,147],
-  [-1.85,35],[-2.5,35],[2.85,93],[2.35,35],
-].map(([a,offset],i)=>{
+const shoreCars=[
+  [1.84,93,cars.punto],[1.35,35,cars.civic],[.75,35,cars.supra],[.15,35,cars.golf],
+  [-.25,93,cars.wrx],[-.9,93,cars.hilux],[-1.3,147,cars.gallardo],[-1.85,35,cars.miata],
+  [-2.5,35,cars.mustang],[2.85,93,cars.viper],[2.35,35,cars.cruiser],
+  [2.09,93,cars.golf],[1.03,35,cars.gtr],[.5,93,cars.miata],[.03,147,cars.mustang],
+  [-1.57,93,cars.civic],[-2.09,93,cars.viper],[3.1,35,cars.punto],[2.52,93,cars.wrx],[1.57,93,cars.supra],
+].map(([a,offset,model],i)=>{
   const p=shorePoint(a,offset),next=shorePoint(a-.01,offset);
-  return {...p,id:`shore-car-${i}`,yaw:Math.atan2(p.x-next.x,p.z-next.z),speed:0};
+  return {...p,id:`shore-car-${i}`,yaw:Math.atan2(p.x-next.x,p.z-next.z),speed:0,model};
 });
+export const CAR_SPAWNS=[...shoreCars,
+  {id:'kiri-car',x:702,z:149,yaw:-Math.PI/2,speed:0,model:cars.gtr},
+  {id:'vista-car',x:955,z:151,yaw:Math.PI/2,speed:0,model:cars.m4},
+  {id:'canal-car',x:680,z:215,yaw:-Math.PI/2,speed:0,model:cars.cruiser},
+  {id:'farm-car',x:874,z:319,yaw:Math.PI/2,speed:0,model:cars.hilux},
+];
 export const HOUSE_ACCESS=BUILDINGS.filter(b=>b.open).map(b=>{
   const landing={...localPoint(b,0,b.d/2+1.2),y:b.groundY};
   const door={...localPoint(b,0,b.d/2-.6),y:b.groundY},road=b.frontRoad;

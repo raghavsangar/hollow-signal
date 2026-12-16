@@ -15,6 +15,8 @@ function fixture(motion = true) {
   moonlight.position.set(300, 390, -1800);
   const hemisphere = new THREE.HemisphereLight(0x829fb9, 0x3e4638, 1.3);
   const materials = { asphalt: new THREE.MeshStandardMaterial({ roughness: .92 }),
+    flowers: new THREE.MeshStandardMaterial({ map: new THREE.Texture() }),
+    shrub: new THREE.MeshStandardMaterial({ map: new THREE.Texture() }),
     paving: new THREE.MeshStandardMaterial({ color: 0xb77b61, roughness: .89 }) };
   const road = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), materials.asphalt); road.name = 'town-road';
   const uniforms = { sunDirection: { value: moonlight.position.clone().normalize() }, waterColor: { value: new THREE.Color(0x174340) },
@@ -61,7 +63,9 @@ test('the town sky drives the water reflection; fog, wet streets, lighting and t
 test('winter footsteps follow travel, not driving or teleports, and shore ice leaves docks and the crossing open', () => {
   const { game, update, road, materials, find } = fixture(false);
   const winter = { ...summer, season: 'winter', weather: 'snowy' }, p = game.player;
+  const blooms = materials.flowers.map;
   update(0, game, winter); assert.notEqual(road.material, materials.asphalt);
+  assert.equal(materials.flowers.map, materials.shrub.map);
   p.moving = true; p.x += .90; update(1, game, winter);
   const tracks = find('town-snow-footprints'); assert.equal(tracks.count, 1);
   p.z += 52; update(2, game, winter); game.driving = 'car'; p.x += 1.2; update(3, game, winter);
@@ -77,6 +81,7 @@ test('winter footsteps follow travel, not driving or teleports, and shore ice le
     }
   }
   update(4, game, { ...summer, season: 'spring' });
+  assert.equal(materials.flowers.map, blooms);
   assert.equal(tracks.count, 0); assert.equal(road.material, materials.asphalt);
   assert.ok(!find('town-shore-ice').visible && find('town-spring-blossoms').visible);
   update(5, game, { ...summer, daylight: 0, hour: 23, festival: true });

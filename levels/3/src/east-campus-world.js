@@ -165,7 +165,7 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
       ctx.beginPath(); ctx.ellipse(x, y, 4 + random() * 6, 3 + random() * 5, a, 0, pi * 2); ctx.fill();
     }
   });
-  const sakuraLeafMat = new THREE.MeshStandardMaterial({ map: deciduousTex(0, 0, '#f5a9c0', '#fce0ea'), alphaTest: .35, side: THREE.DoubleSide, roughness: .9, emissive: 0x3b1824, emissiveIntensity: .14 });
+  const sakuraLeafMat = materials.blossom;
   const greenLeafMat = new THREE.MeshStandardMaterial({ map: deciduousTex(0, 0, '#446539', '#61824a'), alphaTest: .35, side: THREE.DoubleSide, roughness: .9, emissive: 0x101c10, emissiveIntensity: .12 });
   const shoeRackTex = canvasTexture(256, (ctx, s) => {
     ctx.fillStyle = '#755033'; ctx.fillRect(0, 0, s, s);
@@ -328,6 +328,12 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
       if (openFn && openFn(mx, mz)) continue;
       const segL = len / n, yaw = Math.atan2(x1 - x0, z1 - z0);
       const wg = frame(schoolGroup, mx, 0, mz, yaw);
+      if (z0 === z1 && Math.abs(mx) > 12) {
+        for (let k = -2; k <= 2; k++) {
+          const h = 1.18 + .36 * Math.sin(i * 4 + k);
+          piece(wg, plane, k === 0 ? materials.flowers : materials.shrub, Math.sign(mz) * .54, h * .44, k * 1.16, 1.93, h).rotation.y = pi / 2 + k * .18;
+        }
+      }
       block(wg, concrete, 0, .50, 0, .42, 1.0, segL, 0x8e7c6a);
       for (const ry of [1.18, 2.08]) block(wg, darkIron, 0, ry, 0, .14, .08, segL);
       for (let pz = -segL / 2 + .3; pz < segL / 2; pz += .42) block(wg, darkIron, 0, 1.62, pz, .05, .96, .05);
@@ -536,32 +542,42 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
     const d = distance(a, b) || 1, nx = (b.z - a.z) / d, nz = (a.x - b.x) / d;
     const width = p.s <= 14 ? 2.4 : (p.s <= 166 && p.s >= 22) ? 7.6 : 4.2;
     if (i) esAlong += Math.hypot(distance(p, a), p.y - a.y);
-    const fall = i > 0 && a.y - p.y > distance(a, p) * .35;
-    for (const side of [-1, 1]) {
-      esPos.push(p.x + nx * width * side, p.y, p.z + nz * width * side);
-      esUV.push((side + 1) / 2, esAlong / 5.5);
-      esTint.push(...(fall ? [.88, .94, 1.0] : [.36, .62, .78]));
+    const fall = THREE.MathUtils.smoothstep((a.y - b.y) / d, .16, .7);
+    for (let j = 0; j <= 16; j++) {
+      const side = j / 8 - 1, edge = 1 - .83 * side ** 4;
+      const flow = (.65 + .24 * Math.sin(j * 7.1 + p.s * .09) + .11 * Math.cos(j * 3.7)) * fall;
+      const lift = Math.sin(j * 4.73 + p.s) * (.035 + flow * .24) * edge;
+      esPos.push(p.x + nx * width * side, p.y + lift, p.z + nz * width * side);
+      esUV.push(j / 16, esAlong / 7);
+      esTint.push(edge * (.13 + flow), edge * (.44 + flow * .75), edge * (.47 + flow * .72));
+      if (i && j) {
+        const k = i * 17 + j;
+        esIdx.push(k - 18, k - 17, k - 1, k - 17, k, k - 1);
+      }
     }
-    if (i) { const k = i * 2; esIdx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
   }
   const esGeo = new THREE.BufferGeometry();
   esGeo.setAttribute('position', new THREE.Float32BufferAttribute(esPos, 3));
   esGeo.setAttribute('uv', new THREE.Float32BufferAttribute(esUV, 2));
   esGeo.setAttribute('color', new THREE.Float32BufferAttribute(esTint, 3));
   esGeo.setIndex(esIdx); esGeo.computeVertexNormals();
-  const fallStreakTex = canvasTexture(256, (ctx, s) => {
-    const g = ctx.createLinearGradient(0, 0, s, 0);
-    g.addColorStop(0, '#274d7a'); g.addColorStop(.5, '#6da8db'); g.addColorStop(1, '#274d7a');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, s, s);
-    for (let i = 0; i < 420; i++) {
-      ctx.fillStyle = i % 3 ? '#dceeff78' : '#8ac4f044';
-      ctx.fillRect(random() * s, random() * s, 1.5 + random() * 4.5, 18 + random() * 44);
+  const fallStreakTex = canvasTexture(512, (ctx, s) => {
+    const rand = randomGenerator(791);
+    ctx.fillStyle = '#779598'; ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 4200; i++) {
+      const x = rand() * s, y = rand() * s, h = 3 + rand() ** 3 * 151;
+      ctx.strokeStyle = i % 4 ? '#ebfffd54' : '#1c515546';
+      ctx.lineWidth = .5 + rand() * 3;
+      for (const top of [y, y - s]) {
+        ctx.beginPath(); ctx.moveTo(x, top);
+        ctx.quadraticCurveTo(x + 3, top + h / 2, x - 1, top + h); ctx.stroke();
+      }
     }
   });
-  fallStreakTex.wrapS = fallStreakTex.wrapT = THREE.RepeatWrapping; fallStreakTex.repeat.set(2, 16);
+  fallStreakTex.wrapS = fallStreakTex.wrapT = THREE.RepeatWrapping; fallStreakTex.repeat.set(2, 1);
   const esWaterMat = new THREE.MeshStandardMaterial({
-    map: fallStreakTex, emissiveMap: fallStreakTex, emissive: 0x4b87c9, emissiveIntensity: .68,
-    color: 0x92ccf7, roughness: .15, metalness: .16, vertexColors: true, side: THREE.DoubleSide,
+    map: fallStreakTex, bumpMap: fallStreakTex, bumpScale: .055, emissiveMap: fallStreakTex, emissive: 0x426578, emissiveIntensity: .23,
+    roughness: .24, metalness: .08, vertexColors: true, side: THREE.DoubleSide,
   });
   const wFlow = new THREE.Mesh(esGeo, esWaterMat);
   wFlow.name = 'east-stream-water'; wFlow.receiveShadow = true;
@@ -593,7 +609,6 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
   // Churning Plunge Pool Boulders & Mist + Glowing Warm Streetlamps & Bridges across the 3 Road Tiers!
   const rockGeo = new THREE.DodecahedronGeometry(1, 0);
   const mossCapMat = new THREE.MeshStandardMaterial({ color: 0x3b5f2a, roughness: .92 });
-  const softMistMat = new THREE.MeshBasicMaterial({ color: 0xd0e8ff, transparent: true, opacity: .34 });
   const lanternGlow = new THREE.MeshStandardMaterial({ color: 0xffe4a0, emissive: 0xffae42, emissiveIntensity: 1.25, roughness: .35 });
   const gorgeLamp = (p, x, y, z, h = 4.2) => {
     piece(p, cyl, darkIron, x, y + h / 2, z, .09, h, .09);
@@ -608,9 +623,24 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
       piece(eastGroup, rockGeo, mossyMat, bp.x, heightAt(bp.x, bp.z) + .4, bp.z, 1.8, 1.3, 1.8).rotation.set(.2, s, .1);
     }
   }
-  for (const [ms, my, mr] of [[32, 2.2, 6.2], [24, 1.8, 7.2], [90, 10.4, 5.2], [150, 28.8, 4.8]]) {
-    const mp = shorePoint(0.410, ms);
-    piece(eastGroup, new THREE.RingGeometry(.6, mr, 20), softMistMat, mp.x, my, mp.z).rotation.x = -pi / 2;
+  for (let i = 1; i < esPts.length - 1; i++) {
+    const p = esPts[i], next = esPts[i + 1];
+    if (p.s < 22) continue;
+    const slope = Math.atan2(p.y - next.y, distance(p, next)), yaw = Math.atan2(next.x - p.x, next.z - p.z);
+    const bank = frame(eastGroup, p.x, p.y, p.z, yaw);
+    for (const side of [-1, 1]) {
+      const x = (p.s > 166 ? 4 : 7) * side;
+      piece(bank, rockGeo, mossyMat, x, -.34, 0, 1.83, 1.45, 2.46).rotation.set(slope, .27, .09);
+      piece(bank, rockGeo, mossCapMat, x, .64, 0, 1.52, .52, 1.84).rotation.x = slope;
+      for (let j = 0; j < 3; j++) piece(bank, plane, materials.shrub, x, 1.6, 0, 2.8, 1.75).rotation.y = j * pi / 3;
+      piece(bank, plane, materials.foam, x * .75, .15, .33, 2.6, 3.6).rotation.x = slope - pi / 2;
+    }
+    if ([32, 90, 150, 136].includes(p.s)) {
+      for (let j = -3; j <= 3; j++) {
+        const z = 1.4 + Math.cos(j * 4) * .6;
+        piece(bank, plane, materials.foam, j * 1.52, .21 - z * Math.tan(slope), z, 3.5, 4.3).rotation.x = slope - pi / 2;
+      }
+    }
   }
 
   // Three Grand Arched Concrete & Stone Road Bridges spanning high above the roaring gorge waterfall!
@@ -825,6 +855,8 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
     const s = 54 + (i / 24) * 26 + (random() - .5) * 1.2;
     const bp = shorePoint(0.458 + (random() - .5) * .012, s), by = heightAt(bp.x, bp.z), bh = 8.5 + (i % 4) * 2.0;
     piece(eastGroup, cyl, bambooCaneMat, bp.x, by + bh / 2, bp.z, .085, bh, .085);
+    for (let y = .8; y < bh; y += 1.25) piece(eastGroup, cyl, bambooMat, bp.x, by + y, bp.z, .097, .07, .097);
+    piece(eastGroup, plane, materials.shrub, bp.x, by + .48, bp.z, 2.32, 1.55).rotation.y = i;
     const leafC = piece(eastGroup, plane, i % 3 ? greenLeafMat : sunLeafMat, bp.x, by + bh - .5, bp.z, 2.4, 2.6, 1);
     leafC.rotation.set(-.25, i * .9, 0);
   }
@@ -837,8 +869,15 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
   // ── 4. CATENARY HANGING LANTERN STRINGS ACROSS BANKS & MARKETS (visible 3D cables & sockets!) ──
   const festoonGroup = frame(root);
   festoonGroup.name = 'waterfront-market-lantern-strings';
+  const paper = canvasTexture(128, (ctx, s) => {
+    const g = ctx.createLinearGradient(0, 0, 0, s);
+    g.addColorStop(0, '#823925'); g.addColorStop(.5, '#fff3cb'); g.addColorStop(1, '#af5330');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, s, s);
+    ctx.fillStyle = '#783c2577';
+    for (let y = 0; y < s; y += 8) ctx.fillRect(0, y, s, 1.5);
+  });
   const festoonBulbMat = new THREE.MeshStandardMaterial({
-    color: 0xffe4a0, emissive: 0xffb347, emissiveIntensity: .65, roughness: .35,
+    map: paper, emissiveMap: paper, color: 0xffe4a0, emissive: 0xffb347, emissiveIntensity: .65, roughness: .74,
   });
   const festoonCableMat = new THREE.MeshStandardMaterial({ color: 0x2b3036, roughness: .6 });
   const poleInstances = [], bulbInstances = [], capInstances = [], wireInstances = [];
@@ -862,8 +901,8 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
           q: new THREE.Quaternion().setFromUnitVectors(up, seg.normalize()) });
       }
       if (i <= nBulbs) {
-        capInstances.push({ x: cur.x, y: cur.y - .03, z: cur.z, sx: .045, sy: .06, sz: .045 });
-        bulbInstances.push({ x: cur.x, y: cur.y - .13, z: cur.z, sx: .125, sy: .145, sz: .125 });
+        for (const drop of [.03, .39]) capInstances.push({ x: cur.x, y: cur.y - drop, z: cur.z, sx: .087, sy: .053, sz: .087 });
+        bulbInstances.push({ x: cur.x, y: cur.y - .21, z: cur.z, sx: .15, sy: .2, sz: .15 });
       }
       prev = cur;
     }
@@ -895,14 +934,15 @@ export function buildEastCampusWorld(scene, materials, plaster, ribbon, foliageT
       addString({ ...p0, y: walkHeightAt(p0.x, p0.z) + 4.05 }, { ...p1, y: walkHeightAt(p1.x, p1.z) + 4.05 }, .58, 7, true);
     }
   }
+  const cord = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true);
   instances(festoonGroup, cyl, darkIron, poleInstances, false);
-  instances(festoonGroup, cyl, festoonCableMat, wireInstances, false);
-  instances(festoonGroup, cyl, darkIron, capInstances, false);
+  instances(festoonGroup, cord, festoonCableMat, wireInstances, false);
+  instances(festoonGroup, cord, darkIron, capInstances, false);
   instances(festoonGroup, sphere, festoonBulbMat, bulbInstances, false);
 
   function animate(t, power, game) {
     waterTex.offset.y = -(t * .42) % 1;
-    fallStreakTex.offset.y = -(t * .72) % 1;
+    fallStreakTex.offset.y = -(t * .36) % 1;
     for (const k of koiFish) {
       const a = k.a0 + t * k.sp;
       k.g.position.set(kp.x + Math.cos(a) * k.r, 4.4, kp.z + Math.sin(a) * k.r);

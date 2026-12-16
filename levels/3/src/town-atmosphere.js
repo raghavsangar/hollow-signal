@@ -21,7 +21,7 @@ function townSky() {
     stars: { value: 0 }, clock: { value: 0 } };
   return new THREE.ShaderMaterial({ name: 'town-almanac-sky', side: THREE.BackSide, depthWrite: false, fog: false, uniforms,
     vertexShader: `varying vec3 ray;
-      void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}`,
     fragmentShader: `varying vec3 ray;
       uniform vec3 topColor,horizon,sun,sunTint;
       uniform float light,dusk,cloud,stars,clock;
@@ -41,7 +41,7 @@ function townSky() {
         vec3 d=normalize(ray);float h=max(0.,d.y),sunDot=clamp(dot(d,sun),-1.,1.);
         vec2 p=d.xz/(h+.19)*2.1+vec2(clock*.013,clock*.004);
         float bank=noise(p)*.57+noise(p*2.7)*.29+noise(p*7.1)*.14;
-        float cloudMask=smoothstep(.72-cloud*.47,.87-cloud*.32,bank)*(.24+.73*cloud);
+        float cloudMask=smoothstep(.64-cloud*.39,.81-cloud*.26,bank)*(.52+.46*cloud);
         vec3 sky=mix(horizon,topColor,smoothstep(0.,.86,pow(max(h,1e-4),.65)));
         sky+=sunTint*pow(max(sunDot,0.),6.)*dusk*(1.-h)*.48;
         vec3 ad=abs(d);
@@ -57,7 +57,8 @@ function townSky() {
         float s3=starLayer(fuv+67.,62.,.95,.19,clock*.85);
         vec3 tint=mix(vec3(.72,.85,1.),vec3(1.,.90,.72),hash(floor(fuv*125.)));
         sky+=(vec3(.82,.91,1.)*s1*.95+tint*s2*1.6+vec3(1.,.96,.88)*s3*2.6)*starMask;
-        vec3 clouds=mix(sky*.72,horizon*(.88+.20*bank),light*.83);
+        float silver=smoothstep(.57,.84,bank)*light*(1.-cloud);
+        vec3 clouds=mix(sky*.72,horizon*(.78+.32*bank),light*.83)+sunTint*silver*(.34+.38*max(0.,sunDot));
         sky=mix(sky,clouds,cloudMask);
         float above=smoothstep(-.06,.025,sun.y)*(1.-cloudMask)*clamp(1.2-cloud,0.,1.);
         float disc=smoothstep(.99962,.99979,sunDot);
@@ -92,6 +93,8 @@ function makeAir(parent, random) {
     intensity: { value: 1 }, floorY: { value: 0 }, eye: { value: new THREE.Vector3() }, brightness: { value: 1 } };
   const material = new THREE.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: `attribute vec4 seed;uniform float clock,kind,gust,floorY;uniform vec3 eye;
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
       varying vec2 uv0;varying float shade,fade;
       void main(){
         bool rain=kind<.5,snow=kind>.5&&kind<1.5,flies=kind>3.5;
@@ -107,14 +110,17 @@ function makeAir(parent, random) {
         float a=rain?-.14:flies?0.:phase*(snow?.48:1.65);
         vec2 corner=mat2(cos(a),sin(a),-sin(a),cos(a))*(position.xy*size*(.72+seed.x*.65));
         mv.xy+=corner;gl_Position=projectionMatrix*mv;uv0=uv;shade=seed.x;
+        #include <logdepthbuf_vertex>
         fade=(1.-smoothstep(.74,1.,max(abs(rel.x),abs(rel.z))/17.))*(flies?.4+.6*sin(phase*.82)*sin(phase*.82):1.);
       }`,
     fragmentShader: `uniform float kind,brightness,autumn,intensity;varying vec2 uv0;varying float shade,fade;
+      #include <logdepthbuf_pars_fragment>
       void main(){vec2 p=(uv0-.5)*2.;float a=1.-smoothstep(.35,1.,dot(p,p));
         vec3 c=kind<.5?vec3(.60,.80,.92):kind<1.5?vec3(.88,.96,1.):
           kind<2.5?mix(vec3(1.,.51,.63),vec3(1.,.87,.88),shade):kind<3.5?
           mix(mix(vec3(.18,.36,.10),vec3(.46,.59,.19),shade),mix(vec3(.32,.23,.055),vec3(.95,.36,.065),shade),autumn):vec3(1.55,1.72,.24);
         float alpha=a*fade*intensity*(kind<.5?.52:.94);if(alpha<.025)discard;
+        #include <logdepthbuf_fragment>
         gl_FragColor=vec4(c*(kind>3.5?1.:brightness),alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -135,7 +141,7 @@ function makeAir(parent, random) {
     if (!particles.visible) return;
     geometry.instanceCount = (motion ? [520, 380, 110, 82, 73] : [94, 72])[which];
     uniforms.kind.value = which; uniforms.eye.value.copy(camera.position);
-    uniforms.intensity.value = mixAlpha;
+    uniforms.intensity.value = mixAlpha / (game.binoculars ? Math.sqrt(game.zoom) : 1);
     uniforms.floorY.value = camera.position.y - (p.crouching ? .95 : 1.7);
     uniforms.brightness.value = .32 + now.daylight * .68;
     uniforms.clock.value = t * (motion ? 1 : .48); uniforms.gust.value = windW;
@@ -331,7 +337,7 @@ function makeLakeLife(parent, random) {
 }
 
 function snowSkins(scene) {
-  const surfaces = new Set(['town-terrain', 'town-road', 'road-shoulder', 'brick-waterfront-promenade', 'market-flagstone-quay']);
+  const surfaces = new Set(['town-terrain', 'east-highland-terrain', 'town-road', 'road-shoulder', 'brick-waterfront-promenade', 'market-flagstone-quay']);
   const list = [], skins = new Map();
   scene.traverse(o => {
     if (!o.isMesh || !surfaces.has(o.name)) return;
@@ -422,7 +428,7 @@ function seasonalWoods(scene) {
     season = next;
   };
 }
-function makeSeasons(parent, scene, random) {
+function makeSeasons(parent, scene, random, materials) {
   const skins = snowSkins(scene), woods = seasonalWoods(scene);
   const snow = new THREE.MeshStandardMaterial({ color: 0xe7f0f2, roughness: .83 });
   const caps = pool(parent, 'town-snowy-rooflines', new THREE.BoxGeometry(1, 1, 1), snow, BUILDINGS.length * 2, false);
@@ -469,10 +475,12 @@ function makeSeasons(parent, scene, random) {
   const prints = pool(parent, 'town-snow-footprints', new THREE.ShapeGeometry(sole, 5).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0x8298a7, side: THREE.DoubleSide, transparent: true, opacity: .73, depthWrite: false }), 48);
   let tracks = [], previous = null, foot = 0, snowOn = null, day = null;
-  function reset() { skins(false); woods(null, 0, false); snowOn = null; tracks = []; previous = null; foot = 0; finish(prints, 0); }
+  const floweringMap = materials.flowers.map;
+  function reset() { skins(false); woods(null, 0, false); materials.flowers.map = floweringMap; snowOn = null; tracks = []; previous = null; foot = 0; finish(prints, 0); }
   function update(t, game, now, indoors, motion) {
     woods(now, t, motion);
     const cover = now.season === 'winter' || now.weather === 'snowy', p = game.player;
+    materials.flowers.map = cover || now.season === 'autumn' ? materials.shrub.map : floweringMap;
     if (cover !== snowOn) { skins(cover); snowOn = cover; tracks = []; previous = null; }
     if (day !== now.day) { tracks = []; previous = null; day = now.day; }
     caps.visible = cover; ice.visible = now.season === 'winter'; flowers.visible = now.season === 'spring' && !cover;
@@ -497,7 +505,7 @@ function makeSeasons(parent, scene, random) {
     });
     finish(prints, tracks.length);
   }
-  return { update, reset, skins, woods };
+  return { update, reset };
 }
 
 export function buildTownAtmosphere({ scene, camera, sky, moon, moonGlow, moonlight, hemisphere, lake, materials, glowMap,
@@ -515,7 +523,7 @@ export function buildTownAtmosphere({ scene, camera, sky, moon, moonGlow, moonli
     lunar.name = 'town-moon'; halo.name = 'town-moon-halo'; root.add(lunar, halo);
     return { root, lunar, halo, sky: townSky(), fog: new THREE.FogExp2(0, .001), lightDir: new THREE.Vector3(),
       moonDir: new THREE.Vector3(), mist: makeMist(root, glowMap, random), air: makeAir(root, random),
-      lakeLife: makeLakeLife(root, random), seasons: makeSeasons(root, scene, random), show: null };
+      lakeLife: makeLakeLife(root, random), seasons: makeSeasons(root, scene, random, materials), show: null };
   }
   function setWet(amount) {
     if (Math.abs(wet - amount) < .004) return;
@@ -531,7 +539,8 @@ export function buildTownAtmosphere({ scene, camera, sky, moon, moonGlow, moonli
   }
   function enter(game, now, t) {
     if (!town) town = build();
-    const paving = [...new Set([materials.asphalt, materials.paving, scene.getObjectByName('market-flagstone-quay')?.material].filter(Boolean))];
+    const paving = [...new Set([materials.asphalt, materials.paving, scene.getObjectByName('town-road')?.material,
+      scene.getObjectByName('market-flagstone-quay')?.material].filter(Boolean))];
     saved = { sky: sky.material, fog: scene.fog, background: scene.background, moon: moon.visible, glow: moonGlow.visible,
       keyColor: moonlight.color.clone(), keyPosition: moonlight.position.clone(), keyIntensity: moonlight.intensity,
       ambient: hemisphere.color.clone(), ground: hemisphere.groundColor.clone(), fillIntensity: hemisphere.intensity,
@@ -626,33 +635,5 @@ export function buildTownAtmosphere({ scene, camera, sky, moon, moonGlow, moonli
     } else if (town.show) town.show.group.visible = false;
   }
   updateTownAtmo.mix = wState;
-  updateTownAtmo.prewarm = (renderer, cam, renderWarm = null) => {
-    if (!town) town = build();
-    if (!town.show) {
-      town.show = createFireworkShow(town.root, glowMap);
-      town.show.group.name = 'town-festival-fireworks';
-      town.show.light.removeFromParent();
-    }
-    const prevSky = sky.material, prevFog = scene.fog, prevBg = scene.background;
-    const prevMoon = moon.visible, prevGlow = moonGlow.visible;
-    const names = ['town-airborne-weather', 'town-morning-mist', 'town-rain-ripples', 'town-lake-wakes',
-      'town-snowy-rooflines', 'town-shore-ice', 'town-spring-blossoms', 'town-snow-footprints'];
-    const vis = names.map(n => { const m = town.root.getObjectByName(n); return [m, m?.visible, m?.count]; });
-    sky.material = town.sky; scene.fog = town.fog; scene.background = town.fog.color;
-    moon.visible = moonGlow.visible = false;
-    scene.add(town.root);
-    town.show.group.visible = true;
-    for (const [m] of vis) if (m) { m.visible = true; if ('count' in m && m.count === 0) m.count = 1; }
-    town.seasons.skins(true);
-    town.seasons.woods({ season: 'summer', weather: 'windy' }, 0, true);
-    if (renderWarm) renderWarm(town.root); else renderer.compile(scene, cam);
-    town.seasons.reset();
-    if (renderWarm) renderWarm(town.root); else renderer.compile(scene, cam);
-    town.show.group.visible = false;
-    for (const [m, v, c] of vis) if (m) { m.visible = !!v; if ('count' in m) m.count = c; }
-    town.root.removeFromParent();
-    sky.material = prevSky; scene.fog = prevFog; scene.background = prevBg;
-    moon.visible = prevMoon; moonGlow.visible = prevGlow;
-  };
   return updateTownAtmo;
 }

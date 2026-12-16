@@ -1,4 +1,7 @@
 import { NavigationGrid, SpatialIndex } from '../../2/src/navigation.js';
+import { handleCar, impactCar, stopCar } from './cars.js';
+import { createNight, saveNight, nightInteraction, useNight, updateNight, cases, caseTarget } from './night.js';
+import { raceAction } from './kiri-race.js';
 import { BOAT_DECK, aboard, boatAction, createBoat, dockFloor, dockWalkBlocked, driveBoat, useBoat } from './boat.js';
 import { MAP_SIZE, BOUNDARY, WATER_LEVEL, LIGHTHOUSE, KEEPER, BINOCULAR_PICKUP, SPAWN, FIRE, FIRST_SIGHTING, GRID, GRID_GATE, SWITCH, KEY, ISLAND,
   BUILDINGS, WATERFRONT_PROPS, LANTERN_MARKET, RIDGE_CASTLE, EAST_CAMPUS, EAST_HIGHLANDS, HIGH_SCHOOL, EAST_STREAM, SAKURA_HOUSE, YOKOCHO_MARKET, PINE_SHRINE, CHAPEL_STAIRS, RURAL_SITES,
@@ -25,7 +28,7 @@ export const STAGES = ['arrival', 'blackout', 'equip', 'scout', 'approach', 'hid
   'feeder-danger','signal','return','shrine','moonstone','reveal-note','house','gargoyles','moonstone-found',
   'trap','purify','repair','lantern','banish','retire','balcony','celebration'];
 export const BLACKOUT_DELAY=7, SIGHTING_SECONDS=5, INITIAL_RUSH_SECONDS=12;
-export const WALK_SPEED = 3.2, CAR_SPEED = 80 / 3.6;
+export const WALK_SPEED = 3.2;
 export const SPEED = { roam: 6, chase: 6, search: 6, rush: 18 };
 export const SIGHT_RANGE = 50, SEARCH_SECONDS = 30, SEARCH_RADIUS = 10;
 const KEEPER_SEARCH_ENTRY={x:KEEPER.x+1,z:KEEPER.z+4,towerY:40};
@@ -56,7 +59,7 @@ export function floorHeight(game) {
 export function playerEye(game) {
   if(game.life?.cycling)return floorHeight(game)+1.44;
   if(game.life?.seatedAt)return floorHeight(game)+.95;
-  if(game.driving)return floorHeight(game)+1.35;
+  if(game.driving)return floorHeight(game)+(aboard(game)?1.35:drivenVehicle(game).model.height-.22);
   if (game.hiding) return floorHeight(game) + (game.hiding.type === 'bed' ? 0.3 : 1.45);
   return floorHeight(game) + (game.player.crouching ? 0.95 : 1.7);
 }
@@ -306,10 +309,7 @@ export function createWorldData() {
     cage:box(CAGE.x,CAGE.z,CAGE.w,CAGE.d,4.7,heightAt(FIRE.x,FIRE.z),'cage'),
     streetLamps,cars:CAR_SPAWNS.map(car=>({...car})),driving:null };
   world.spatial = new SpatialIndex(obstacles);
-  world.skipTownFixtures = true;
-  world.navigation = new NavigationGrid((p) => blocked(p, world, 0.82, false), BOUNDARY);
-  world.baseNavigation = world.navigation;
-  world.skipTownFixtures = false;
+  world.navigation = new NavigationGrid((p) => blocked(p, world, 0.82), BOUNDARY);
   for(const h of hides){
     h.entries=h.entries.filter(p=>withinHideRoom(p,h)&&
       !(h.towerY!=null?upperBlocked(p,world):blocked(p,world)));
@@ -382,18 +382,22 @@ export function drivenVehicle(game){
 }
 function carIntersects(p,car,radius) {
   if(Math.abs(p.x-car.x)>3+radius||Math.abs(p.z-car.z)>3+radius)return false;
-  return segmentDistance(p,carPoint(car,0,-1.25),carPoint(car,0,1.25))<1.1+radius;
+  const end=(car.model.length-car.model.width)/2;
+  return segmentDistance(p,carPoint(car,0,-end),carPoint(car,0,end))<car.model.width/2+.07+radius;
 }
 export function blocked(p, world, radius = 0.34, gateOpen = world.gateOpen || false, ignoreCar = world.driving) {
+  return !!obstruction(p,world,radius,gateOpen,ignoreCar);
+}
+function obstruction(p,world,radius,gateOpen,ignoreCar){
   if (!EAST_HIGHLANDS.inBounds(p.x, p.z, radius) || lakeBlocked(p, radius)) return true;
   if (!world.skipTownFixtures && townFixtureBlocked(p, radius)) return true;
-  if (!gateOpen && intersects(p, world.gate, radius)) return true;
-  if(world.workshopDoor&&!world.workshopOpen&&intersects(p,world.workshopDoor,radius))return true;
-  if(world.feederHutDoor&&!world.feederHutOpen&&intersects(p,world.feederHutDoor,radius))return true;
-  if(world.darkBarrier&&world.darkGate&&intersects(p,world.darkGate,radius))return true;
-  if(world.cageClosed&&world.cage&&intersects(p,world.cage,radius))return true;
-  for (const o of world.spatial.query(p.x, p.z, radius)) if (intersects(p, o, radius)) return true;
-  for(const car of world.cars||[])if(car.id!==ignoreCar&&carIntersects(p,car,radius))return true;
+  if (!gateOpen && intersects(p, world.gate, radius)) return world.gate;
+  if(world.workshopDoor&&!world.workshopOpen&&intersects(p,world.workshopDoor,radius))return world.workshopDoor;
+  if(world.feederHutDoor&&!world.feederHutOpen&&intersects(p,world.feederHutDoor,radius))return world.feederHutDoor;
+  if(world.darkBarrier&&world.darkGate&&intersects(p,world.darkGate,radius))return world.darkGate;
+  if(world.cageClosed&&world.cage&&intersects(p,world.cage,radius))return world.cage;
+  for (const o of world.spatial.query(p.x, p.z, radius)) if (intersects(p, o, radius)) return o;
+  for(const car of world.cars||[])if(car.id!==ignoreCar&&carIntersects(p,car,radius))return car;
   return false;
 }
 function refreshNavigation(world,points=[]) {
@@ -415,7 +419,6 @@ function bindCars(game,world) {
   if(world.carGame===game)return;
   const before=world.cars||[],oldDriver=world.driving;
   world.cars=game.cars;world.driving=aboard(game)?null:game.driving;world.carGame=game;world.carsMoved=false;
-  if(game.life)return;
   const changed=[];
   for(const car of game.cars){
     const old=before.find(c=>c.id===car.id);
@@ -424,9 +427,38 @@ function bindCars(game,world) {
   refreshNavigation(world,changed);
 }
 export function carBlocked(car,world) {
-  for(const z of [-1.25,0,1.25]){
-    const p=carPoint(car,0,z);
-    if(roadGrade(p.x,p.z).distance>4.7||towerSurface(p,0)!=null||blocked(p,world,1.1,world.gateOpen,car.id))return true;
+  return !!carContact(car,world);
+}
+function carContact(car,world){
+  const end=(car.model.length-car.model.width)/2,radius=car.model.width/2+.07;
+  for(const offset of [-end,0,end]){
+    const p=carPoint(car,0,offset);
+    if(roadGrade(p.x,p.z).distance>4.7){
+      // Follow the shoulder even at bends where there is no physical guardrail.
+      const x=roadGrade(p.x-.05,p.z).distance-roadGrade(p.x+.05,p.z).distance;
+      const z=roadGrade(p.x,p.z-.05).distance-roadGrade(p.x,p.z+.05).distance;
+      const length=Math.hypot(x,z);
+      if(!Number.isFinite(length)||length<.001)return true;
+      return {x:x/length,z:z/length,offset,shoulder:true};
+    }
+    if(towerSurface(p,0)!=null)return true;
+    const o=obstruction(p,world,radius,world.gateOpen,car.id);
+    if(!o)continue;
+    if(o===true)return true;
+    // Closest point in obstacle space: rounded bumper against a wall, post or parked car.
+    const c=Math.cos(o.yaw||0),s=Math.sin(o.yaw||0),dx=p.x-o.x,dz=p.z-o.z;
+    let x=dx*c-dz*s,z=dx*s+dz*c;
+    if(o.model){
+      const half=(o.model.length-o.model.width)/2;
+      z-=clamp(z,-half,half);
+    }else if(o.type==='box'){
+      x-=clamp(x,-o.w/2,o.w/2);z-=clamp(z,-o.d/2,o.d/2);
+    }else if(o.type==='ellipse'){
+      x/=(o.radiusX+radius)**2;z/=(o.radiusZ+radius)**2;
+    }
+    const length=Math.hypot(x,z);
+    if(!length)return true;
+    return {x:(x*c+z*s)/length,z:(z*c-x*s)/length,offset,parked:o.model?o:null};
   }
   const a=carPoint(car,0,-2),b=carPoint(car,0,2);
   return Math.abs(walkHeightAt(a.x,a.z)-walkHeightAt(b.x,b.z))>1.8;
@@ -442,7 +474,7 @@ export function enterCar(game,car,world) {
   if(game.phase!=='playing'||game.driving||game.hiding||game.player.towerY!=null)return false;
   bindCars(game,world);
   if(!game.cars.includes(car)||distance(game.player,car)>3.6||!clearCarAccess(game.player,car,car,world))return false;
-  game.driving=car.id;world.driving=car.id;car.speed=0;
+  game.driving=car.id;world.driving=car.id;stopCar(car);
   Object.assign(game.player,{x:car.x,z:car.z,yaw:car.yaw,pitch:0,crouching:false,sprinting:false});
   game.hidden=false;game.flashlight=!game.binoculars&&(!game.life||townNow(game.life).daylight<.55);
   if(!game.life){refreshNavigation(world,[car]);game.enemy.route=[];game.enemy.replan=0;}
@@ -452,27 +484,44 @@ export function leaveCar(game,world) {
   if(game.phase!=='playing')return false;
   const car=game.cars.find(car=>car.id===game.driving);
   if(!car)return false;
-  if(Math.abs(car.speed)>.5){car.speed=0;game.events.push({type:'car-brake'});return false;}
+  if(Math.hypot(car.speed,car.sideSpeed)>.5){stopCar(car);game.events.push({type:'car-brake'});return false;}
   const exit=[[-1.85,0],[1.85,0],[0,3.2],[0,-3.2]].map(([x,z])=>carPoint(car,x,z))
     .find(p=>!blocked(p,world,.34,game.gateOpen,null)&&clearCarAccess(car,p,car,world));
   if(!exit){game.events.push({type:'car-blocked'});return false;}
   Object.assign(game.player,exit,{moving:false,crouching:false});
-  game.driving=world.driving=null;game.flashlight=false;car.speed=0;
+  game.driving=world.driving=null;game.flashlight=false;stopCar(car);
   if(!game.life){refreshNavigation(world,[car]);game.enemy.route=[];game.enemy.replan=0;}
   game.events.push({type:'car-exit'});return true;
 }
-function driveCar(game,input,dt,world) {
+function driveCar(game,input,steering,dt,world) {
   const car=game.cars.find(car=>car.id===game.driving),p=game.player;
-  const throttle=(input.forward||0)-(input.backward||0),steering=(input.left||0)-(input.right||0);
-  const target=input.brake||game.binoculars?0:throttle*(throttle<0?4:CAR_SPEED);
-  const acceleration=target===0||Math.sign(target)!==Math.sign(car.speed)&&car.speed!==0?14:8;
-  car.speed+=clamp(target-car.speed,-acceleration*dt,acceleration*dt);
-  const steps=Math.max(1,Math.ceil(Math.abs(car.speed)*dt/.16));let travelled=0;
+  const forward=clamp(input.forward||0,0,1),backward=clamp(input.backward||0,0,1);
+  const steps=Math.max(1,Math.ceil(dt*120),Math.ceil((Math.hypot(car.speed,car.sideSpeed)+car.model.acceleration*dt)*dt/.16));
+  const step=dt/steps,next={id:car.id,model:car.model};
+  let travelled=0;
   for(let i=0;i<steps;i++){
-    const dy=steering*car.speed*.13*dt/steps,yaw=car.yaw+dy;
-    const next={...car,yaw,x:car.x-Math.sin(yaw)*car.speed*dt/steps,z:car.z-Math.cos(yaw)*car.speed*dt/steps};
-    if(carBlocked(next,world)){car.speed=0;break;}
-    travelled+=distance(car,next);Object.assign(car,next);p.yaw+=dy;
+    const slip=car.slip;
+    const dy=handleCar(car,forward,backward,steering,input.brake,game.binoculars,game.life?.weather,step)*step;
+    if(!car.speed&&!car.sideSpeed)continue;
+    const heading=car.yaw+(dy-slip-car.slip)*.5;
+    const sin=Math.sin(heading),cos=Math.cos(heading);
+    next.yaw=car.yaw+dy;
+    next.x=car.x+(cos*car.sideSpeed-sin*car.speed)*step;
+    next.z=car.z-(sin*car.sideSpeed+cos*car.speed)*step;
+    const hit=carContact(next,world);
+    if(hit===true){stopCar(car);break;}
+    if(hit){
+      impactCar(car,hit,heading,game);
+      if(!car.speed&&!car.sideSpeed)break;
+      // Spend this substep sliding along the contact instead of losing a frame to every scrape.
+      next.yaw=car.yaw;
+      next.x=car.x+(cos*car.sideSpeed-sin*car.speed)*step+hit.x*.00001;
+      next.z=car.z-(sin*car.sideSpeed+cos*car.speed)*step+hit.z*.00001;
+      if(carBlocked(next,world)){stopCar(car);break;}
+    }
+    travelled+=distance(car,next);car.roll=(car.roll||0)+car.speed*step;
+    p.yaw+=next.yaw-car.yaw;
+    car.x=next.x;car.z=next.z;car.yaw=next.yaw;
   }
   Object.assign(p,{x:car.x,z:car.z,moving:travelled>.001,crouching:false,sprinting:false});
   p.stamina=clamp(p.stamina+dt*13,0,100);game.driven+=travelled;
@@ -487,7 +536,8 @@ export function drivingCamera(game,world) {
   if(!game.driving||game.carView!=='third'||game.binoculars)return null;
   const p=game.player,pitch=clamp(p.pitch,-.8,.65),launch=aboard(game),subject=launch?game.boat:p,reach=launch?13:8;
   const target={x:subject.x,y:floorHeight(game)+1.15,z:subject.z};
-  const offset={x:Math.sin(p.yaw)*reach*Math.cos(pitch),y:(launch?4.7:2.5)-Math.sin(pitch)*5,z:Math.cos(p.yaw)*reach*Math.cos(pitch)};
+  const yaw=launch?p.yaw:p.yaw-drivenVehicle(game).slip*.65;
+  const offset={x:Math.sin(yaw)*reach*Math.cos(pitch),y:(launch?4.7:2.5)-Math.sin(pitch)*5,z:Math.cos(yaw)*reach*Math.cos(pitch)};
   const length=Math.hypot(offset.x,offset.y,offset.z),steps=Math.ceil(length/.2);
   let clear=0;
   for(let i=1;i<=steps;i++){
@@ -568,6 +618,10 @@ export function lineOfSight(a, b, world, y0 = heightAt(a.x, a.z) + 2.2, y1 = hei
 export function ghostCanSee(game, world) {
   const p = game.player, e = game.enemy, d = distance(p, e);
   if (!game.ghostActive || game.hiding || Math.hypot(d,actorFloor(e)-floorHeight(game)) > SIGHT_RANGE || game.hidden) return false;
+  if(game.encounter==='done'&&e.mode!=='chase'&&e.mode!=='rush'&&!game.flashlight&&d>4){
+    const facing=((p.x-e.x)*Math.cos(e.heading)+(p.z-e.z)*Math.sin(e.heading))/d;
+    if(facing<(p.crouching?.48:.12)||p.crouching&&d>26)return false;
+  }
   const sx = (p.z - e.z) / (d || 1) * 0.34, sz = -(p.x - e.x) / (d || 1) * 0.34;
   for (const side of [0, -1, 1]) {
     const b = { x: p.x + sx * side, z: p.z + sz * side };
@@ -578,7 +632,7 @@ export function ghostCanSee(game, world) {
 }
 function enemyState() {
   return { ...FIRST_SIGHTING, mode: 'idle', awareness: 0, lostTime: 0, lastSeen: null,
-    target: null, route: [], routeGoal: null, replan: 0, stuck: 0, heading: 0, speed: 0, timer: 0,
+    target: null, route: [], routeGoal: null, replan: 0, stuck: 0, heading: Math.PI/2, speed: 0, timer: 0,
     searchCenter: null, patrolPlan: [], visible: false,towerY:null,stairTravel:null };
 }
 function roadPatrol(enemy,random){
@@ -630,7 +684,9 @@ export function createGame(saved = null) {
     gargoyleTurns:GARGOYLES.map(g=>g.initialTurn),darkExposure:0,barrierContact:false,cleansedAt:null,
     cageRaisedAt:null,capturedAt:null,banishedAt:null,celebrationAt:null,operatingLens:false,beamFocus:0,
     lensYaw:Math.atan2(CAGE.x-LIGHTHOUSE.x,CAGE.z-LIGHTHOUSE.z)+.42,lensPitch:0,
+    lampReplies:0,lampFlashUntil:0,crossing:0,
     ...Object.fromEntries(STORY_FLAGS.map(key=>[key,false])),
+    night:createNight(saved?.night),noise:0,noisePulse:0,radio:null,radioReady:0,
     events: [], stepClock: 0, walked: 0 };
   if(saved?.version===1&&checkpoint==='restore'){
     game.workshopKey=saved.workshopKey===true;
@@ -638,6 +694,8 @@ export function createGame(saved = null) {
   }
   if(continuation){
     for(const key of STORY_FLAGS)game[key]=saved.story[key]===true;
+    game.broughtHome=game.broughtHome&&game.banished;
+    if(game.broughtHome)game.crossing=1;
     if(game.celebrating)game.finalBlackout=true;
     if(game.finalBlackout)game.banished=true;
     if(game.banished)game.moonstonePlaced=true;
@@ -677,6 +735,10 @@ export function createGame(saved = null) {
     game.power=game.powerStable&&!game.finalBlackout;game.ghostActive=!game.ghostTrapped&&!game.banished;
     if(Number.isFinite(saved.lensYaw))game.lensYaw=Math.atan2(Math.sin(saved.lensYaw),Math.cos(saved.lensYaw));
     if(Number.isFinite(saved.lensPitch))game.lensPitch=clamp(saved.lensPitch,-.18,.28);
+    if(game.moonstonePlaced&&!game.banished&&saved.lampReplies===2){
+      game.lampReplies=2;
+      game.crossing=Number.isFinite(saved.crossing)?clamp(saved.crossing,0,.999):0;
+    }
     if(game.cageArmed)game.cageRaisedAt=-10;
     if(game.ghostTrapped){
       const captive=saved.captive&&[saved.captive.x,saved.captive.z].every(Number.isFinite)&&underCage({...saved.captive,towerY:null})?saved.captive:CAGE;
@@ -730,14 +792,15 @@ export function isValidSave(saved){
 }
 export function saveGame(game) {
   if(game.life)return saveTownLife(game);
-  if(game.rescued)return{version:3,checkpoint:game.checkpoint,story:Object.fromEntries(STORY_FLAGS.map(key=>[key,game[key]])),
+  if(game.rescued)return{version:3,checkpoint:game.checkpoint,...saveNight(game),story:Object.fromEntries(STORY_FLAGS.map(key=>[key,game[key]])),
     gargoyleTurns:[...game.gargoyleTurns],lensYaw:game.lensYaw,lensPitch:game.lensPitch,
+    lampReplies:game.lampReplies,crossing:game.crossing,
     captive:game.ghostTrapped?{x:game.enemy.x,z:game.enemy.z}:null,
     pickedFlares:[...game.pickedFlares],flareStock:game.flareStock,flares:game.flares.filter(f=>f.state!=='spent').map(f=>({
       ...f,origin:{...f.origin},launchedAt:f.launchedAt-game.elapsed,landsAt:f.landsAt-game.elapsed,
       detonatesAt:f.detonatesAt-game.elapsed,burstAt:f.burstAt===null?null:f.burstAt-game.elapsed,
     }))};
-  return { version: 1, checkpoint: game.checkpoint,...(game.feederHutOpen?{feederHutOpen:true}:{}),
+  return { version: 1, checkpoint: game.checkpoint,...saveNight(game),...(game.feederHutOpen?{feederHutOpen:true}:{}),
     ...(game.workshopKey?{workshopKey:true}:{}) };
 }
 export function toggleBinoculars(game) {
@@ -781,7 +844,7 @@ export function leaveHide(game, world) {
 export function interaction(game, world) {
   if (game.phase !== 'playing') return null;
   if(aboard(game))return boatAction(game);
-  if(game.driving)return {type:'car-exit',label:'Stop / leave the car'};
+  if(game.driving)return raceAction(game,drivenVehicle(game))||{type:'car-exit',label:'Stop / leave the car'};
   if(game.life&&!game.life.seatedAt&&!game.life.cycling&&!game.life.fishing){
     const launch=boatAction(game);if(launch)return launch;
   }
@@ -806,6 +869,7 @@ export function interaction(game, world) {
     &&withinHideRoom(game.player,hide)&&hide.entries.some(entry=>distance(game.player,entry)<1.65));
   if (spot) return { type: 'hide', spot, label: spot.type === 'bed' ? 'Hide beneath the bed' : 'Step into the wardrobe' };
   if (game.place !== 'town') return null;
+  const echo=nightInteraction(game);if(echo)return echo;
   const launch=boatAction(game);if(launch)return launch;
   if(game.feederHutOpen&&game.player.towerY===null&&!game.workshopKey&&distance(game.player,WORKSHOP_KEY)<2.1
     &&Math.abs(game.player.x-FEEDER_HUT.x)<2.7&&Math.abs(game.player.z-FEEDER_HUT.z)<2.2)
@@ -819,7 +883,7 @@ export function interaction(game, world) {
       game.poolRevealAt!==null?'The ink is returning':game.noteRead&&game.paperScrollRead&&game.scrollRead?'Lay the letter in the moonlit reflection':'Examine the sacred pond'};
   }
   const car=game.cars.find(car=>distance(game.player,car)<3.6&&clearCarAccess(game.player,car,car,world));
-  if(car)return {type:'car-enter',car,label:'Drive the car'};
+  if(car)return {type:'car-enter',car,label:`Drive ${car.model.name}`};
   if (distance(game.player, GRID_GATE) < 3) return { type: 'gate', label: game.gateOpen ? 'Substation access open' : game.key ? 'Unlock the substation gate' : 'Inspect the padlock' };
   if (game.stage === 'forest' && distance(game.player, KEY) < 2.4) return { type: 'key', label: 'Take the utility key' };
   if (game.stage === 'restore' && distance(game.player, SWITCH) < 2.8) return { type: 'power', label: 'Reset the main feeder' };
@@ -829,6 +893,7 @@ export function interact(game, world) {
   if(aboard(game))return useBoat(game,world,blocked);
   const action = interaction(game, world);
   if (!action) return false;
+  if(action.type==='echo')return useNight(game,action);
   if(action.type==='boat-enter')return useBoat(game,world,blocked);
   if(game.life&&(action.type.startsWith('town-')||action.type.startsWith('bike-')||action.type.startsWith('fish-')||action.type==='boathouse'))
     return useTownInteraction(game,action,townNow(game.life),world,blocked);
@@ -948,7 +1013,7 @@ function targetEnemy(enemy, p) { enemy.target = { ...p }; enemy.route = []; enem
 function rushSpeed(game,world,ground){
   if(game.openingRushSpeed!==null)return game.openingRushSpeed;
   const top=TOWER_PATH.at(-1);
-  ground??=(world.baseNavigation||world.navigation).find(FIRST_SIGHTING,TOWER_PATH[0]);
+  ground??=world.navigation.find(FIRST_SIGHTING,TOWER_PATH[0]);
   const from={x:top.x-LIGHTHOUSE.x,z:top.z-LIGHTHOUSE.z};
   const to={x:KEEPER_SEARCH_ENTRY.x-LIGHTHOUSE.x,z:KEEPER_SEARCH_ENTRY.z-LIGHTHOUSE.z};
   const upper=world.upperNavigation.find(from,to);
@@ -980,6 +1045,40 @@ function beginSearch(game) {
 function catchPlayer(game) {
   const vehicle=drivenVehicle(game);if(vehicle)vehicle.speed=0;
   game.phase = 'dead'; game.binoculars = false; game.threat = 1; game.events.push({ type: 'death' });
+}
+export function windRadio(game){
+  if(game.phase!=='playing'||game.life||game.driving||game.hiding||game.player.towerY!=null||
+    game.encounter!=='done'||!game.ghostActive||game.enemy.decoy||game.rescueLeaving||
+    game.stage==='feeder-danger'||game.elapsed<game.radioReady)return false;
+  const {x,z}=game.player;
+  game.radio={x,z,towerY:null,ringAt:game.elapsed+4};
+  game.radioReady=game.elapsed+(game.night.done.includes('porter')?15:24);
+  game.events.push({type:'echo',text:'Pocket radio set. Four seconds to slip away.',tone:560});
+  return true;
+}
+function listen(game,dt,view,world){
+  const e=game.enemy,p=game.player,radio=game.radio;
+  const ringing=radio&&game.elapsed>=radio.ringAt;
+  const engine=drivenVehicle(game);
+  const footfall=p.moving&&!p.crouching?(p.sprinting?32:11):0;
+  const motor=engine?Math.min(58,9+Math.abs(engine.speed)*1.7)*(game.night.done.includes('race')?.7:1):0;
+  const volume=Math.max(game.noisePulse,motor,footfall);
+  game.noisePulse=0;
+  game.noise=Math.max(volume,game.noise-dt*60);
+  if(ringing){
+    game.radio=null;
+    game.events.push({type:'radio-ring',point:radio});
+  }
+  if(view||game.grace>0||!['roam','investigate','search'].includes(e.mode))return;
+  const source=ringing?radio:p,range=ringing?(game.night.done.includes('lamps')?95:68):volume;
+  if(!range||(!ringing&&game.elapsed<(e.nextListen||0)))return;
+  const d=Math.hypot(distance(e,source),actorFloor(e)-actorFloor(source));
+  if(d>range||(!ringing&&d>range*.58&&!lineOfSight(e,source,world,actorFloor(e)+2,actorFloor(source)+1)))return;
+  if(e.mode!=='investigate')game.events.push({type:'heard'});
+  e.mode='investigate';e.timer=ringing?14:7;e.nextListen=game.elapsed+(ringing?3:1.2);
+  // Remember the sound, not the moving player. A search never receives their live position.
+  e.heard={x:source.x,z:source.z,towerY:source.towerY};
+  targetEnemy(e,e.heard);
 }
 function enemyStep(game, dt, world) {
   if (!game.ghostActive || game.power) return;
@@ -1016,7 +1115,12 @@ function enemyStep(game, dt, world) {
       }
     } else {
       e.mode = 'search'; e.speed = SPEED.search;
-      game.searchRemaining = Math.max(0, game.searchRemaining - dt);
+      const remaining=game.searchRemaining;
+      game.searchRemaining = Math.max(0, remaining - dt);
+      if(game.searchRoom&&game.hiding?.towerY===40){
+        if(remaining>21&&game.searchRemaining<=21)game.events.push({type:'watch-room-hum'});
+        if(remaining>9&&game.searchRemaining<=9)game.events.push({type:'watch-room-whisper'});
+      }
       if (!e.target || distance(e, e.target) < 1.1) {
         const spots = [{ x: KEEPER.x, z: KEEPER.z + 2,towerY:40 }, { x: KEEPER.x - 1, z: KEEPER.z - 3,towerY:40 },
           { x: KEEPER.x-4, z: KEEPER.z - 2,towerY:40 }, { x: KEEPER.x, z: KEEPER.z + 5,towerY:40 }];
@@ -1035,9 +1139,11 @@ function enemyStep(game, dt, world) {
     return;
   }
   if (e.mode === 'idle') e.mode = 'roam';
+  listen(game,dt,view,world);
+  const focus=game.binoculars&&game.night.done.includes('negative')?.65:1;
   e.awareness = view && game.grace <= 0
-    ? clamp(e.awareness + dt * (game.flashlight || p.sprinting ? 2.5 : 1.5), 0, 1)
-    : Math.max(0, e.awareness - dt * 0.8);
+    ? clamp(e.awareness + dt * focus * (game.flashlight || p.sprinting ? 2.5 : p.crouching ? .58 : 1.5), 0, 1)
+    : Math.max(0, e.awareness - dt * .8);
   if (e.mode !== 'chase' && view && game.grace <= 0 && (e.awareness >= 1 || e.mode === 'rush')) {
     e.mode = 'chase'; e.awareness = 1; e.lostTime = 0; e.route = []; e.replan = 0;
     game.events.push({ type: 'spotted' });
@@ -1045,6 +1151,16 @@ function enemyStep(game, dt, world) {
   if (e.mode === 'chase') {
     if (view) { e.lastSeen = { x: p.x, z: p.z,towerY:p.towerY }; e.target = { ...e.lastSeen }; e.lostTime = 0; }
     else { e.lostTime += dt; if (e.lostTime > 0.35) beginSearch(game); }
+  } else if (view&&game.grace<=0) {
+    e.heading=Math.atan2(p.z-e.z,p.x-e.x);
+    e.speed=0;game.threat=e.awareness*.55;
+    if(Math.hypot(distance(e,p),actorFloor(e)-floorHeight(game))<1.9)catchPlayer(game);
+    return;
+  } else if(e.mode==='investigate'){
+    e.timer-=dt;
+    if(e.timer<=0||distance(e,e.heard)<1.5){
+      e.mode='search';e.timer=10;e.searchCenter=e.heard;e.target=null;e.route=[];
+    }
   } else if (e.mode === 'rush') {
     e.timer -= dt;
     if (!e.target || distance(e, e.target) < 2 || e.timer <= 0) beginSearch(game);
@@ -1225,7 +1341,8 @@ export function updateGame(game, input, dt, world) {
     ||!!world.darkBarrier!==darkBarrierActive(game)||!!world.cageClosed!==game.ghostTrapped) {
     world.gateOpen = game.gateOpen;world.workshopOpen=game.workshopOpen;world.feederHutOpen=game.feederHutOpen;
     world.darkBarrier=darkBarrierActive(game);world.cageClosed=game.ghostTrapped;
-    world.navigation = new NavigationGrid((p) => blocked(p, world, 0.82), BOUNDARY);
+    // Mode switches and story events only change these five obstacle footprints.
+    refreshNavigation(world,[world.gate,world.workshopDoor,world.feederHutDoor,world.darkGate,world.cage]);
     game.enemy.route = []; game.enemy.replan = 0;
   }
   dt = clamp(dt, 0, 0.05); game.elapsed += dt; game.grace -= dt;
@@ -1249,7 +1366,7 @@ export function updateGame(game, input, dt, world) {
   }else if(game.life?.cycling){
     driveTownBike(game,{...input,forward:f>0?f:0,backward:f<0?-f:0,left:r<0?-r:0,right:r>0?r:0},dt,world,blocked);
   }else if(game.driving){
-    driveCar(game,{...input,forward:f>0?f:0,backward:f<0?-f:0,left:r<0?-r:0,right:r>0?r:0},dt,world);
+    if(!game.night.race||game.elapsed>=game.night.race.start)driveCar(game,input,-r,dt,world);
   } else if (game.life?.seatedAt) {
     p.crouching = true; p.stamina = clamp(p.stamina + dt * 13, 0, 100);
   } else if (game.hiding) {
@@ -1273,28 +1390,28 @@ export function updateGame(game, input, dt, world) {
   game.hidden = !!game.hiding || (!game.driving && !game.flashlight && p.crouching && world.bushes.some((b) => distance(p, b) < b.radius));
   if (!game.life) {
     if (!game.gridSeen && distance(p, GRID_GATE) < 20) { game.gridSeen = true; game.events.push({ type: 'grid-seen' }); }
-    updateStory(game,dt,world);updateFinale(game,dt,world,lineOfSight);
+    updateNight(game,dt,world,aimsAt,lineOfSight,playerEye);updateStory(game,dt,world);updateFinale(game,dt,world,lineOfSight);
     if(game.phase==='playing'){updateScouting(game, dt, world);enemyStep(game, dt, world);}
   }
 }
 export function objective(game) {
   if(game.life)return['Stillwater',''];
   return finaleObjective(game)||{
-    arrival: ['The South Ridge', 'Lights across the water. A relaxing view, What a peaceful night'],
-    blackout: ['Blackout', 'What happened? Smoke rises beyond the lake. Need to take a better look. Reach South Quay Watchtower for a clearer view.'],
+    arrival: ['The South Ridge', 'Lights across the water. Watch the north shore from Marine Drive.'],
+    blackout: ['Blackout', 'Smoke is rising beyond the lake. Climb the outside stairs of South Quay Watchtower for a better view.'],
     equip: ["Forest fire", 'Collect the binoculars from the desk inside the watch room.'],
-    scout: ['Inspect the smoke.', 'Survey the smoke from the gallery. Zoom in at the fire spot'],
-    approach: ['Geisha', 'The keeper’s room opens off the gallery. Find cover inside.'],
+    scout: ['Inspect the smoke.', 'From the gallery, find the figure beside the fire. Keep her centred at 20x for five seconds.'],
+    approach: ['Geisha', 'Lower the binoculars. Hide under the bed or inside the wardrobe in the keeper’s room.'],
     hide: ['Geisha', 'Stay concealed until the footsteps recede.'],
-    forest: ['Beyond the far shore.', 'The Geisha is gone for now but in the city. Reach the burned clearing along the upper forest trail without being caught.'],
-    grid: ['Restore the town\'s power.', 'Follow the ridge trail east to the forest substation.'],
+    forest: ['Beyond the far shore.', 'Follow the upper forest trail to the burned clearing. Search the crate beside the fire for the utility key.'],
+    grid: ['Restore the town\'s power.', 'Follow the ridge trail east. Use the utility key at the substation gate.'],
     restore: ['Restore the town\'s power.', 'Reset the feeder inside the substation.'],
-    complete: ['---', ''],
-    'feeder-danger':['The Geisha is coming','The fuse has blown off and the Geisha is alerted.'],
-    signal:['A Stranger\'s Grace','Someone set off flares from near the lighthouse. Use your binoculars to inspect what happened.'],
-    return:['A Stranger\'s Grace','Return to the keeper\'s room and find the person who signalled you.'],
-    shrine:['A prayer between the lines.','Visit the old shrine above the western road. Keep the unusually long letter.'],
-    moonstone:['Locate the moonstone.','Read the second rolled scroll beside the rock pond.'],
+    complete: ['Power restored', 'The service hut just unlocked. Look inside.'],
+    'feeder-danger':['The Geisha is coming','The fuse blew. Get away from the feeder and break her line of sight.'],
+    signal:['A Stranger\'s Grace','Look back at the lighthouse gallery from more than 45 metres away. Use at least 4x magnification.'],
+    return:['Someone was watching.','Ren knows our childhood signal. Return to the keeper’s room and check the desk.'],
+    shrine:['A prayer between the lines.','Take Ren’s letter to the western shrine. Read the record beneath the guardian.'],
+    moonstone:['Locate the moonstone.',game.paperScrollRead?'Lay the letter in the moonlight at the edge of the pond.':'Read the second rolled scroll beside the rock pond.'],
     'reveal-note':['Words beneath the surface.','Moonlight is drawing the hidden ink out of the paper.'],
     house:['Locate the moonstone.',`A concealed address points to ${HIDDEN_HOUSE.address}. The house is marked on your map.`],
   }[game.stage];
@@ -1324,6 +1441,8 @@ export function sideObjective(game){
 export function sideObjectives(game){
   if(game.life)return [];
   const result=[],workshop=sideObjective(game);
+  const entry=cases.find(c=>c.id===game.night.pin);
+  if(entry)result.push(caseTarget(game,entry));
   if(workshop&&!game.powerStable)result.push(workshop);
   if(game.barrierSeen&&!game.barrierCleared&&game.stage!=='purify')result.push({
     title:'Get Rid of the Dark Magic',detail:game.holyWaterFound?'Holy water can undo the barrier at the feeder gate.':'Find a way to undo the Dark Magic seal',

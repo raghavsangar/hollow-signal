@@ -124,6 +124,12 @@ test('Town Life renders seasons, visible moon, dim colored lanterns, unified map
   await expect(page.locator('#reading')).toBeVisible();
   await expect(page.locator('#document-title')).toContainText('Heron Isle');
   await page.locator('#close-reading').click();
+  await page.waitForFunction(()=>!!document.pointerLockElement);
+  await expect(page.locator('#inventory')).toContainText('J: ALMANAC');
+  await page.keyboard.press('KeyJ');
+  await expect(page.locator('#document-title')).toContainText('Stillwater Almanac');
+  await expect(page.locator('#journal-nav')).toBeHidden();
+  await page.keyboard.press('KeyJ');await page.waitForFunction(()=>!!document.pointerLockElement);
 
   const townMapCaption = await page.locator('#map-caption').textContent();
 
@@ -132,6 +138,13 @@ test('Town Life renders seasons, visible moon, dim colored lanterns, unified map
   await expect(page.locator('#pause')).toBeVisible();
   await expect(page.locator('#mode-switch')).toContainText('START STORY & BLACKOUT');
   await page.locator('#mode-switch').click();
+  await expect(page.locator('#briefing-story')).toContainText('your father');
+  expect(await page.evaluate(()=>window.__hollow.paused)).toBe(true);
+  await page.locator('#briefing-next').click();
+  await expect(page.locator('#briefing-title')).toContainText('gold marker');
+  await page.locator('#briefing-next').click();
+  await expect(page.locator('#briefing-keys')).toContainText('J opens the journal');
+  await page.locator('#briefing-next').click();
   await frames(page, 3);
   const campaignState = await page.evaluate(() => ({
     hasTownAtmo: !!window.__hollow.view.scene.getObjectByName('town-atmosphere'),
@@ -264,8 +277,8 @@ test('Town Life renders seasons, visible moon, dim colored lanterns, unified map
     power: window.__hollow.game?.power,
   }));
   expect(storyStarted.life).toBeNull();
-  expect(storyStarted.stage).toBe('arrival');
-  expect(storyStarted.power).toBe(true);
+  expect(storyStarted.stage).toBe('blackout');
+  expect(storyStarted.power).toBe(false);
 
   expect(errors).toEqual([]);
 });

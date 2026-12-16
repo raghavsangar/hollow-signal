@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import {
-  EAST_HIGHLANDS, heightAt, walkHeightAt, randomGenerator,
+  EAST_HIGHLANDS, heightAt, randomGenerator,
 } from './geography.js';
 import { frame, piece, batch } from './landmark-mesh.js';
-import { canvasTexture, instances, signTexture } from './visuals.js';
+import { canvasTexture, instances, signTexture, surfaceTiles } from './visuals.js';
 import { buildEastHighlandScenes } from './east-highlands-scenes.js';
+import { buildEastTown } from './east-town.js';
 
 const pi = Math.PI, up = new THREE.Vector3(0, 1, 0), v = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -25,7 +26,7 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
   }
 
   // ── 1. DEDICATED EAST HIGHLAND TERRAIN MESH (Overlaps Stillwater x=560..620 and eastern ridge x=1175..1220 cleanly!) ──
-  const xMin = 560, xMax = 1220, zMin = -260, zMax = 520, segX = 264, segZ = 312;
+  const xMin = 560, xMax = 1220, zMin = -260, zMax = 600, segX = 264, segZ = 344;
   const hGeo = new THREE.PlaneGeometry(xMax - xMin, zMax - zMin, segX, segZ).rotateX(-pi / 2);
   hGeo.translate((xMin + xMax) / 2, 0, (zMin + zMax) / 2);
   const hPos = hGeo.attributes.position, hCol = [];
@@ -40,29 +41,39 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
   }
   hGeo.setAttribute('color', new THREE.Float32BufferAttribute(hCol, 3));
   hGeo.computeVertexNormals();
-  const hTerrain = new THREE.Mesh(hGeo, materials.ground);
-  hTerrain.name = 'east-highland-terrain';
-  hTerrain.receiveShadow = true;
-  scene.add(hTerrain);
+  surfaceTiles(scene, hGeo, materials.ground, 'east-highland-terrain');
 
   // ── 2. SHARED HIGHLAND TEXTURES & MATERIALS ──
-  const koushiTex = canvasTexture(256, (ctx, s) => {
-    ctx.fillStyle = '#382920'; ctx.fillRect(0, 0, s, s);
-    for (let x = 0; x < s; x += 12) {
-      ctx.fillStyle = x % 24 ? '#4d392c' : '#251a14'; ctx.fillRect(x, 0, 8, s);
+  const koushiTex = canvasTexture(1024, (ctx, s) => {
+    ctx.fillStyle = '#241e1b'; ctx.fillRect(0, 0, s, s);
+    for (let x = 0; x < s; x += 16) {
+      ctx.fillStyle = `hsl(25 19% ${23 + random()*11}%)`; ctx.fillRect(x, 0, 15, s);
+      ctx.fillStyle = '#ecdbc73d'; ctx.fillRect(x, 0, 1, s);
+      for(let j=0;j<65;j++){
+        ctx.fillStyle=j%3?'#100d0a24':'#ffe8cd1c';
+        ctx.fillRect(x+random()*15,random()*s,1,20+random()*260);
+      }
     }
-    ctx.fillStyle = '#241a14';
-    for (let y = 0; y < s; y += 64) ctx.fillRect(0, y, s, 6);
   });
   koushiTex.wrapS = koushiTex.wrapT = THREE.RepeatWrapping;
   const koushiMat = new THREE.MeshStandardMaterial({ map: koushiTex, roughness: .82 });
 
-  const copperRoofMat = new THREE.MeshStandardMaterial({ color: 0x5d7a6e, roughness: .55, metalness: .22 });
-  const darkRoofMat = new THREE.MeshStandardMaterial({ color: 0x2c333b, roughness: .58, metalness: .16 });
+  const tileTex = canvasTexture(1024, (ctx, s) => {
+    for(let y=0;y<s;y+=64)for(let x=0;x<s;x+=32){
+      const g=ctx.createLinearGradient(x,0,x+32,0);
+      for(const [t,c] of [[0,'#404145'],[.18,'#93959a'],[.36,'#66686b'],[.5,'#27292c'],[1,'#55575a']])g.addColorStop(t,c);
+      ctx.fillStyle=g;ctx.fillRect(x,y,32,64);
+      ctx.fillStyle=`rgba(0,0,0,${random()*.17})`;ctx.fillRect(x,y,32,64);
+      ctx.fillStyle='#11141899';ctx.fillRect(x,y,32,5);
+      ctx.fillStyle='#ffffff44';ctx.fillRect(x,y+60,32,3);
+    }
+  });
+  const darkRoofMat = new THREE.MeshStandardMaterial({ map:tileTex, bumpMap:tileTex, bumpScale:.035, roughness:.61 });
+  const copperRoofMat = darkRoofMat.clone(); copperRoofMat.color.set(0xabb6b2);
   const cedar = new THREE.MeshStandardMaterial({ color: 0x6b452a, roughness: .80 });
   const darkTimber = new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: .82 });
   const vermilion = new THREE.MeshStandardMaterial({ color: 0xb73226, roughness: .65 });
-  const sandstone = new THREE.MeshStandardMaterial({ color: 0xd2c4a6, roughness: .86 });
+  const iron = new THREE.MeshStandardMaterial({ color: 0x293c3b, roughness: .48, metalness: .32 });
   const creamWall = plaster.clone(); creamWall.color.set(0xede6d5);
   const shojiTex = canvasTexture(256, (ctx, s) => {
     ctx.fillStyle = '#ffe3a8'; ctx.fillRect(0, 0, s, s);
@@ -78,12 +89,9 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
   const mossStone = materials.stone.clone(); mossStone.color.set(0x636c5b);
   const ropeMat = new THREE.MeshStandardMaterial({ color: 0xd4c29a, roughness: .94 });
   const paperMat = new THREE.MeshStandardMaterial({ color: 0xf7f3ea, roughness: .7, side: THREE.DoubleSide });
-  const sakuraMat = new THREE.MeshStandardMaterial({ color: 0xf4a5be, emissive: 0x4b1d2b, emissiveIntensity: .12, roughness: .85 });
-  const autumnRed = new THREE.MeshStandardMaterial({ color: 0xc94225, roughness: .84 });
-  const autumnGold = new THREE.MeshStandardMaterial({ color: 0xdd8c26, roughness: .84 });
   const solid = new THREE.MeshStandardMaterial({ roughness: .85 });
 
-  // ── 3. BROAD HIGHLAND ARTERIAL HIGHWAY, LANE LINES, GREEN DIRECTION BOARDS & RIVER RIBBON ──
+  // ── 3. Wooded pass and village lanes ──
   const stripeMat = new THREE.MeshStandardMaterial({ color: 0xeae6da, roughness: .82 });
   const steelPost = new THREE.MeshStandardMaterial({ color: 0x8f989e, metalness: .62, roughness: .40 });
   const greenSignTex = (lines) => canvasTexture(512, (ctx, s) => {
@@ -94,67 +102,41 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
     lines.forEach((line, idx) => ctx.fillText(line, 26, 66 + idx * 62, s - 52));
   });
   const signGroup = frame(root); signGroup.name = 'east-town-direction-boards';
-  const dirBoard = (x, z, yaw, lines, gantry = false) => {
+  const dirBoard = (x, z, yaw, lines) => {
     const y = heightAt(x, z), sg = frame(signGroup, x, y, z, yaw);
-    const w = 5.2, h = 2.4;
-    if (gantry) {
-      piece(sg, cyl, steelPost, -3.2, 2.95, 0, .14, 6.9, .14);
-      rod(sg, [-3.2, 6.1, 0], [3.0, 6.1, 0], .12, steelPost);
-      block(sg, steelPost, .6, 5.2, -.06, w + .2, h + .2, .10);
-      const m = new THREE.MeshStandardMaterial({ map: greenSignTex(lines), emissiveMap: greenSignTex(lines), roughness: .38, emissive: 0xffffff, emissiveIntensity: .32 });
-      piece(sg, plane, m, .6, 5.2, .01, w, h, 1);
-      piece(sg, plane, m, .6, 5.2, -.13, w, h, 1).rotation.y = pi;
-    } else {
-      for (const sx of [-1.7, 1.7]) piece(sg, cyl, steelPost, sx, 1.92, 0, .10, 4.96, .10);
-      block(sg, steelPost, 0, 3.8, -.06, w + .18, h + .18, .10);
-      const tex = greenSignTex(lines);
-      const m = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, roughness: .38, emissive: 0xffffff, emissiveIntensity: .32 });
-      piece(sg, plane, m, 0, 3.8, .01, w, h, 1);
-      piece(sg, plane, m, 0, 3.8, -.13, w, h, 1).rotation.y = pi;
-    }
+    const w = 3.4, h = 1.6;
+    for (const sx of [-1, 1]) piece(sg, cyl, steelPost, sx, 1.42, 0, .066, 3.48, .066);
+    block(sg, steelPost, 0, 2.4, -.06, w + .1, h + .1, .10);
+    const tex = greenSignTex(lines);
+    const m = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, roughness: .38, emissive: 0xffffff, emissiveIntensity: .32 });
+    piece(sg, plane, m, 0, 2.4, .01, w, h, 1);
+    piece(sg, plane, m, 0, 2.4, -.13, w, h, 1).rotation.y = pi;
   };
-  // Broaden passRoad highway cleanly past TERRACE_ROADS[2] junction (zero rail crossing or asphalt lip!)
   const p0 = eh.passRoad[0], p1 = eh.passRoad[1], pLen = Math.hypot(p1.x - p0.x, p1.z - p0.z), pT = Math.min(.25, 4.2 / pLen);
   const passStart = { x: p0.x + (p1.x - p0.x) * pT, z: p0.z + (p1.z - p0.z) * pT, y: p0.y + (p1.y - p0.y) * pT };
-  ribbon([passStart, ...eh.passRoad.slice(1, 4)], 10.8, materials.asphalt, .095).name = 'east-pass-broad-highway';
-  ribbon(eh.passRoad.slice(3), 9.4, materials.asphalt, .045).name = 'east-main-boulevard';
+  const approach = [passStart, ...eh.passRoad.slice(1, 4)];
+  const shadedAsphalt = materials.asphalt.clone();
+  shadedAsphalt.vertexColors = true;
+  const lane = ribbon(approach, eh.passWidth, shadedAsphalt, .095);
+  lane.name = 'east-wooded-pass';
+  const pavement = lane.geometry.attributes.position, shade = [];
+  for (let i = 0; i < pavement.count; i++) {
+    const x = pavement.getX(i), z = pavement.getZ(i);
+    const cover = THREE.MathUtils.smoothstep(x, 490, 516) * (1 - THREE.MathUtils.smoothstep(x, 580, 608));
+    const light = 1 - cover * (.68 + .12 * Math.sin(x * .74 + z) + .12 * Math.cos(z * 2 - x * .62));
+    shade.push(light, light + cover * .06, light + cover * .11);
+  }
+  lane.geometry.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3));
+  for(const side of [-1,1]){
+    ribbon(approach.map(p=>({...p,z:p.z+side*(eh.passWidth/2-.35)})),.13,stripeMat,.125);
+  }
+  ribbon(eh.passRoad.slice(3), 6.6, materials.asphalt, .045).name = 'east-main-boulevard';
   for (const road of eh.roads) {
     if (road === eh.passRoad) continue;
-    const w = road === eh.southStreet ? 7.6 : 6.0;
-    const r = ribbon(road, w, materials.asphalt, .04);
+    const r = ribbon(road === eh.southStreet ? road.slice(2) : road, 6, materials.asphalt, .04);
     r.name = 'highland-asphalt-road';
   }
-  const laneDashes = [];
-  for (let i = 1; i < eh.passRoad.length; i++) {
-    const a = eh.passRoad[i - 1], b = eh.passRoad[i], len = Math.hypot(b.x - a.x, b.z - a.z);
-    for (let d = i === 1 ? 7 : 0; d < len; d += 7) {
-      const t0 = d / len, t1 = Math.min(d + 3.0, len) / len;
-      const p0 = { x: a.x + (b.x - a.x) * t0, z: a.z + (b.z - a.z) * t0 };
-      const p1 = { x: a.x + (b.x - a.x) * t1, z: a.z + (b.z - a.z) * t1 };
-      const y0 = heightAt(p0.x, p0.z) + .09, y1 = heightAt(p1.x, p1.z) + .09;
-      const vec = v(p1.x - p0.x, y1 - y0, p1.z - p0.z);
-      laneDashes.push({ x: (p0.x + p1.x) / 2, y: (y0 + y1) / 2, z: (p0.z + p1.z) / 2, sx: .15, sy: .02, sz: vec.length(),
-        q: new THREE.Quaternion().setFromUnitVectors(v(0, 0, 1), vec.normalize()) });
-    }
-    if (i <= 2) {
-      const dx = b.x - a.x, dz = b.z - a.z, nx = dz / len, nz = -dx / len;
-      const segs = Math.max(2, Math.ceil(len / 4.5));
-      for (const side of [-1, 1]) {
-        for (let k = 0; k < segs; k++) {
-          const t0 = k / segs, t1 = (k + 1) / segs;
-          if (i === 1 && t0 * len < 10.5) continue;
-          const x0 = a.x + dx * t0 + nx * side * 5.4, z0 = a.z + dz * t0 + nz * side * 5.4;
-          const x1 = a.x + dx * t1 + nx * side * 5.4, z1 = a.z + dz * t1 + nz * side * 5.4;
-          const y0 = heightAt(x0, z0), y1 = heightAt(x1, z1);
-          piece(signGroup, cyl, steelPost, x0, y0 + .38, z0, .06, .82, .06);
-          rod(signGroup, [x0, y0 + .72, z0], [x1, y1 + .72, z1], .07, steelPost);
-        }
-      }
-    }
-  }
-  instances(root, box, stripeMat, laneDashes, false);
-  dirBoard(552, 145.0, pi / 2, ['↑ KIRI HIGHLANDS (霧高原)', '→ KIRI RAILWAY STATION · PADDIES', '← STILLWATER WATERFRONT'], true);
-  dirBoard(638.5, 145.4, pi / 2, ['↑ SHOPPING ST · SAKURA BRIDGE', '→ KIRI RAILWAY STATION (霧駅)', '← SACRED FOREST SHRINES']);
+  dirBoard(632, 145.4, pi / 2, ['↑ SHOPPING ST · SAKURA BRIDGE', '→ KIRI RAILWAY STATION (霧駅)', '← SACRED FOREST SHRINES']);
   dirBoard(761.0, 145.4, pi / 2, ['↑ SAKURA HORIZON BRIDGE', '← KIRI SHOPPING ST (商店街)', '→ KIRI RAILWAY STATION · FARMLANDS']);
   dirBoard(836.0, 205.8, 0, ['↓ KIRI RAILWAY STATION (霧駅)  150m', '↓ GOLDEN RICE PADDIES', '← KIRI STONE BRIDGE']);
   batch(signGroup);
@@ -164,18 +146,20 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
   }
 
   // Variable-width Upper Highland River water surface (flows x=1280 -> x=504 into East Stream)
-  const riverTex = canvasTexture(256, (ctx, s) => {
+  const riverTex = canvasTexture(512, (ctx, s) => {
     const g = ctx.createLinearGradient(0, 0, s, 0);
-    g.addColorStop(0, '#163f38'); g.addColorStop(.5, '#255c4f'); g.addColorStop(1, '#163f38');
+    g.addColorStop(0, '#182821'); g.addColorStop(.26,'#43554b');g.addColorStop(.5, '#839697'); g.addColorStop(1, '#17251e');
     ctx.fillStyle = g; ctx.fillRect(0, 0, s, s);
-    for (let i = 0; i < 180; i++) {
-      ctx.fillStyle = i % 3 ? '#ffffff22' : '#7ad2be24';
-      ctx.fillRect(random() * s, random() * s, 2 + random() * 5, 16 + random() * 32);
+    for (let i = 0; i < 3400; i++) {
+      const x=random()*s,y=random()*s;
+      ctx.strokeStyle = i % 3 ? '#142f2b48' : '#ebf7ff63';
+      ctx.lineWidth=.5+random()*2;
+      ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+10,y-3,x+random()*32,y+random()*5);ctx.stroke();
     }
   });
-  riverTex.wrapS = riverTex.wrapT = THREE.RepeatWrapping; riverTex.repeat.set(1, 24);
+  riverTex.wrapS = riverTex.wrapT = THREE.RepeatWrapping;
   const riverMat = new THREE.MeshStandardMaterial({
-    map: riverTex, emissive: 0x0e2a25, emissiveIntensity: .28, roughness: .09, metalness: .38, transparent: true, opacity: .94, side: THREE.DoubleSide,
+    map: riverTex, bumpMap:riverTex, bumpScale:.06, roughness: .22, metalness: .12, side: THREE.DoubleSide,
   });
   {
     const rp = eh.riverPts, pos = [], uv = [], idx = [];
@@ -213,71 +197,41 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
   const townGroup = frame(valleyGroup);
   townGroup.name = 'kyoto-highland-township';
 
-  // Dressed stone retaining river walls + crimson bank railings running flush to EVERY bridge & deck ramp (2m granularity, zero gaps!)
-  for (let x = 598; x <= 938; x += 2) {
-    let rz = 180, rw = 16;
-    for (let i = 1; i < eh.riverPts.length; i++) {
-      const a = eh.riverPts[i - 1], b = eh.riverPts[i];
-      if ((a.x >= x && b.x <= x) || (b.x >= x && a.x <= x)) {
-        const t = (x - a.x) / ((b.x - a.x) || 1);
-        rz = a.z + (b.z - a.z) * t; rw = a.w + (b.w - a.w) * t; break;
-      }
-    }
-    for (const s of [-1, 1]) {
-      const bz = rz + s * (rw / 2 + .6);
-      if (eh.bridges.some(b => Math.abs(x - b.x) < b.width / 2 - .15)) continue;
-      if (eh.fishingDecks.some(dk => Math.abs(x - dk.x) < dk.rampW / 2 + .2 && ((s < 0 && dk.side === 1) || (s > 0 && dk.side === -1)))) continue;
-      block(townGroup, materials.stone, x, eh.level - 1.25, bz, 2.2, 2.7, 1.1);
-      block(townGroup, vermilion, x, eh.level + .88, bz, 2.2, .12, .12);
-      if (x % 6 === 0) block(townGroup, vermilion, x, eh.level + .45, bz, .14, .95, .14);
-      if (x % 30 === 0) {
-        block(townGroup, materials.stone, x, eh.level + .65, bz - s * .9, .55, 1.3, .55);
-        block(townGroup, lampGlow, x, eh.level + 1.48, bz - s * .9, .42, .42, .42);
-        piece(townGroup, new THREE.ConeGeometry(.52, .34, 4), materials.stone, x, eh.level + 1.85, bz - s * .9).rotation.y = pi / 4;
-      }
-    }
-  }
-
-  // Four Cross-River Bridges (3 Kyoto bridges + Sakura Horizon Vista Bridge, copilot-image-d6d6f2, 67a7e8, 3b513c)
+  // Keep Kiri's post spacing and approach grade even on the longer vista crossing.
   for (const b of eh.allBridges) {
-    const bg = frame(townGroup, b.x, eh.level, b.z, b.yaw);
-    const matDeck = b.style === 'stone' ? materials.asphalt : b.style === 'crimson' ? cedar : darkTimber;
-    const matRail = b.style === 'stone' ? sandstone : b.style === 'crimson' ? vermilion : darkTimber;
-    const segs = 16;
+    const bg = frame(valleyGroup, b.x, eh.level, b.z, b.yaw);
+    bg.name = b.id;
+    const segs = Math.ceil(b.len / 1.75);
     for (let i = 0; i < segs; i++) {
       const u0 = -1 + (i / segs) * 2, u1 = -1 + ((i + 1) / segs) * 2;
       const z0 = u0 * (b.len / 2), z1 = u1 * (b.len / 2);
       const y0 = b.arch * (1 - u0 * u0), y1 = b.arch * (1 - u1 * u1);
       const segLen = Math.hypot(z1 - z0, y1 - y0) + .06, pitch = -Math.atan2(y1 - y0, z1 - z0);
-      const slab = block(bg, matDeck, 0, (y0 + y1) / 2 - .12, (z0 + z1) / 2, b.width, .28, segLen);
-      slab.rotation.x = pitch;
+      const section = frame(bg, 0, (y0 + y1) / 2, (z0 + z1) / 2);
+      section.rotation.x = pitch;
+      block(section, materials.asphalt, 0, -.12, 0, b.width, .28, segLen);
       for (const s of [-1, 1]) {
         const rx = s * (b.width / 2 - .16);
-        if (b.style === 'stone') {
-          const curb = block(bg, matRail, rx, (y0 + y1) / 2 + .20, (z0 + z1) / 2, .26, .42, segLen);
-          curb.rotation.x = pitch;
-          const cap = block(bg, matRail, rx, (y0 + y1) / 2 + .92, (z0 + z1) / 2, .30, .18, segLen);
-          cap.rotation.x = pitch;
-          if (i % 2 === 0) block(bg, matRail, rx, (y0 + y1) / 2 + .54, (z0 + z1) / 2, .18, .68, .22);
-        } else {
-          if (i % 2 === 0) block(bg, matRail, rx, (y0 + y1) / 2 + .52, (z0 + z1) / 2, .18, 1.04, .18);
-          const topBar = block(bg, matRail, rx, (y0 + y1) / 2 + 1.0, (z0 + z1) / 2, .24, .14, segLen);
-          topBar.rotation.x = pitch;
-          if (b.style === 'crimson' && i % 2 === 0) block(bg, goldMat, rx, (y0 + y1) / 2 + 1.14, (z0 + z1) / 2, .20, .12, .20);
-        }
+        block(section, materials.stone, rx, -.12, 0, .36, .58, segLen);
+        for (const y of [.34, 1.1]) block(section, iron, rx, y, 0, .13, .1, segLen);
+        block(section, iron, rx, .63, -segLen / 2, .15, 1.12, .15);
+        if (i === segs - 1) block(section, iron, rx, .63, segLen / 2, .15, 1.12, .15);
+        for (let j = 1; j < 7; j++) block(section, iron, rx, .7, segLen * (j / 7 - .5), .038, .75, .038);
+        rod(section, [rx, -.44, -segLen / 2], [rx, -.44, segLen / 2], .085, steelPost);
       }
     }
     // Solid stone bank abutments sealing bridge ends flush into riverbanks + tidy support piers
     for (const pz of [-b.len / 2 - .8, b.len / 2 + .8]) {
       block(bg, materials.stone, 0, -1.25, pz, b.width + 1.6, 2.7, 2.2);
     }
-    const pierZs = b.style === 'vista' ? [-11.5, -4.2, 4.2, 11.5] : [-4.4, 4.4];
+    const pierZs = b === eh.vistaBridge ? [-11.5, -4.2, 4.2, 11.5] : [-6, 6];
     for (const pz of pierZs) {
       const pyArch = b.arch * (1 - Math.pow(pz / (b.len / 2), 2));
       for (const sx of [-b.width * .34, b.width * .34]) {
-        block(bg, darkTimber, sx, (pyArch - 2.6) / 2, pz, b.style === 'vista' ? .52 : .38, pyArch + 2.6, b.style === 'vista' ? .52 : .38);
+        block(bg, materials.stone, sx, (pyArch - 2.6) / 2, pz, .52, pyArch + 2.6, .52);
       }
     }
+    batch(bg);
   }
 
   // Three Wooden Fishing Decks with Open Post & Bar Railings + Animated Koi (copilot-image-b06db3.png)
@@ -300,7 +254,7 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
     // Access ramp from embankment down onto fishing deck
     const zStart = dk.bankZ - dk.z, zEnd = -dk.side * (dk.d / 2), dy = eh.level - dk.y;
     const ramp = block(dg, cedar, 0, dy / 2 - .08, (zStart + zEnd) / 2, dk.rampW, .18, Math.hypot(zStart - zEnd, dy) + .2);
-    ramp.rotation.x = Math.atan2(dy, zStart - zEnd);
+    ramp.rotation.x = -Math.atan(dy / (zStart - zEnd));
     // Mossy boulders & swimming koi off deck edge
     for (let k = 0; k < 5; k++) {
       const kf = frame(root, dk.x + (k - 2) * 1.1, eh.riverY + .06, dk.z + dk.side * (dk.d / 2 + 2.2));
@@ -309,18 +263,10 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
     }
   }
 
-  // Stone-flagged riverfront Kyoto sidewalks & embankment walkways (tiled cleanly via ribbon, never smearing or covering asphalt!)
-  const kyotoPaveMat = materials.paving.clone(); kyotoPaveMat.color.set(0xa5998c);
-  for (const [sz, sw] of [[146.1, 3.0], [163.5, 13.0], [198.5, 13.0], [216.8, 5.2]]) {
+  const kyotoPaveMat = materials.concrete.clone(); kyotoPaveMat.color.set(0xaaa9a0);
+  for (const [sz, sw] of [[147, 3.8], [160, 9.4], [204, 10], [216.8, 5.2]]) {
     const p = ribbon([{ x: 595, z: sz }, { x: 938, z: sz }], sw, kyotoPaveMat, .025);
     p.name = 'kyoto-stone-walkway';
-  }
-  // Stone steps descending river embankment walls every ~60m (copilot-image-67a7e8.png)
-  for (const sx of [612, 672, 742, 812, 882]) {
-    for (let st = 0; st < 5; st++) {
-      block(townGroup, materials.stone, sx, eh.level - .15 - st * .38, 171.2 + st * .42, 2.8, .4, .6);
-      block(townGroup, materials.stone, sx, eh.level - .15 - st * .38, 190.2 - st * .42, 2.8, .4, .6);
-    }
   }
 
   // Kyoto-Styled Machiya & Ryokan Townhouses (copilot-image-d6d6f2.png & 67a7e8.png)
@@ -338,9 +284,8 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
       ctx.beginPath(); ctx.ellipse(x, y, 4 + random() * 6, 3 + random() * 5, a, 0, pi * 2); ctx.fill();
     }
   });
-  const sakuraLeafMat = new THREE.MeshStandardMaterial({ map: deciduousTex('#f5a9c0', '#fce0ea'), alphaTest: .35, side: THREE.DoubleSide, roughness: .9, emissive: 0x3b1824, emissiveIntensity: .14 });
+  const sakuraLeafMat = materials.blossom;
   const redLeafMat = new THREE.MeshStandardMaterial({ map: deciduousTex('#c93d22', '#e8682e'), alphaTest: .35, side: THREE.DoubleSide, roughness: .9, emissive: 0x361108, emissiveIntensity: .14 });
-  const goldLeafMat = new THREE.MeshStandardMaterial({ map: deciduousTex('#d98d24', '#f2ba49'), alphaTest: .35, side: THREE.DoubleSide, roughness: .9, emissive: 0x382206, emissiveIntensity: .14 });
   const treeOrn = (p, x, y, z, mat, s = 1) => {
     const g = frame(p, x, y, z); g.scale.setScalar(s);
     piece(g, cyl, materials.bark, 0, 1.4, 0, .20, 2.8, .20);
@@ -372,8 +317,15 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
       block(hg, cedar, -2.4, .75, -1.0, 1.4, .4, 1.1);
       for (const nx of [-.65, 0, .65]) block(hg, idx % 2 ? vermilion : copperRoofMat, nx, 2.7, h.d / 2 + .18, .55, .95, .05);
     }
-    // 2F Wooden balcony railing + shopfront bench
-    block(hg, darkTimber, 0, 3.85, h.d / 2 + .35, h.w * .76, .55, .08);
+    const front=h.d/2;
+    for(const x of [-6,-4.5,-1.5,1.5,4.5,6]){
+      block(hg,darkTimber,x,3.28,front+.09,.15,6.04,.19);
+    }
+    for(const y of [.53,3.17,4.16,5.65,6.24])block(hg,darkTimber,0,y,front+.12,h.w,.17,.17);
+    for(const y of [.53,1.39])for(const x of [-3.3,3.3])block(hg,iron,x,y,front+.32,3.45,.06,.07);
+    for(let j=0;j<=18;j++)for(const side of [-1,1])
+      block(hg,iron,side*(1.6+j*.19),.96,front+.32,.032,.88,.04);
+    block(hg, darkTimber, 0, 3.85, front + .35, h.w * .76, .55, .08);
     block(hg, cedar, 3.4, .46, h.d / 2 + .55, 1.8, .44, .55);
     for (const side of [-1, 1]) {
       const lowerEave = block(hg, roofM, 0, 3.45, side * (h.d / 2 + .65), h.w + 1.0, .16, 1.45);
@@ -387,14 +339,10 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
     const signM = new THREE.MeshStandardMaterial({ map: signTexture(h.name.toUpperCase(), 'KIRI HIGHLANDS', '#2b2019', '#f4deb3', 3.4), roughness: .76 });
     piece(hg, plane, signM, -h.w * .34, 2.55, h.d / 2 + .24, 1.6, .48, 1);
   }
-  // Natural alpha-masked autumn maples, ginkgos & pink cherry trees along the Kyoto riverbanks & bridges!
-  for (const [tx, tz, m] of [
-    [632, 166, sakuraLeafMat], [648, 166, sakuraLeafMat], [648, 196, sakuraLeafMat],
-    [755, 166, redLeafMat], [775, 166, goldLeafMat], [755, 196, redLeafMat], [775, 196, redLeafMat],
-    [915, 162, sakuraLeafMat], [935, 192, sakuraLeafMat], [848, 166, goldLeafMat], [692, 196, redLeafMat],
-  ]) {
-    treeOrn(townGroup, tx, eh.level, tz, m, 1.25);
-  }
+  const animateTown=buildEastTown({
+    root:valleyGroup,eh,materials,block,rod,cyl,plane,solid,iron,creamWall,koushiMat,darkRoofMat,
+    darkTimber,cedar,lampGlow,steelPost,stripeMat,riverMat,
+  });
 
   // ── 5. GIANT SACRED RIVER TORII GATE + FLOATING WATER LANTERNS (copilot-image-f5ca22.png) ──
   const tg = frame(root, eh.riverTorii.x, eh.riverTorii.y, eh.riverTorii.z, eh.riverTorii.yaw);
@@ -414,10 +362,11 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
   }
   // Floating glowing water lanterns (tōrō nagashi) & fisherman's wooden skiff
   for (let i = 0; i < 24; i++) {
-    const fx = 965 + random() * 115, fz = 148 + random() * 44;
+    const fx = 965 + random() * 115, river = eh.riverAt(fx);
+    const fz = river.z + (random() - .5) * (river.w - 4);
     if (Math.hypot(fx - eh.riverTorii.x, fz - eh.riverTorii.z) < 4) continue;
-    block(tg, cedar, fz - eh.riverTorii.z, .04, fx - eh.riverTorii.x, .52, .08, .52);
-    block(tg, lampGlow, fz - eh.riverTorii.z, .26, fx - eh.riverTorii.x, .36, .36, .36);
+    block(tg, cedar, fz - eh.riverTorii.z, .04, eh.riverTorii.x - fx, .52, .08, .52);
+    block(tg, lampGlow, fz - eh.riverTorii.z, .26, eh.riverTorii.x - fx, .36, .36, .36);
   }
   {
     const sk = frame(tg, 6.0, .06, -12.0, .35);
@@ -427,13 +376,13 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
   batch(townGroup);
   batch(tg);
 
-  // ── 6. GOLDEN RICE PADDIES & FARMLANDS FOR BIKING (copilot-image-d4c219.png) ──
+  // ── 6. Irrigated rice paddies ──
   const farmGroup = frame(valleyGroup);
   farmGroup.name = 'highland-golden-farmlands';
   const paddyTex = canvasTexture(256, (ctx, s) => {
-    ctx.fillStyle = '#cfac38'; ctx.fillRect(0, 0, s, s);
+    ctx.fillStyle = '#99978a'; ctx.fillRect(0, 0, s, s);
     for (let y = 0; y < s; y += 8) {
-      ctx.fillStyle = y % 16 ? '#dfbf44' : '#b7942a';
+      ctx.fillStyle = y % 16 ? '#dfdfc5' : '#bfbfa6';
       ctx.fillRect(0, y, s, 6);
     }
     for (let i = 0; i < 1200; i++) {
@@ -441,27 +390,60 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
       ctx.fillRect(random() * s, random() * s, 2, 4);
     }
   });
-  paddyTex.wrapS = paddyTex.wrapT = THREE.RepeatWrapping; paddyTex.repeat.set(16, 8);
+  paddyTex.wrapS = paddyTex.wrapT = THREE.RepeatWrapping; paddyTex.repeat.set(4, 4);
   const paddyMat = new THREE.MeshStandardMaterial({ map: paddyTex, roughness: .90 });
-  const riceTuftGeo = new THREE.PlaneGeometry(.24, .42);
-  const riceMat = new THREE.MeshStandardMaterial({ color: 0xdfb93b, roughness: .9, side: THREE.DoubleSide });
+  const riceTex=canvasTexture(512,(ctx,s)=>{
+    for(let i=0;i<620;i++){
+      const x=random()*s,tip=x+random()*50-25,y=(random()*.48+.46*Math.abs(2*x/s-1)**5)*s;
+      ctx.fillStyle=`hsl(67 40% ${46+random()*50}%)`;
+      ctx.beginPath();ctx.moveTo(x-3,s);ctx.quadraticCurveTo(x-5,y+60,tip,y);
+      ctx.quadraticCurveTo(x+5,y+70,x+3,s);ctx.fill();
+    }
+  });
+  const riceTuftGeo = new THREE.PlaneGeometry(1,1,3,1).translate(0,.5,0);
+  const blades=riceTuftGeo.attributes.position;
+  for(let i=0;i<blades.count;i++)blades.setZ(i,.14*Math.sin(blades.getX(i)*12)+.08*blades.getY(i));
+  riceTuftGeo.computeVertexNormals();
+  const riceMat = new THREE.MeshStandardMaterial({ map:riceTex, alphaTest:.42, roughness:.95, side: THREE.DoubleSide });
   const grassBundMat = new THREE.MeshStandardMaterial({ color: 0x5c7238, roughness: .95 });
-  const riceTufts = [];
-  for (const fp of eh.farmlands) {
-    block(farmGroup, paddyMat, fp.x, eh.level + .05, fp.z, fp.w, .10, fp.d);
+  const cropColors=[0x719142,0xa9b851,0x5f8244,0xb5a051,0x809c45];
+  for (const [index,fp] of eh.farmlands.entries()) {
+    const riceTufts=[];
     for (const s of [-1, 1]) {
       block(farmGroup, grassBundMat, fp.x, eh.level + .06, fp.z + s * fp.d / 2, fp.w + 1.5, .12, 1.4);
       block(farmGroup, grassBundMat, fp.x + s * fp.w / 2, eh.level + .06, fp.z, 1.4, .12, fp.d + 1.5);
     }
-    for (let i = 0; i < 240; i++) {
-      riceTufts.push({
-        x: fp.x + (random() - .5) * (fp.w - 4),
-        y: eh.level + .26,
-        z: fp.z + (random() - .5) * (fp.d - 4),
-        sx: .9 + random() * .5, sy: .7 + random() * .5, sz: 1, ry: random() * pi,
-      });
+    for(let plot=0;plot<4;plot++){
+      const w=fp.w/4,x=fp.x+(plot-1.5)*w,color=cropColors[(index*2+plot)%cropColors.length];
+      block(farmGroup,paddyMat,x,eh.level+.05,fp.z,w-1.4,.1,fp.d-1.4,color);
+      block(farmGroup,grassBundMat,x-w/2,eh.level+.1,fp.z,1.4,.2,fp.d);
+      block(farmGroup,riverMat,x-w/2,eh.level+.11,fp.z,.64,.2,fp.d);
+      for(let z=fp.z-fp.d/2+1.1;z<fp.z+fp.d/2-.8;z+=1.15){
+        for(let u=x-w/2+2;u<x+w/2-1;u+=2.35){
+          if(eh.farmSheds.some(sh=>Math.abs(u-sh.x)<5&&Math.abs(z-sh.z)<3.5))continue;
+          riceTufts.push({x:u,y:eh.level+.08,z:z+random()*.24,sx:2.55,sy:.47+random()*.32,ry:random()*.5-.25,color});
+          if (Math.abs(z-fp.z)<fp.d/2-1.8 && random() < .52)
+            riceTufts.push({x:u+random()-.5,y:eh.level+.08,z,sx:1.9,sy:.43+random()*.35,ry:pi/2+random()*.46,color});
+        }
+      }
+      for(let u=x-w/2+1;u<x+w/2;u+=4){
+        const z=fp.z+fp.d/2-.5;
+        block(farmGroup,cedar,u,eh.level+.58,z,.045,1.15,.045);
+        block(farmGroup,ropeMat,u+2,eh.level+1,z,4,.014,.014);
+      }
     }
+    instances(valleyGroup,riceTuftGeo,riceMat,riceTufts,false);
   }
+  const farmer = frame(farmGroup, 727, eh.level + .12, 341, .72);
+  for (const s of [-1, 1]) {
+    rod(farmer, [s * .19, .02, 0], [s * .13, .8, 0], .105, solid, 0xb8af8d);
+    rod(farmer, [s * .22, 1.2, .33], [s * .18, .61, .62], .072, solid, 0xd1b285);
+  }
+  oval(farmer, solid, 0, 1.04, .19, .29, .49, .2, 0xc8a970).rotation.x = .67;
+  oval(farmer, solid, 0, 1.42, .49, .155, .19, .16, 0x925e42);
+  piece(farmer, cyl, ropeMat, 0, 1.58, .53, .35, .06, .35).rotation.x = .35;
+  oval(farmer, ropeMat, 0, 1.64, .55, .21, .12, .21);
+  rod(farmer, [.18, .94, .42], [.18, .03, 1.05], .027, cedar);
   for (const sh of eh.farmSheds) {
     const sg = frame(farmGroup, sh.x, sh.y, sh.z, sh.yaw);
     block(sg, cedar, 0, 1.7, 0, sh.w, 3.4, sh.d);
@@ -471,7 +453,6 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
     }
   }
   batch(farmGroup);
-  instances(valleyGroup, riceTuftGeo, riceMat, riceTufts, false);
 
   const emitters = [];
   buildEastHighlandScenes({
@@ -544,7 +525,9 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
   }
   instances(valleyGroup, trunkGeo, materials.bark, trunks, false);
   instances(valleyGroup, boughGeo, treeMat, boughs, false);
-  instances(valleyGroup, boughGeo, treeMat, ferns, false);
+  instances(valleyGroup, boughGeo, materials.shrub, ferns, false);
+  instances(valleyGroup, boughGeo, materials.cedarCrown, trunks.flatMap(t =>
+    [t.ry, t.ry + pi / 2].map(ry => ({ x: t.x, z: t.z, y: t.y + t.sy * .22, sx: 12, sy: t.sy * .65, ry }))), false);
 
   // Soft forest mist sprites hovering between the ancient cedars
   const mist = [];
@@ -556,7 +539,8 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
   }
 
   function animate(t, power, game) {
-    riverTex.offset.y = (t * .35) % 1;
+    riverTex.offset.y = -(t * .065) % 1;
+    animateTown(t);
     for (const k of koiList) {
       const a = k.a0 + t * k.sp;
       k.g.position.set(k.cx + Math.cos(a) * k.r, eh.riverY + .06, k.cz + Math.sin(a) * k.r);
@@ -568,5 +552,5 @@ export function buildEastHighlandsWorld(scene, materials, plaster, ribbon, folia
     shojiMat.emissiveIntensity = (.25 + glow * .5) * (power ? 1 : .08);
   }
 
-  return { root, valleyGroup, hTerrain, emitters, animate };
+  return { root, valleyGroup, emitters, animate };
 }

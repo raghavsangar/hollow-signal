@@ -13,11 +13,27 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;overscroll-b
 #controller-status{font-size:9px;max-width:400px}
 #objective-text{max-width:390px;font:22px Georgia,serif;margin:12px 0}
 #objective-detail{max-width:340px;font:11px/1.7 Consolas,monospace;color:#a8b8b2}
-#inventory{font:9px Consolas,monospace;color:#d4be89}
+#inventory{font:11px/1.6 Consolas,monospace;color:#d4be89;display:block;max-width:365px}
 #side-objective{max-width:350px;border-left:2px solid #769ba6;padding-left:10px;font:10px/1.7 Consolas,monospace;color:#adc5cc;white-space:pre-line}
+#side-objective.racing{background:#081419df;color:#ffdc99;border-color:#ffbc60;padding:8px 12px;font:bold 14px/1.5 Consolas,monospace;font-variant-numeric:tabular-nums}
 #flare-timer{font:10px Consolas,monospace;color:#e5b98a}
-#lens-status{font:11px/1.7 Consolas,monospace;color:#b9e2ef}
+#lens-status{font:bold 12px/1.7 Consolas,monospace;color:#b9e2ef;background:#07151bce;padding:6px 10px}
+#briefing:not([hidden])~#hud{visibility:hidden}
 #reading{z-index:30}
+#briefing{z-index:32;background:linear-gradient(100deg,#040c10f7,#081516ab);backdrop-filter:none}
+#briefing .modal-panel{width:min(620px,94vw);border-top:2px solid #d6bd85;box-shadow:0 22px 65px #0007}
+#briefing-title{font-size:clamp(29px,4vw,43px);color:#f1e5c9}
+#briefing-story{font:18px/1.65 Georgia,serif;color:#d7e0d4}
+#briefing-action{font:15px/1.7 Georgia,serif;color:#b8cbc4;margin:18px 0}
+#briefing-keys,#journal-help{font:13px/1.65 Consolas,monospace;color:#b3dbd8;border-left:2px solid #89b6af;padding-left:14px}
+.briefing-buttons{display:flex;align-items:center;flex-wrap:wrap;gap:12px 22px;margin-top:26px}
+.briefing-buttons .primary{min-width:180px;justify-content:center}
+#briefing-skip{margin-left:auto}
+#journal-nav{margin-top:18px}
+#journal-nav button{margin:10px 18px 0 0}
+#case-toggle{border:1px solid #83aa9e80;padding:12px 14px;color:#b7e3d7}
+#reading:has(#journal-nav:not([hidden])) #document-sheet{padding:23px 28px}
+#reading:has(#journal-nav:not([hidden])) #document-inscription{font:15px/1.6 Georgia,serif;margin-top:14px;padding-top:14px}
 .document-panel{max-width:740px}
 #document-sheet{background:linear-gradient(115deg,#cfc1a3,#eee1bf 48%,#c4b391);color:#343b36;padding:36px 38px;box-shadow:0 12px 35px #0007;border:1px solid #d5c39e}
 #document-sheet p{white-space:pre-line;font:17px/1.9 Georgia,serif;color:#343b36}
@@ -26,6 +42,15 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;overscroll-b
 #document-inscription{margin:28px 0 0;padding-top:20px;border-top:1px solid #716e5355;font:italic 19px/1.6 Georgia,serif}
 #document-thought{font:12px/1.8 Consolas,monospace;color:#c1cebf;margin:24px 0}
 #stealth{font:10px Consolas,monospace;letter-spacing:1.6px;margin-bottom:12px}
+#senses{margin-bottom:10px;font:10px/1.5 Consolas,monospace;color:#d2d7c4;letter-spacing:.5px}
+#senses div{height:3px;margin-top:4px;background:#93a39e40}
+#senses i{display:block;height:100%;background:#e09c7d;transition:width .1s linear}
+#senses #noise-meter{background:#85c9c3}
+#case-list{margin-top:16px;display:grid;gap:7px}
+#case-list button{white-space:pre-line;text-align:left;letter-spacing:.4px;text-transform:none;padding:12px 16px;color:#b5cbc9;background:#122327;border:1px solid #73898455;font:13px/1.6 Consolas,monospace}
+#case-list button::first-line{font-weight:bold;color:#e9dbb8}
+#case-list button:hover,#case-list button[aria-pressed=true],#case-list button:focus-visible{border-color:#a6d6d2;background:#233e42}
+#case-list button:disabled{opacity:.8;cursor:default}
 #stance{font:8px Consolas,monospace;color:#8fa296;display:block;margin-top:10px}
 #map-caption{font:8px/1.5 Consolas,monospace;color:#aab7a4;margin:8px 0 0}
 #compass strong{font:11px Consolas,monospace;color:#d1dcca}

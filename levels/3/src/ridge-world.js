@@ -52,7 +52,7 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
     }
     for(let y=0;y<s;y+=32){ctx.fillStyle='#191e24';ctx.fillRect(0,y,s,2);}
   });
-  kawaraTex.wrapS=kawaraTex.wrapT=THREE.RepeatWrapping;kawaraTex.repeat.set(4,2);
+  kawaraTex.wrapS=kawaraTex.wrapT=THREE.RepeatWrapping;kawaraTex.repeat.set(1.5,2);
   const bannerTex=canvasTexture(256,(ctx,s)=>{
     ctx.canvas.height=512;
     ctx.fillStyle='#8d2022';ctx.fillRect(0,0,s,512);
@@ -95,7 +95,6 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
       ctx.fill();
     }
   });
-  const sakuraSprayTex=blossomSprayTex('#f7bfd0','#e88ca9','#fff2f6');
   const mapleSprayTex=blossomSprayTex('#b8281c','#8f1912','#e2542b');
 
   function batteredBox(topW,topD,botW,botD,h,tile=2.8){
@@ -132,7 +131,7 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
   const bannerMat=new THREE.MeshStandardMaterial({map:bannerTex,roughness:.82,side:THREE.DoubleSide});
   const shojiMat=new THREE.MeshStandardMaterial({map:shojiTex,emissive:0xffb85c,emissiveMap:shojiTex,emissiveIntensity:.85,roughness:.62});
   const lampGlow=new THREE.MeshStandardMaterial({color:0xffe4a8,emissive:0xffb14a,emissiveIntensity:1.05,roughness:.40});
-  const sakuraCardMat=new THREE.MeshStandardMaterial({map:sakuraSprayTex,side:THREE.DoubleSide,alphaTest:.34,roughness:.88});
+  const sakuraCardMat=materials.blossom;
   const mapleCardMat=new THREE.MeshStandardMaterial({map:mapleSprayTex,side:THREE.DoubleSide,alphaTest:.34,roughness:.88});
   const mossStoneTex=canvasTexture(128,(ctx,s)=>{
     ctx.fillStyle='#5c6159';ctx.fillRect(0,0,s,s);
@@ -161,11 +160,11 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
   const sprayCard=new THREE.PlaneGeometry(1,1);
   // Watertight concave Japanese flared Kawara roof unit [w=1, h=1, d=1] with upturned corner eaves (sori)
   const curvedRoofGeo=(()=>{
-    const N=6,pos=[],uv=[],p=(ix,iz)=>{
-      const nx=ix/N*2-1,nz=iz/N*2-1,r=Math.min(1,Math.max(Math.abs(nx),Math.abs(nz)));
+    const N=16,pos=[],uv=[],p=(ix,iz)=>{
+      const nx=ix/N*2-1,nz=iz/N*2-1,r=Math.max(0,(Math.abs(nx)-.375)/.625,Math.abs(nz));
       const corner=Math.max(0,Math.abs(nx)*Math.abs(nz)-.36)/.64;
       const y=Math.pow(1-r,1.52)+corner*.14*(1-Math.abs(r-.85));
-      return [nx*.5,y,nz*.5,nx*2.4,r*2.4];
+      return [nx*.5,y,nz*.5,nx*1.5,nz*1.5];
     };
     const push=(a,b,c)=>{
       for(const v of[a,b,c]){pos.push(v[0],v[1],v[2]);uv.push(v[3],v[4]);}
@@ -183,46 +182,47 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
 
   function jpWindow(p,x,y,z,w,h,yaw=0,lit=true){
     const g=frame(p,x,y,z,yaw);
-    block(g,trim,0,0,0,w+.12,h+.12,.12);
-    block(g,lit?shojiMat:dark,0,0,.04,w,h,.05);
+    block(g,trim,0,0,-.02,w+.12,h+.12,.08);
+    block(g,lit?shojiMat:dark,0,0,.048,w,h,.04);
     const bars=Math.max(2,Math.round(w*3.2));
-    for(let i=1;i<bars;i++)block(g,trim,(i/bars-.5)*w,0,.07,.045,h,.04);
+    for(let i=1;i<bars;i++)block(g,trim,(i/bars-.5)*w,0,.089,.045,h,.046);
     block(g,trim,0,-h/2-.07,.05,w+.20,.08,.18);
   }
   function sakuraBanner(p,x,y,z,w=.75,h=2.2,yaw=0){
     const g=frame(p,x,y,z,yaw);
     block(g,trim,0,h/2+.04,0,w+.16,.08,.08);
-    piece(g,new THREE.PlaneGeometry(w,h),bannerMat,0,0,0);
+    piece(g,sprayCard,bannerMat,0,0,0,w,h,1);
   }
   function jpRoof(p,x,y,z,w,d,rise,finials=false,karahafu=false){
     const g=frame(p,x,y,z);
     const eave=Math.min(3.2,Math.max(1.8,Math.min(w,d)*.24+1.3));
     const ew=w+eave,ed=d+eave;
     // White shikkui soffit frieze + exposed dark cedar rafters underneath overhanging eaves
-    block(g,ivory,0,-.06,0,w+.55,.22,d+.55);
-    for(let rx=-w/2-.2;rx<=w/2+.2;rx+=.85)for(const sz of [-1,1])block(g,cedar,rx,-.02,sz*(d/2+.42),.10,.10,.85);
-    for(let rz=-d/2-.2;rz<=d/2+.2;rz+=.85)for(const sx of [-1,1])block(g,cedar,sx*(w/2+.42),-.02,rz,.85,.10,.10);
+    block(g,ivory,0,-.22,0,w+.55,.22,d+.55);
+    for(let rx=-w/2-.2;rx<=w/2+.2;rx+=.85)for(const sz of [-1,1])block(g,cedar,rx,-.18,sz*(d/2+.42),.10,.12,.85);
+    for(let rz=-d/2-.2;rz<=d/2+.2;rz+=.85)for(const sx of [-1,1])block(g,cedar,sx*(w/2+.42),-.18,rz,.85,.12,.10);
     // Seamless curved Kawara hipped roof shell + thick lower eave fascia rim
     piece(g,curvedRoofGeo,slate,0,0,0,ew,rise,ed);
-    block(g,slate,0,.06,0,ew+.14,.12,ed+.14);
+    block(g,slate,0,-.07,0,ew+.14,.13,ed+.14);
     // Crisp triangular chidori-hafu gable dormers seated cleanly on upper roof face
     if(w>4.4){
-      piece(g,gable,ivory,0,rise*.24,0,w*.34,rise*.60,ed*.62);
-      piece(g,gable,slate,0,rise*.32,0,w*.37,rise*.60,ed*.65);
+      piece(g,gable,ivory,0,rise*.24,0,w*.34,rise*.60,ed*.66);
+      piece(g,gable,slate,0,rise*.32,0,w*.37,rise*.60,ed*.64);
     }
     if(karahafu){
       for(const side of [-1,1]){
-        piece(g,karahafuGable,ivory,0,.06,side*(ed*.28),w*.34,rise*.52,ed*.24);
-        piece(g,karahafuGable,slate,0,.13,side*(ed*.28),w*.37,rise*.52,ed*.27);
-        block(g,gold,0,rise*.39,side*(ed*.40),.18,.18,.08);
+        piece(g,karahafuGable,ivory,0,.06,side*(ed*.28),w*.34,rise*.52,ed*.27);
+        piece(g,karahafuGable,slate,0,.13,side*(ed*.28),w*.37,rise*.52,ed*.255);
+        block(g,gold,0,rise*.39,side*(ed*.415),.18,.18,.08);
       }
     }
     block(g,iron,0,rise+.06,0,Math.max(1.4,w*.48),.22,.28);
     if(finials){
       for(const s of [-1,1]){
-        const fin=block(g,gold,s*Math.max(.72,w*.24),rise+.44,0,.20,.68,.30);
+        const tip=s*Math.max(.7,w*.24);
+        const fin=block(g,gold,tip,rise+.4,0,.20,.68,.30);
         fin.rotation.z=-s*.24;
-        block(g,gold,s*Math.max(.82,w*.27),rise+.76,0,.30,.24,.18);
+        block(g,gold,tip+s*.10,rise+.74,0,.30,.24,.18);
       }
     }
   }
@@ -298,8 +298,8 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
     }
   }
   // Ōtemon South Gatehouse span over entrance road
-  block(castle,trim,0,6.8,24,13.6,2.2,4.6);
-  block(castle,ivory,0,6.8,24,13.0,1.9,4.2);
+  for(const y of [5.8,7.8])block(castle,trim,0,y,24,13.6,.2,4.6);
+  block(castle,ivory,0,6.8,24,13.0,1.82,4.2);
   jpRoof(castle,0,7.9,24,14.2,5.6,3.4,true,true);
   for(const sx of [-4.2,0,4.2])jpWindow(castle,sx,6.8,26.15,1.2,1.05,0,true);
   for(const sx of [-2.4,2.4]){
@@ -331,7 +331,7 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
     const tiers=h>22?3:2;
     for(let tier=0;tier<tiers;tier++){
       const tw=baseW*(1-tier*.18),th=(h-baseH)/tiers;
-      block(g,ivory,0,cy+th/2,0,tw,th,tw);
+      block(g,ivory,0,cy+th/2-.35,0,tw,th+.7,tw);
       for(const py of [cy+.1,cy+th-.08])block(g,trim,0,py,0,tw+.12,.14,tw+.12);
       for(const sx of [-tw/2,tw/2])for(const sz of [-tw/2,tw/2])block(g,trim,sx,cy+th/2,sz,.16,th,.16);
       for(let side=0;side<4;side++){
@@ -371,7 +371,7 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
     [1,13.0,16.8,8.8,5.2,2.5,false],
     [2,18.6,11.4,7.0,5.0,3.4,true],
   ]){
-    block(castle,ivory,-3,ty+th/2,-11.5,tw,th,td);
+    block(castle,ivory,-3,ty+th/2-.5,-11.5,tw,th+1,td);
     for(const py of [ty+.12,ty+th-.1])block(castle,trim,-3,py,-11.5,tw+.14,.16,td+.14);
     for(const sx of [-tw/2,tw/2])for(const sz of [-td/2,td/2])block(castle,trim,-3+sx,ty+th/2,-11.5+sz,.18,th,.18);
     for(let i=-3;i<=3;i++){
@@ -434,7 +434,7 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
   }
 
   // 4. Courtyard Flagstone Walkways + Cascading Rock Waterfall + Bamboo Tsukubai + Arched Red Bridge + Koi & Lotus Pond (copilot-image-1de2a0.png)
-  block(castle,materials.paving,-1,.055,8,44,.11,28);
+  piece(castle,uvBox(39.5,.11,27.5,3.8),materials.paving,1.25,.055,8.25);
   const flowMap=canvasTexture(256,(ctx,s)=>{
     ctx.fillStyle='#779eaa';ctx.fillRect(0,0,s,s);
     for(let i=0;i<1150;i++){
@@ -451,20 +451,24 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
     const px=ridge.pond.x-ridge.x,pz=ridge.pond.z-ridge.z;
     const vermMat=new THREE.MeshStandardMaterial({color:0xc92a22,roughness:.58});
     const pondFloor=new THREE.MeshStandardMaterial({color:0x0b252a,roughness:.92});
-    const pondWater=new THREE.MeshStandardMaterial({map:pondFlowMap,emissiveMap:pondFlowMap,emissive:0x1b626c,emissiveIntensity:.34,
-      color:0x2b7e86,roughness:.12,metalness:.36,transparent:true,opacity:.78});
+    const pondWater=new THREE.MeshStandardMaterial({map:pondFlowMap,bumpMap:pondFlowMap,bumpScale:.035,emissiveMap:pondFlowMap,emissive:0x1b626c,emissiveIntensity:.24,
+      color:0x589485,roughness:.24,metalness:.14,transparent:true,opacity:.64});
     const fallMat=new THREE.MeshStandardMaterial({map:fallFlowMap,emissiveMap:fallFlowMap,emissive:0xdbf8ff,emissiveIntensity:.72,
       color:0xeafaff,roughness:.16,transparent:true,opacity:.94,side:THREE.DoubleSide});
     // Sunken pebble/slate pond basin + translucent rippling koi water flowing North->South toward outflow drain
-    block(castle,pondFloor,px,.04,pz,5.8,.08,13.2);
+    block(castle,pondFloor,px,.08,pz,5.8,.09,13.2);
     const waterPlane=piece(castle,new THREE.PlaneGeometry(5.6,12.8),pondWater,px,.24,pz);
     waterPlane.rotation.x=-pi/2;
     // Natural irregular mossy granite boulders around pond edges (excluding E-W arched bridge span at pz)
     for(let iz=-6.2;iz<=6.2;iz+=1.15){
-      if(Math.abs(iz)<1.6)continue;
+      if(Math.abs(iz)<2.16)continue;
       for(const sx of [-1,1]){
         const rx=px+sx*2.95+Math.sin(iz*2.1)*.20,rz=pz+iz;
         piece(castle,rockBlob,Math.abs(Math.round(iz*2))%3===0?mossMat:stone,rx,.24,rz,.68,.32,.74).rotation.set(iz*.3,iz*.8,.2);
+        const h=.62+.18*Math.sin(iz*3+sx);
+        for(let k=0;k<3;k++){
+          piece(castle,sprayCard,k===0&&iz>0?materials.flowers:materials.shrub,rx+sx*.31,.38+h*.32,rz,1.3,h).rotation.y=iz+k*pi/3;
+        }
         if(Math.abs(iz)>2.8&&Math.abs(Math.round(iz*2))%4===0){
           piece(castle,rockBlob,mossMat,rx+sx*.40,.34,rz+.25,.56,.28,.56).rotation.y=iz;
         }
@@ -502,8 +506,9 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
       sheet.rotation.set(rotX,.28,0);
     }
     // Foaming waterfall plunge pool splash ring nestled flush on pond water
-    const splashMat=new THREE.MeshBasicMaterial({color:0xecfcff,transparent:true,opacity:.72});
-    piece(castle,new THREE.RingGeometry(.30,1.35,18),splashMat,wfX+.80,.255,wfZ+1.22).rotation.x=-pi/2;
+    for(let i=-2;i<=2;i++){
+      piece(castle,sprayCard,materials.foam,wfX+.52+i*.37,.265,wfZ+1.16+.13*Math.cos(i*2),1.16,1.43).rotation.x=-pi/2;
+    }
     // Foreground Bamboo Tsukubai Water Spout & Carved Mossy Basin (left-foreground detail from copilot-image-1de2a0.png)
     const bx=px+2.4,bz=pz+6.4;
     piece(castle,rockBlob,mossMat,bx,.08,bz,1.15,.16,1.08);
@@ -600,8 +605,13 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
   // 5. Castle Rooftop Deck (copilot-image-c4a596.png) + Open Summit Watch Pavilion
   {
     const rd=ridge.rooftopDeck,rx=rd.x-ridge.x,ry=rd.y-ridge.level,rz=rd.z-ridge.z;
-    block(castle,cedar,rx,ry-.14,rz,rd.w,.28,rd.d);
-    for(const sx of [-13,-6,1,8,15,22])drum(castle,trim,sx,ry/2,rz,.34,ry);
+    const stair=ridge.rooftopStair,opening=stair.b.x-ridge.x,edge=stair.b.z-ridge.z;
+    const floor=(left,right,back,front)=>piece(castle,uvBox(right-left,.28,front-back,3.2),wood,
+      (left+right)/2,ry-.14,(back+front)/2);
+    floor(rx-rd.w/2,rx+rd.w/2,rz-rd.d/2,edge);
+    floor(rx-rd.w/2,opening-stair.width/2,edge,rz+rd.d/2);
+    floor(opening+stair.width/2,rx+rd.w/2,edge,rz+rd.d/2);
+    for(const sx of [-13,-6,1,8,15,22])drum(castle,trim,sx,(ry-.18)/2,rz,.34,ry-.18);
     // Solid stone buttress columns supporting gallery overhang cleanly down to ground level
     for(const [bx,bz] of [[18.5,-5.5],[18.5,-12],[18.5,-20.5]])drum(castle,trim,bx,2.6,bz,.34,5.2);
     // Castle Rooftop Watch Pavilion (open front/sides at y = level+11.2, centered u=-1)
@@ -667,9 +677,9 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
     const sg=frame(masonry,stair.a.x,stair.a.y,stair.a.z,Math.atan2(stair.b.x-stair.a.x,stair.b.z-stair.a.z));
     const run=distance(stair.a,stair.b),rise=stair.b.y-stair.a.y,base=stair.a.y-ridge.level;
     for(let i=0;i<stair.steps;i++){
-      const top=rise*(i+1)/stair.steps,h=isUpper?.48:top+base+.08,d=run/stair.steps+.02;
-      piece(sg,box,isUpper?cedar:stone,0,isUpper?top-.24:(top-base)/2-.06,(i+.5)*run/stair.steps,stair.width,h,d);
-      piece(sg,box,cedar,0,top-.02,(i+.5)*run/stair.steps,stair.width+.06,.08,d+.02);
+      const top=rise*(i+1)/stair.steps,h=isUpper?.48:top+base+.08,d=run/stair.steps;
+      piece(sg,box,isUpper?trim:stone,0,isUpper?top-.24:(top-base)/2-.06,(i+.5)*d,stair.width,h,d);
+      piece(sg,box,cedar,0,top-.02,(i+.5)*d,stair.width+.06,.08,d+.02);
       if(isCarpet)piece(sg,box,flag,0,top+.03,(i+.5)*run/stair.steps,stair.width*.56,.05,d+.02);
     }
     for(const side of [-1,1]){
@@ -692,8 +702,9 @@ export function buildRidge(scene,materials,plaster,warmWindows,trees,ribbon){
     if(isUpper)gradeBlock(sg,trim,0,-.18,0,rise,stair.width*.65,.48,run);
   }
   for(const g of [ridge.gallery,ridge.upperLanding]){
-    block(masonry,stone,g.x,(g.y+ridge.level)/2,g.z,g.w,g.y-ridge.level,g.d);
-    block(masonry,cedar,g.x,g.y-.07,g.z,g.w+.1,.14,g.d+.1);
+    const h=g.y-ridge.level-.15;
+    piece(masonry,uvBox(g.w,h,g.d),stone,g.x,ridge.level+h/2,g.z);
+    piece(masonry,uvBox(g.w,.16,g.d),wood,g.x,g.y-.08,g.z);
   }
   batch(masonry);
   function sign(p,title,sub,yaw=0){

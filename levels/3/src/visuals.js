@@ -28,6 +28,20 @@ export function glowTexture() {
     ctx.fillStyle = glow; ctx.fillRect(0, 0, 256, 256);
   });
 }
+export function foamMaterial(random) {
+  const map = canvasTexture(256, (ctx, s) => {
+    const mist = ctx.createRadialGradient(128, 128, 4, 128, 128, 126);
+    mist.addColorStop(0, '#e6ffffbb'); mist.addColorStop(.5, '#c0f2f785'); mist.addColorStop(1, '#abe8f000');
+    ctx.fillStyle = mist; ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 1000; i++) {
+      const a = random() * Math.PI * 2, r = random() * 119;
+      ctx.fillStyle = `rgba(245,255,255,${1 - r / 120})`;
+      ctx.beginPath(); ctx.arc(128 + r * Math.sin(a), 128 + r * Math.cos(a), 1 + random() * 4, 0, Math.PI * 2); ctx.fill();
+    }
+  });
+  return new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false,
+    roughness: .38, side: THREE.DoubleSide, emissive: 0x526b74, emissiveIntensity: .34 });
+}
 export function isolateFace(image) {
   const canvas = document.createElement('canvas'); canvas.width = 768; canvas.height = 1152;
   const ctx = canvas.getContext('2d');
@@ -91,6 +105,32 @@ export function mesh(parent, geometry, material, x, y, z, sx = 1, sy = 1, sz = 1
   const object = new THREE.Mesh(geometry, material);
   object.position.set(x, y, z); object.scale.set(sx, sy, sz);
   object.castShadow = true; object.receiveShadow = true; parent.add(object); return object;
+}
+// Split indices only, preserving continuous normals and UVs across tile boundaries.
+export function surfaceTiles(parent, source, material, name, span = 200) {
+  const tiles = new Map(), pos = source.attributes.position, index = source.index.array;
+  const point = new THREE.Vector3();
+  for (let i = 0; i < index.length; i += 3) {
+    const key = `${Math.floor(pos.getX(index[i]) / span)},${Math.floor(pos.getZ(index[i]) / span)}`;
+    if (!tiles.has(key)) tiles.set(key, { indices: [], bounds: new THREE.Box3() });
+    const { indices, bounds } = tiles.get(key);
+    for (let j = i; j < i + 3; j++) {
+      indices.push(index[j]);
+      bounds.expandByPoint(point.fromBufferAttribute(pos, index[j]));
+    }
+  }
+  for (const { indices, bounds } of tiles.values()) {
+    const geometry = new THREE.BufferGeometry();
+    for (const [key, attr] of Object.entries(source.attributes)) geometry.setAttribute(key, attr);
+    geometry.setIndex(indices);
+    // Automatic bounds would include every vertex in the shared position buffer.
+    geometry.boundingBox = bounds;
+    geometry.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere());
+    const tile = new THREE.Mesh(geometry, material);
+    tile.name = name;
+    tile.receiveShadow = true;
+    parent.add(tile);
+  }
 }
 export function instances(parent, geometry, material, transforms, shadow = true) {
   if (!transforms.length) return null;

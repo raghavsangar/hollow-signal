@@ -16,6 +16,14 @@ async function boot(page) {
   await expect(page.locator('#start')).toBeEnabled({timeout:90000});
   await page.waitForFunction(()=>window.__hollow?.frames>2);
 }
+async function startStory(page) {
+  await page.locator('#start').click();
+  await page.waitForFunction(()=>!!document.pointerLockElement);
+  await page.keyboard.press('Escape');
+  await page.locator('#mode-switch').click();
+  await page.locator('#briefing-skip').click();
+  await page.waitForFunction(()=>!!document.pointerLockElement&&!window.__hollow.game.life);
+}
 async function shot(page,name) {
   await frames(page,5);await page.screenshot({path:`test-results/town-${name}.png`});
 }
@@ -28,7 +36,7 @@ test('Lantern Quay, the alpine castle and the lakeshore chapel render in the pla
   test.setTimeout(300000);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
-  await boot(page);await page.locator('#start').click();
+  await boot(page);await startStory(page);
   for(const place of ['lantern-quay','crown-bridge','lake-gallery','chapel']){
     await page.evaluate(async place=>{
       const c=await import('/levels/3/src/core.js'),{game:g}=window.__hollow,r=c.RIDGE_CASTLE,m=c.LANTERN_MARKET;
@@ -464,6 +472,61 @@ test('quay junction has continuous asphalt and shoulders without overlapping roa
   expect(errors).toEqual([]);
 });
 
+test('the journal pauses on the story first, pins a case and keeps the castle puzzle on reload',async({page})=>{
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+  await boot(page);await startStory(page);
+  await expect(page.locator('#inventory')).toContainText('J: JOURNAL');
+  await page.keyboard.press('KeyJ');
+  await expect(page.locator('#document-inscription')).toContainText('Next:');
+  await expect(page.locator('#case-list')).toBeHidden();
+  const elapsed=await page.evaluate(()=>window.__hollow.game.elapsed);
+  await page.locator('#briefing-replay').click();
+  await expect(page.locator('#briefing-title')).toContainText('first night');
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(()=>window.__hollow.game.elapsed)).toBe(elapsed);
+  await page.keyboard.press('KeyJ');await page.waitForFunction(()=>!!document.pointerLockElement);
+  await page.keyboard.press('KeyJ');await page.locator('#case-toggle').click();
+  const entries=page.locator('#case-list button'),windows=entries.filter({hasText:'Five Windows'});
+  await expect(entries).toHaveCount(4);
+  expect(await page.evaluate(()=>window.__hollow.paused)).toBe(true);
+  await windows.click();
+  await expect(page.locator('#side-objective')).toContainText('Five Windows');
+  await page.waitForFunction(()=>!!document.pointerLockElement);
+  for(const i of [0,2,4]){
+    await page.evaluate(async i=>{
+      const {lamps}=await import('/levels/3/src/night.js');
+      Object.assign(window.__hollow.game.player,lamps[i]);
+    },i);
+    await expect(page.locator('#interaction')).toContainText(`Switch lamp ${i+1}`);
+    await page.keyboard.press('KeyE');
+  }
+  await expect(page.locator('#side-objective')).toBeHidden();
+  expect(await page.evaluate(()=>window.__hollow.view.renderer.getContext().getError())).toBe(0);
+  await page.reload();await expect(page.locator('#start')).toBeEnabled({timeout:90000});
+  await page.locator('#continue').click();await page.waitForFunction(()=>!!document.pointerLockElement);
+  await expect(page.locator('#briefing')).toBeHidden();
+  await page.keyboard.press('KeyJ');await page.locator('#case-toggle').click();
+  await expect(windows).toBeDisabled();
+  await expect(windows).toContainText('radio now carries farther');
+  await entries.filter({hasText:'The Last Courier'}).click();
+  await page.waitForFunction(()=>!!document.pointerLockElement);
+  await page.evaluate(async()=>{
+    const {carPoint}=await import('/levels/3/src/core.js'),g=window.__hollow.game;
+    const car=g.cars.find(car=>car.id==='kiri-car');
+    Object.assign(car,{x:720,z:152});Object.assign(g.player,carPoint(car,-1.85,0));
+  });
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('#interaction')).toContainText('Race the Last Courier');
+  await page.keyboard.press('KeyE');await advance(page,3.2);
+  await expect(page.locator('#side-objective')).toContainText('Shopping street');
+  expect(await page.evaluate(()=>window.__hollow.view.scene.getObjectByName('last-courier').visible)).toBe(true);
+  await page.keyboard.press('KeyE');await frames(page);
+  expect(await page.evaluate(()=>window.__hollow.game.night.race)).toBeNull();
+  expect(errors).toEqual([]);
+});
+
 test('playable blackout, binocular reveal, thirty-second hiding, key and power restoration',async({page})=>{
   test.setTimeout(420000);
   const errors=[];
@@ -471,16 +534,17 @@ test('playable blackout, binocular reveal, thirty-second hiding, key and power r
   page.on('console',message=>{if(message.type()==='error')errors.push(message.text());});
   page.on('response',response=>{if(response.status()>=400)errors.push(`${response.status()} ${response.url()}`);});
   await boot(page);await shot(page,'title');
-  await page.locator('#start').click();await page.waitForFunction(()=>!!document.pointerLockElement);
+  await startStory(page);
   await frames(page);
-  await expect(page.locator('#objective-text')).toHaveText('Lights across the water.');
+  await expect(page.locator('#objective-text')).toHaveText('The South Ridge');
+  await expect(page.locator('#objective-detail')).toContainText('Lights across the water.');
   expect(await page.evaluate(()=>window.__hollow.game.power)).toBe(true);
   expect(await page.evaluate(()=>window.__hollow.view.streetLights.some(light=>light.intensity>0))).toBe(true);
   expect(await page.evaluate(()=>window.__hollow.view.fireGroup.visible)).toBe(false);
   await shot(page,'illuminated-marine-drive');
   await page.keyboard.press('KeyB');await expect(page.locator('#binocular-view')).toBeHidden();
   await advance(page,7);
-  await expect(page.locator('#objective-text')).toHaveText('The shore goes dark.');
+  await expect(page.locator('#objective-text')).toHaveText('Blackout');
   await expect(page.locator('#map')).toHaveAttribute('aria-label',/SOUTH QUAY WATCHTOWER/);
   expect(await page.evaluate(()=>window.__hollow.view.streetLights.every(light=>light.intensity===0))).toBe(true);
   expect(await page.evaluate(()=>window.__hollow.view.fireGroup.visible)).toBe(true);
@@ -525,7 +589,8 @@ test('playable blackout, binocular reveal, thirty-second hiding, key and power r
     }
     g.events=g.events.filter(e=>e.type!=='step');
   });await frames(page);
-  await expect(page.locator('#objective-text')).toHaveText("The keeper's field glasses.");
+  await expect(page.locator('#objective-text')).toHaveText('Forest fire');
+  await expect(page.locator('#objective-detail')).toContainText('Collect the binoculars');
   await expect(page.locator('#map')).toHaveAttribute('aria-label',/BINOCULARS/);
   await page.evaluate(async()=>{
     const c=await import('/levels/3/src/core.js'),{game:g,world}=window.__hollow;
@@ -545,7 +610,7 @@ test('playable blackout, binocular reveal, thirty-second hiding, key and power r
   await page.keyboard.press('KeyE');await frames(page);
   expect(await page.evaluate(()=>window.__hollow.game.hasBinoculars)).toBe(true);
   expect(await page.evaluate(()=>window.__hollow.view.scene.getObjectByName('watch-room-binoculars').visible)).toBe(false);
-  await expect(page.locator('#objective-text')).toHaveText('A figure on the ridge.');
+  await expect(page.locator('#objective-text')).toHaveText('Inspect the smoke.');
   await page.evaluate(async()=>{
     const c=await import('/levels/3/src/core.js'),{game:g,world}=window.__hollow;
     for(const p of [{x:c.LIGHTHOUSE.x,z:c.BINOCULAR_PICKUP.z},{x:c.LIGHTHOUSE.x,z:c.LIGHTHOUSE.z-7},c.LOOKOUT]){
@@ -630,14 +695,18 @@ test('playable blackout, binocular reveal, thirty-second hiding, key and power r
   const remaining=await page.evaluate(()=>window.__hollow.game.searchRemaining);
   await advance(page,remaining+.1);
   await expect(page.locator('#objective-text')).toHaveText('Beyond the far shore.');
+  await expect(page.locator('#map')).toHaveAttribute('aria-label',/FOREST CLEARING/);
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('hollow-signal-level-3-save-v1')).checkpoint)).toBe('forest');
   await page.keyboard.press('KeyE');
+  await expect(page.locator('#senses')).toBeVisible();
   await page.evaluate(()=>{
     const {game,world}=window.__hollow,h=world.hides.find(h=>h.type==='wardrobe'&&h.towerY==null);
     Object.assign(game.player,h.entry,{yaw:Math.PI/2,pitch:0,towerY:null});game.place='town';game.grace=20;
   });await frames(page);await page.keyboard.press('KeyE');await shot(page,'wardrobe');
   expect(await page.evaluate(()=>window.__hollow.game.hiding.type)).toBe('wardrobe');
   await page.keyboard.press('KeyE');
+  await page.keyboard.press('KeyQ');
+  await expect(page.locator('#senses-label')).toContainText('RINGS IN');
   await page.evaluate(async()=>{
     const c=await import('/levels/3/src/core.js'),g=window.__hollow.game;
     Object.assign(g.player,{x:c.GRID_GATE.x,z:c.GRID_GATE.z+2,yaw:0,pitch:0});g.grace=100;
@@ -808,7 +877,8 @@ test('flare rescue, visible friend, workshop clues and moonlit shrine continue t
     g.place='lookout';g.climb=1;g.grace=60;
   });await shot(page,'long-letter-on-desk');await page.keyboard.press('KeyE');
   await expect(page.locator('#reading')).toBeVisible();
-  await expect(page.locator('#document-body')).toContainText("Dear friend, the Geisha is back and she wants revenge.");
+  await expect(page.locator('#document-body')).toContainText('forty-one tickets');
+  await expect(page.locator('#document-hidden')).toBeHidden();
   await expect(page.locator('#document-thought')).toContainText('unusually long sheet');
   expect(await page.evaluate(()=>window.__hollow.paused)).toBe(true);
   await shot(page,'friends-letter');await page.locator('#close-reading').click();
@@ -862,7 +932,7 @@ test('flare rescue, visible friend, workshop clues and moonlit shrine continue t
   await page.evaluate(async()=>{
     const c=await import('/levels/3/src/core.js');Object.assign(window.__hollow.game.player,c.SHRINE_SCROLL,{yaw:Math.PI/2,pitch:.05});
   });await frames(page);await page.keyboard.press('KeyE');
-  await expect(page.locator('#document-body')).toContainText('These entities hate the light');
+  await expect(page.locator('#document-body')).toContainText('Then whose light is that?');
   await expect(page.locator('#document-inscription')).toBeHidden();
   await page.locator('#close-reading').click();await page.waitForFunction(()=>!window.__hollow.paused);
   await page.evaluate(async()=>{
@@ -884,6 +954,7 @@ test('flare rescue, visible friend, workshop clues and moonlit shrine continue t
   expect(await page.evaluate(()=>window.__hollow.view.scene.getObjectByName('letter-in-moon-reflection').visible)).toBe(true);
   await advance(page,2.1);
   await expect(page.locator('#document-hidden')).toContainText('17 WILLOW LANE');
+  await expect(page.locator('#document-hidden')).toContainText('two short flashes');
   await expect(page.locator('#map')).toHaveAttribute('aria-label',/17 WILLOW LANE/);
   await page.locator('#close-reading').click();await page.waitForFunction(()=>!window.__hollow.paused);
   expect(await page.evaluate(()=>window.__hollow.game.phase)).toBe('playing');
@@ -941,7 +1012,7 @@ test('the moonstone finale runs from priest and workshop to a manual cage, front
   });await shot(page,'priest-house-offerings');await page.keyboard.press('KeyE');await frames(page);
   expect(await page.evaluate(()=>window.__hollow.view.storyWorld.finale.water.visible)).toBe(false);
   await page.keyboard.press('KeyE');await expect(page.locator('#reading')).toBeVisible();
-  await expect(page.locator('#document-body')).toHaveText('The moonstone can be found by anyone who shows the lunar light to the city gargoyles');
+  await expect(page.locator('#document-body')).toHaveText('When the lunar light meets the gaze of stone gargoyles, the moonstone will appear');
   await page.locator('#close-reading').click();await page.waitForFunction(()=>!window.__hollow.paused);
   for(let i=0;i<3;i++){
     await page.evaluate(async i=>{
@@ -956,7 +1027,7 @@ test('the moonstone finale runs from priest and workshop to a manual cage, front
     const c=await import('/levels/3/src/core.js');Object.assign(window.__hollow.game.player,
       {x:c.MOONSTONE_POINT.x+1.6,z:c.MOONSTONE_POINT.z,yaw:Math.PI/2,pitch:-.35});
   });await shot(page,'waterfront-moonstone');await page.keyboard.press('KeyE');await frames(page);
-  await expect(page.locator('#objective-text')).toHaveText('Trap the ghost near the fireplace.');
+  await expect(page.locator('#objective-text')).toHaveText('The clearing');
   await page.evaluate(async()=>{
     const c=await import('/levels/3/src/core.js'),g=window.__hollow.game;
     Object.assign(g.player,c.CAGE_ROPE,{yaw:Math.atan2(c.CAGE_ROPE.x-c.CAGE.x,c.CAGE_ROPE.z-c.CAGE.z),pitch:.2});
@@ -1029,7 +1100,7 @@ test('the moonstone finale runs from priest and workshop to a manual cage, front
   expect(await page.evaluate(()=>window.__hollow.game.operatingLens)).toBe(true);
   const bearing=await page.evaluate(()=>window.__hollow.game.lensYaw);
   await page.keyboard.down('KeyD');await frames(page,6);await page.keyboard.up('KeyD');
-  expect(await page.evaluate(()=>window.__hollow.game.lensYaw)).toBeGreaterThan(bearing);
+  expect(await page.evaluate(()=>window.__hollow.game.lensYaw)).toBeLessThan(bearing);
   await page.evaluate(async()=>{
     const c=await import('/levels/3/src/core.js'),g=window.__hollow.game,a=c.lensAim(g);g.lensYaw=a.yaw;g.lensPitch=a.pitch;
   });await advance(page,3);
@@ -1057,6 +1128,8 @@ test('the moonstone finale runs from priest and workshop to a manual cage, front
     g.player.pitch=Math.atan2(c.walkHeightAt(p.x,p.z)+65-c.playerEye(g),c.distance(g.player,p));
   });
   const previousBursts=await page.evaluate(()=>window.__hollow.audio.fireworkBurstCount);
+  await expect(page.locator('#subtitle')).toContainText('still asking');
+  await page.waitForFunction(()=>window.__hollow.view.scene.getObjectByName('unanswered-signal').visible);
   await advance(page,6);await shot(page,'shore-celebration');
   await page.waitForFunction(before=>window.__hollow.audio.fireworkBurstCount>before,previousBursts,{timeout:15000});
   expect(await page.evaluate(async()=>{
@@ -1077,7 +1150,51 @@ test('the moonstone finale runs from priest and workshop to a manual cage, front
     const {game:g,world}=window.__hollow;Object.assign(g.player,world.hides.find(h=>h.id==='watch-room-bed').entry);
   });await frames(page);await page.keyboard.press('KeyE');await frames(page);
   expect(await page.evaluate(()=>window.__hollow.game.phase)).toBe('won');
+  await expect(page.locator('#ending-title')).toHaveText('The light stays on.');
   expect(errors).toEqual([]);
+});
+
+test('the lighthouse can answer the amber lamp and guide Mio home without an investigation',async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('hollow-signal-level-3-save-v1',
+    JSON.stringify({version:3,checkpoint:'lantern',story:{moonstonePlaced:true}})));
+  await boot(page);await page.locator('#continue').click();
+  await page.waitForFunction(()=>!!document.pointerLockElement);
+  await page.evaluate(async()=>{
+    const c=await import('/levels/3/src/core.js'),g=window.__hollow.game;
+    Object.assign(g.player,{x:c.LANTERN_WHEEL.x,z:c.LANTERN_WHEEL.z+1});
+    const aim=c.lensAim(g,c.tenderPosition(0));g.lensYaw=aim.yaw;g.lensPitch=aim.pitch;
+  });
+  await page.keyboard.press('KeyE');await frames(page);
+  await expect(page.locator('#lens-status')).toContainText('F: FLASH');
+  const location=await page.evaluate(()=>{
+    const {scene,camera}=window.__hollow.view,boat=scene.getObjectByName('mio-tender');
+    const p=boat.position.clone();p.y=4;p.project(camera);
+    return boat.visible&&Math.hypot(p.x,p.y)<.01&&p.z<1;
+  });
+  expect(location).toBe(true);
+  await page.keyboard.press('KeyF');await advance(page,.6);await page.keyboard.press('KeyF');
+  await expect(page.locator('#objective-text')).toHaveText('The long light');
+  await page.evaluate(async()=>{
+    const c=await import('/levels/3/src/core.js'),{game:g,world}=window.__hollow;
+    for(let i=0;i<400&&!g.banished;i++){
+      const {yaw,pitch}=c.tenderBearing(g);
+      c.updateGame(g,{left:yaw>0,right:yaw<0,forward:pitch>0,backward:pitch<0},.05,world);
+    }
+  });
+  await expect(page.locator('#objective-text')).toHaveText('Forty-one ashore.');
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('hollow-signal-level-3-save-v1')).story.broughtHome)).toBe(true);
+  await page.keyboard.press('KeyE');
+  await page.evaluate(async()=>{
+    const c=await import('/levels/3/src/core.js'),{game:g,world}=window.__hollow;
+    Object.assign(g.player,{x:c.KEEPER.x,z:c.KEEPER.z,towerY:40});g.place='lookout';
+    c.updateGame(g,{},.05,world);
+    Object.assign(g.player,{x:c.LIGHTHOUSE.x,z:c.LIGHTHOUSE.z-11});c.updateGame(g,{},.05,world);
+    Object.assign(g.player,world.hides.find(h=>h.id==='watch-room-bed').entry);
+  });
+  await expect(page.locator('#subtitle')).toContainText('Forty-one');
+  expect(await page.evaluate(()=>window.__hollow.view.scene.getObjectByName('unanswered-signal').visible)).toBe(false);
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('#ending-title')).toHaveText('Forty-one ashore.');
 });
 
 test('controller LT deploys the two saved flares from the high gallery without stealing RT optics',async({page})=>{
@@ -1093,6 +1210,7 @@ test('controller LT deploys the two saved flares from the high gallery without s
   });
   await boot(page);await page.locator('#continue').click();await page.waitForFunction(()=>!!window.__hollow.game);
   await page.keyboard.press('Escape');await expect(page.locator('#pause')).toBeVisible();await frames(page);
+  await pressPad(page,13);await expect(page.locator('#mode-switch')).toBeFocused();
   await pressPad(page,13);await expect(page.locator('#read-note')).toBeFocused();
   await pressPad(page,0);await expect(page.locator('#reading')).toBeVisible();
   expect(await page.locator('#reading .modal-panel').evaluate(panel=>panel.scrollTop)).toBe(0);
@@ -1161,6 +1279,9 @@ test('controller optics and hiding work, pause freezes the mission and checkpoin
   await expect(page.locator('#hud')).toBeVisible();
   expect(await page.evaluate(()=>document.pointerLockElement)).toBeNull();
   expect(await page.evaluate(()=>window.__hollow.game.stage)).toBe('grid');
+  await pressPad(page,15);await expect(page.locator('#reading-label')).toContainText('STORY JOURNAL');
+  await expect(page.locator('#journal-help')).toContainText('D-pad left');
+  await pressPad(page,1);await expect(page.locator('#reading')).toBeHidden();
   await pressPad(page,7);await expect(page.locator('#binocular-view')).toBeVisible();
   await pressPad(page,12);await expect(page.locator('#zoom-readout')).toHaveText('5x');
   await page.evaluate(()=>window.testPad.axes[1]=-.8);await frames(page,8);
@@ -1185,6 +1306,7 @@ test('controller optics and hiding work, pause freezes the mission and checkpoin
   expect(await page.evaluate(()=>({time:window.__hollow.game.elapsed,ghost:window.__hollow.game.enemy.x,
     smoke:window.__hollow.view.ghostSmoke.children[0].position.toArray()}))).toEqual(state);
   expect(await page.evaluate(()=>window.__hollow.audio.voices.size)).toBe(0);
+  await pressPad(page,13);await expect(page.locator('#mode-switch')).toBeFocused();
   await pressPad(page,13);await pressPad(page,0);
   await expect(page.locator('#settings')).toBeVisible();await expect(page.locator('#volume')).toHaveValue('65');
   await pressPad(page,1);await expect(page.locator('#pause')).toBeVisible();
@@ -1199,6 +1321,32 @@ test('controller optics and hiding work, pause freezes the mission and checkpoin
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('hollow-signal-level-1-save-v1')).found)).toEqual([0,3]);
   await page.locator('#pause-choose-level').click();await expect(page.locator('#level-3')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('the nearby survey follows the player and M switches to the full map',async({page})=>{
+  await boot(page);await page.locator('#start').click();
+  async function readMap(dx){
+    await page.evaluate(dx=>{
+      const {game:g}=window.__hollow;
+      Object.assign(g.player,{x:g.cars[0].x+dx,z:g.cars[0].z,yaw:0});
+    },dx);
+    await frames(page,5);
+    return page.evaluate(()=>{
+      const ctx=document.querySelector('#map').getContext('2d');
+      const pixel=(x,y)=>[...ctx.getImageData(x,y,1,1).data].slice(0,3);
+      const row=ctx.getImageData(0,210,420,1).data;
+      const carX=Array.from({length:420},(_,x)=>x).find(x=>row[4*x]===141&&row[4*x+1]===195&&row[4*x+2]===210);
+      return {center:pixel(210,210),carX};
+    });
+  }
+  const a=await readMap(10),b=await readMap(30);
+  expect(a.center).toEqual([227,237,204]);expect(b.center).toEqual(a.center);
+  expect(a.carX-b.carX).toBeGreaterThan(25);
+  await page.keyboard.press('KeyM');
+  await expect(page.locator('#map-panel')).toHaveClass(/expanded/);
+  expect((await readMap(30)).center).not.toEqual(a.center);
+  await page.keyboard.press('KeyM');
+  expect(await readMap(30)).toEqual(b);
 });
 
 test('cars drive with keyboard and controller, switch 1P/3P, keep optics usable and freeze on pause',async({page})=>{
@@ -1216,8 +1364,8 @@ test('cars drive with keyboard and controller, switch 1P/3P, keep optics usable 
     g.hasBinoculars=true;
     Object.assign(g.player,c.carPoint(g.cars[0],-1.85,0));
   });await frames(page);
-  await expect(page.locator('#interaction')).toContainText('Drive');
-  await page.keyboard.press('KeyE');
+  await expect(page.locator('#interaction')).toContainText('Drive Fiat Punto');
+  await page.keyboard.press('KeyE');await frames(page);
   await expect(page.locator('#stance')).toContainText('1P');
   expect(await page.evaluate(()=>window.__hollow.view.headlights.visible)).toBe(true);
   await shot(page,'car-first-person');
@@ -1239,15 +1387,27 @@ test('cars drive with keyboard and controller, switch 1P/3P, keep optics usable 
   await pressPad(page,12);await pressPad(page,12);
   await expect(page.locator('#zoom-readout')).toHaveText('20x');
   await shot(page,'binoculars-20x');
+  const distant=await page.evaluate(()=>{
+    const {view,game}=window.__hollow;
+    view.camera.position.set(710,70,152);
+    view.camera.lookAt(-464,145,-448);
+    view.animate(game.elapsed,game);
+    return {castle:view.scene.getObjectByName('highmere-castle-precinct').visible,lake:view.lake.visible,
+      error:view.renderer.getContext().getError()};
+  });
+  expect(distant).toEqual({castle:true,lake:true,error:0});
   await page.keyboard.press('KeyB');await frames(page);
   await page.keyboard.down('KeyW');
-  await page.waitForFunction(()=>window.__hollow.game.cars[0].speed*3.6>49.99);
-  await expect(page.locator('#stance')).toContainText('50 KM/H');
-  expect(await page.evaluate(()=>window.__hollow.game.cars[0].speed*3.6)).toBeLessThanOrEqual(50.001);
-  expect(await page.evaluate(()=>window.__hollow.view.carGroups.get(window.__hollow.game.driving).needles[0].rotation.z))
-    .toBeCloseTo(2.35-50/60*4.7,3);
-  await shot(page,'car-50-kmh');
+  await page.waitForFunction(()=>window.__hollow.game.cars[0].speed*3.6>79.99);
   await page.keyboard.up('KeyW');
+  await expect(page.locator('#stance')).toContainText('FIAT PUNTO');
+  const {speed,needle}=await page.evaluate(()=>{
+    const {game,view}=window.__hollow;
+    return {speed:game.cars[0].speed*3.6,needle:view.carGroups.get(game.driving).needles[0].rotation.z};
+  });
+  expect(speed).toBeGreaterThan(70);expect(speed).toBeLessThanOrEqual(80.001);
+  expect(needle).toBeCloseTo(2.35-speed/200*4.7,3);
+  await shot(page,'car-coasting');
   expect(await page.evaluate(()=>window.__hollow.game.driven)).toBeGreaterThan(24);
   await page.keyboard.down('Space');await page.waitForFunction(()=>window.__hollow.game.cars[0].speed===0);await page.keyboard.up('Space');
   await page.keyboard.press('Escape');await expect(page.locator('#pause')).toBeVisible();
@@ -1256,6 +1416,7 @@ test('cars drive with keyboard and controller, switch 1P/3P, keep optics usable 
   expect(await page.evaluate(()=>({x:window.__hollow.game.cars[0].x,z:window.__hollow.game.cars[0].z,t:window.__hollow.game.elapsed}))).toEqual(position);
   expect(await page.evaluate(()=>window.__hollow.audio.engine.gain.value)).toBe(0);
   await page.locator('#resume').click();await expect(page.locator('#pause')).toBeHidden();
+  await frames(page,2); // Let the controller observe neutral after the resume input lockout.
   await pressPad(page,11);await expect(page.locator('#stance')).toContainText('1P');
   await pressPad(page,11);await expect(page.locator('#stance')).toContainText('3P');
   const before=await page.evaluate(()=>window.__hollow.game.driven);
@@ -1264,6 +1425,13 @@ test('cars drive with keyboard and controller, switch 1P/3P, keep optics usable 
   await page.waitForFunction(()=>window.__hollow.game.cars[0].speed===0);
   await page.evaluate(()=>window.testPad.buttons[4]={pressed:false,value:0});
   expect(await page.evaluate(()=>window.__hollow.game.driven)).toBeGreaterThan(before);
+  await page.evaluate(()=>Object.assign(window.__hollow.game.cars[0],{x:540,z:152,yaw:-Math.PI/2,speed:15}));
+  await page.keyboard.down('KeyW');await page.keyboard.down('KeyD');await page.keyboard.down('KeyS');
+  await page.waitForFunction(()=>window.__hollow.game.cars[0].slip<-.12);
+  await expect(page.locator('#stance')).toContainText('DRIFT');
+  await page.keyboard.up('KeyS');await page.keyboard.up('KeyD');await page.keyboard.up('KeyW');
+  await page.keyboard.down('Space');await page.waitForFunction(()=>window.__hollow.game.cars[0].speed===0);await page.keyboard.up('Space');
+  await expect(page.locator('#stance')).not.toContainText('DRIFT');
   await pressPad(page,0);expect(await page.evaluate(()=>window.__hollow.game.driving)).toBeNull();
   expect(await page.evaluate(()=>window.__hollow.view.headlights.visible)).toBe(false);
   expect(errors).toEqual([]);

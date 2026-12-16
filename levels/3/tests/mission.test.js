@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as c from '../src/core.js';
+import { lamps, ticket, jetty, darkroom, overlook } from '../src/night.js';
+import { journalEntry } from '../src/story-guide.js';
+import { racePath, raceLimit } from '../src/kiri-race.js';
 import { NavigationGrid, SpatialIndex } from '../../2/src/navigation.js';
 import { GHOST_SPEED } from '../../2/src/core.js';
 
@@ -93,6 +96,18 @@ test('the market is a continuous walk from Marine Drive, with solid stalls and w
     assert.equal(c.blocked(c.localPoint(s,t.x,t.z+t.d/2+.65),world),false,'counter can be approached');
   }
   for(const p of m.boats)assert.ok(c.lakeBlocked(p));
+});
+
+test('castle stairs support the player on each visible tread, including above the gallery',()=>{
+  const r=c.RIDGE_CASTLE;
+  for(const stair of [r.stair,r.wallStair,r.grandStair,r.rooftopStair]){
+    const {a,b,steps}=stair;
+    for(let i=0;i<steps;i++){
+      const t=(i+.5)/steps,x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t;
+      assert.ok(!c.blocked({x,z},world));
+      assert.ok(Math.abs(c.walkHeightAt(x,z)-(a.y+(b.y-a.y)*(i+1)/steps))<.03,`tread ${i} at ${x},${z}`);
+    }
+  }
 });
 
 test('the ridge road reaches both bridges, the great hall and the lake gallery on foot and back',()=>{
@@ -394,9 +409,129 @@ test('the first rush physically reaches the keeper room in twelve seconds, searc
   assert.ok(seconds>=11.5&&seconds<=12.5,`initial arrival took ${seconds.toFixed(2)} seconds`);
   assert.ok(climbing);assert.equal(g.encounter,'search');assert.equal(g.enemy.towerY,40);
   tick(g,29.8);assert.equal(g.encounter,'search');assert.equal(g.phase,'playing');
+  assert.deepEqual(g.events.map(e=>e.type).filter(type=>type.startsWith('watch-room-')),['watch-room-hum','watch-room-whisper']);
   tick(g,.25);assert.equal(g.encounter,'done');assert.equal(g.checkpoint,'forest');
+  assert.equal(g.stage,'forest');
+  assert.equal(c.objectiveTarget(g).point,c.FIRE);
+  assert.equal(c.createGame(c.saveGame(g)).stage,'forest');
   tick(g,90);assert.equal(g.enemy.towerY,null);assert.equal(g.phase,'playing');
   assert.ok(c.leaveHide(g,world));
+});
+
+function useAt(g,point,id){
+  Object.assign(g.player,{x:point.x,z:point.z});
+  assert.equal(c.interaction(g,world)?.id,id);
+  assert.ok(c.interact(g,world));
+}
+
+test('older detour saves go straight to the clearing without losing independent investigations',()=>{
+  for(const chapter of ['dead-air','roll-call','paper-crane','postmark','archive']){
+    const g=c.createGame({version:1,checkpoint:'forest',night:{chapter,pin:'relay',done:['porter','gates']}});
+    assert.equal(g.stage,'forest');assert.equal(g.night.pin,null);
+    assert.deepEqual(g.night.done,['porter']);
+    Object.assign(g.player,c.KEY);assert.equal(c.interaction(g,world).type,'key');
+    c.interact(g,world);assert.equal(c.objectiveTarget(g).point,c.GRID_GATE);
+  }
+});
+
+test('the journal gives context at each checkpoint without revealing the letter too soon',()=>{
+  const g=c.createGame();
+  for(const stage of c.STAGES){
+    g.stage=stage;
+    assert.ok(journalEntry(g,false).story,stage);
+    if(['arrival','blackout','forest','grid'].includes(stage))assert.doesNotMatch(journalEntry(g,false).story,/Mio|forty-one/);
+  }
+});
+
+test('the photographer catches a staring player; dodge her shutter and look back to expose the negative',()=>{
+  let g=c.createGame({checkpoint:'forest'});
+  useAt(g,darkroom,'negative');g=c.createGame(c.saveGame(g));
+  assert.equal(c.sideObjectives(g)[0].point,overlook);
+  Object.assign(g.player,overlook);aim(g,jetty,c.walkHeightAt(jetty.x,jetty.z)+1.7);
+  c.toggleBinoculars(g);tick(g,2.5);
+  assert.equal(g.binoculars,false);assert.deepEqual(g.night.done,[]);
+  c.toggleBinoculars(g);tick(g,1);assert.equal(g.night.shutter,'glint');
+  c.toggleBinoculars(g);tick(g,1.5);assert.equal(g.night.shutter,'open');
+  c.toggleBinoculars(g);tick(g,.1);
+  assert.deepEqual(g.night.done,['negative']);
+});
+
+test('Kiri courier countdown, ordered gates, missed deadline and replay use the driven car',()=>{
+  const g=c.createGame(),car=g.cars.find(car=>car.id==='kiri-car');
+  Object.assign(car,racePath[0]);Object.assign(g.player,c.carPoint(car,-1.85,0));
+  assert.ok(c.enterCar(g,car,world));
+  assert.equal(c.interaction(g,world).type,'car-exit');
+  g.night.pin='race';
+  assert.equal(c.interaction(g,world).id,'race');c.interact(g,world);
+  tick(g,2.9,{forward:1});assert.equal(g.driven,0);
+  tick(g,.2);assert.equal(g.night.race.gate,1);
+  g.elapsed+=raceLimit;tick(g,.05);assert.equal(g.night.race,null);
+  assert.equal(g.night.best,null);
+  assert.ok(c.interact(g,world));tick(g,3);
+  let segment=1;
+  for(let frame=0;frame<raceLimit*20&&g.night.race;frame++){
+    while(segment<racePath.length-1&&c.segmentProgress(car,racePath[segment-1],racePath[segment])>.99)segment++;
+    const next=racePath[segment],after=racePath[segment+1],d=c.distance(car,next);
+    const lead=after?Math.max(0,8-d)/c.distance(next,after):0;
+    const target=lead?{x:next.x+(after.x-next.x)*lead,z:next.z+(after.z-next.z)*lead}:next;
+    const delta=Math.atan2(car.x-target.x,car.z-target.z)-car.yaw;
+    const steer=c.clamp(Math.atan2(Math.sin(delta),Math.cos(delta))*2,-1,1);
+    const speed=d<23?8:20;
+    c.updateGame(g,{forward:speed/car.model.topSpeed,brake:car.speed>speed+1,
+      left:Math.max(0,steer),right:Math.max(0,-steer)},.05,world);
+  }
+  assert.deepEqual(g.night.done,['race'],`segment ${segment} at ${car.x}, ${car.z}`);
+  assert.ok(g.driven>650&&g.night.best>0&&g.night.best<raceLimit);
+  const resumed=c.createGame(c.saveGame(g));
+  assert.equal(resumed.night.best,g.night.best);assert.equal(resumed.night.race,null);
+});
+
+test('the castle pattern persists independently of the main story',()=>{
+  let g=c.createGame({checkpoint:'forest'});g.ghostActive=false;
+  useAt(g,lamps[0],'lamps');
+  g=c.createGame(c.saveGame(g));
+  assert.equal(g.night.pin,'lamps');
+  useAt(g,lamps[2],'lamps');useAt(g,lamps[4],'lamps');
+  assert.equal(g.night.pin,null);
+  g=c.createGame(c.saveGame(g));
+  assert.equal(g.stage,'forest');assert.deepEqual(g.night.done,['lamps']);
+});
+
+test('the porter freezes under observation; his ticket shortens the radio cooldown',()=>{
+  const g=c.createGame({checkpoint:'forest'});g.player.yaw=-Math.PI/2;
+  useAt(g,ticket,'porter');const start=g.night.porter.x;
+  tick(g,1);assert.equal(g.night.porter.x,start);
+  g.player.yaw=0;tick(g,5.2);
+  g.player.yaw=-Math.PI/2;useAt(g,ticket,'porter');
+  assert.equal(g.night.porter,null);
+  assert.ok(c.windRadio(g));assert.equal(g.radioReady-g.elapsed,15);
+});
+
+test('patrols notice a torch behind them, hear sprinting, and lose quiet crouched players',()=>{
+  const g=dryPair(c.createGame({checkpoint:'forest'})),w=emptyWorld();
+  assert.ok(c.ghostCanSee(g,w));
+  g.player.crouching=true;assert.equal(c.ghostCanSee(g,w),false);
+  g.player.crouching=false;g.enemy.heading=-Math.PI/2;
+  assert.equal(c.ghostCanSee(g,w),false);
+  g.flashlight=true;assert.ok(c.ghostCanSee(g,w));g.flashlight=false;
+  g.enemy.target={x:500,z:80,towerY:null};
+  tick(g,.05,{forward:1,crouch:true},w);assert.equal(g.noise,0);assert.equal(g.enemy.mode,'roam');
+  tick(g,.05,{forward:1,sprint:true},w);
+  assert.equal(g.enemy.mode,'investigate');assert.ok(g.events.some(e=>e.type==='heard'));
+  assert.equal(g.enemy.heard.z,g.player.z);
+});
+
+test('the delayed radio draws a search to its original position, not the player',()=>{
+  const g=dryPair(c.createGame({checkpoint:'forest'})),w=emptyWorld();
+  g.enemy.target={x:500,z:160,towerY:null};
+  assert.ok(c.windRadio(g));assert.equal(c.windRadio(g),false);
+  g.player.z=190;tick(g,3.95,{},w);
+  assert.equal(g.enemy.mode,'roam');
+  tick(g,.1,{},w);
+  assert.equal(g.radio,null);assert.equal(g.enemy.mode,'investigate');
+  tick(g,1,{},w);assert.equal(g.enemy.mode,'search');
+  assert.deepEqual(g.enemy.searchCenter,{x:500,z:130,towerY:null});
+  assert.equal(g.events.filter(e=>e.type==='radio-ring').length,1);
 });
 
 test('remaining exposed upstairs is caught by actual approach, not a timer',()=>{
@@ -875,6 +1010,28 @@ test('the upper straight stair starts at the facing front gallery and its south 
   Object.assign(g.player,path.at(-1));walk(g,path.toReversed());walk(g,[c.LANTERN_ENTRY]);
   assert.ok(Math.abs(g.player.towerY-40)<.001);
 });
+test('two deliberate replies and a tracked crossing bring Mio home without any side quests',()=>{
+  let g=finale({moonstonePlaced:true},'lantern');
+  g.operatingLens=true;
+  c.signalTender(g);assert.equal(g.lampReplies,0);
+  const start=c.lensAim(g,c.tenderPosition(0));
+  g.lensYaw=start.yaw;g.lensPitch=start.pitch;
+  c.signalTender(g);c.signalTender(g);assert.equal(g.lampReplies,1);
+  tick(g,.5);c.signalTender(g);tick(g,2);
+  const stopped=g.crossing;assert.ok(stopped>0&&stopped<.2);
+  tick(g,2);assert.equal(g.crossing,stopped);
+  g=c.createGame(c.saveGame(g));assert.equal(g.crossing,stopped);
+  tick(g,.5);assert.equal(g.crossing,stopped);g.operatingLens=true;
+  for(let i=0;i<400&&!g.banished;i++){
+    const {yaw,pitch}=c.tenderBearing(g),point=c.tenderPosition(g.crossing);
+    assert.ok(c.lineOfSight(start.origin,point,world,start.origin.y,point.y,{gateOpen:true}));
+    tick(g,.05,{left:yaw>0?1:0,right:yaw<0?1:0,forward:pitch>0?1:0,backward:pitch<0?1:0});
+  }
+  assert.equal(g.broughtHome,true);assert.equal(g.stage,'retire');
+  assert.equal(g.events.filter(e=>e.type==='landed').length,1);
+  assert.equal(c.createGame(c.saveGame(g)).broughtHome,true);
+});
+
 test('five continuous seconds of unobstructed lunar contact banish her, then only the bed ends the celebration',()=>{
   const g=finale({moonstonePlaced:true},'lantern'),aim=c.lensAim(g);
   g.lensYaw=aim.yaw;g.lensPitch=aim.pitch;tick(g,4.9);assert.equal(g.banished,false);
@@ -941,7 +1098,7 @@ test('binocular magnification reaches 20x, clamps at both limits and survives lo
   c.changeZoom(g,-1);assert.equal(g.zoom,2);
 });
 
-test('cars reach and hold 80 km/h, brake for optics, exit safely and are not hiding places',()=>{
+test('the Punto holds 80 km/h, brakes for optics, exits safely and is not a hiding place',()=>{
   const g=c.createGame(),car=g.cars[0];Object.assign(g.player,c.carPoint(car,-1.85,0));
   g.hasBinoculars=true;
   assert.ok(c.enterCar(g,car,world));const start={...car};
@@ -962,6 +1119,63 @@ test('cars reach and hold 80 km/h, brake for optics, exit safely and are not hid
   assert.equal(c.blocked(g.player,world),false);assert.equal(c.blocked(car,world),true);
   const resumed=c.createGame(c.saveGame(g));assert.equal(resumed.driving,null);
   assert.deepEqual(resumed.cars,c.CAR_SPAWNS);
+});
+
+test('every parked car is accessible and rare models have just one location',()=>{
+  const g=c.createTownGame(),counts=new Map();
+  for(const car of g.cars){
+    counts.set(car.model.name,(counts.get(car.model.name)||0)+1);
+    Object.assign(g.player,c.carPoint(car,-1.85,0));
+    assert.equal(c.interaction(g,world)?.label,`Drive ${car.model.name}`);
+    assert.ok(c.enterCar(g,car,world),car.id);
+    assert.ok(!c.carBlocked(car,world),car.id);
+    tick(g,.3,{forward:1});
+    assert.ok(car.speed>0,car.id);
+    tick(g,.4,{brake:true});
+    assert.ok(c.leaveCar(g,world),car.id);
+  }
+  assert.equal(counts.size,13);
+  assert.deepEqual([...counts].filter(([,n])=>n===1).map(([name])=>name).sort(),['BMW M4 Competition','Lamborghini Gallardo']);
+});
+
+test('S initiates a slide under power and releasing it restores grip',()=>{
+  function launch(name){
+    const g=c.createTownGame(),car=g.cars.find(v=>v.model.name===name);
+    Object.assign(car,{x:610,z:152,yaw:-Math.PI/2});
+    Object.assign(g.player,c.carPoint(car,-1.85,0));
+    assert.ok(c.enterCar(g,car,world));
+    tick(g,1,{forward:1});
+    return {g,car};
+  }
+  const truck=launch('Toyota Hilux'),{g,car}=launch('Lamborghini Gallardo');
+  assert.ok(car.speed>truck.car.speed*1.5);
+  const before=car.speed;tick(g,.2);
+  assert.ok(car.speed<before&&car.speed>before*.9);
+  const {yaw,z,speed}=car;tick(g,.2,{forward:1,left:1,backward:1});
+  assert.ok(car.yaw>yaw&&car.slip>.15&&car.speed>speed);
+  assert.ok(car.z<=z+.001,'entering a slide should not deflect the car against the turn');
+  const slip=car.slip;
+  tick(g,.2,{});
+  assert.ok(Math.abs(car.slip)<slip*.5);
+});
+
+test('S drifts only in a turn, hard braking stays planted and S can reverse after stopping',()=>{
+  function drive(input){
+    const g=c.createTownGame(),car=g.cars[0];
+    Object.assign(car,{x:535,z:152,yaw:-Math.PI/2});
+    Object.assign(g.player,c.carPoint(car,-1.85,0));
+    assert.ok(c.enterCar(g,car,world));
+    car.speed=17;tick(g,.2,input);
+    return {g,car};
+  }
+  const slide=drive({backward:1,right:1}).car;
+  assert.ok(slide.slip<-.18&&slide.bodyRoll>0&&slide.bodyPitch<0);
+  const hard=drive({brake:true,right:1}).car;
+  assert.ok(hard.speed<slide.speed&&Math.abs(hard.slip)<Math.abs(slide.slip)*.5);
+  const {g,car}=drive({backward:1});
+  assert.equal(car.slip,0);
+  tick(g,.8,{backward:1});assert.equal(car.speed,0);
+  tick(g,1,{backward:1});assert.ok(car.speed<0);
 });
 
 test('road junctions and asphalt edges have continuous grades, not steps across hillside cuts',()=>{
@@ -1002,6 +1216,37 @@ test('cars physically drive every complete hairpin connector without clipping or
     assert.ok(g.driven>250);
     car.speed=0;assert.ok(c.leaveCar(g,world));
   }
+});
+
+test('a head-on impact rebounds from a parked car without clipping or repeated impacts',()=>{
+  const g=c.createTownGame(),[car,parked]=g.cars;
+  Object.assign(car,{x:540,z:152,yaw:-Math.PI/2});
+  Object.assign(parked,{x:546,z:152,yaw:Math.PI/2});
+  Object.assign(g.player,c.carPoint(car,-1.85,0));
+  assert.ok(c.enterCar(g,car,world));
+  car.speed=20;tick(g,.1);
+  assert.ok(car.speed<0&&car.speed>-4&&car.bodyPitch<0);
+  assert.ok(!c.carBlocked(car,world));
+  const x=car.x;tick(g,.3);
+  assert.ok(car.x<x&&g.player.x===car.x);
+  assert.equal(g.events.filter(e=>e.type==='car-impact').length,1);
+});
+
+test('a glancing impact carries the car along a rotated wall and lets it steer clear',()=>{
+  const wall={x:552,z:155,w:.3,d:45,yaw:Math.PI/2,type:'box'};
+  const w={...world,spatial:new SpatialIndex([wall])},g=c.createTownGame(),car=g.cars[0];
+  Object.assign(car,{x:540,z:152,yaw:-Math.PI/2-.37});
+  Object.assign(g.player,c.carPoint(car,-1.85,0));
+  assert.ok(c.enterCar(g,car,w));
+  car.speed=20;
+  for(let i=0;i<15;i++){
+    c.updateGame(g,{},.05,w);
+    assert.ok(!c.carBlocked(car,w)&&car.z<wall.z);
+  }
+  assert.ok(car.x>550&&car.speed>5&&car.speed<20);
+  assert.equal(g.events.filter(e=>e.type==='car-impact').length,1);
+  const z=car.z;tick(g,.5,{left:1,forward:1},w);
+  assert.ok(car.z<z&&!c.carBlocked(car,w));
 });
 
 test('vehicle collision stops at walls, water and stairs, and obstructed doors cannot teleport the player',()=>{

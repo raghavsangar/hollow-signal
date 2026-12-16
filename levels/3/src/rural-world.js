@@ -19,6 +19,7 @@ export function buildRuralWorld(scene, materials) {
   const cyl = new THREE.CylinderGeometry(1, 1, 1, 12);
   const sphere = new THREE.SphereGeometry(1, 10, 8);
   const cone = new THREE.ConeGeometry(1, 1, 12);
+  const lanternRoof = new THREE.ConeGeometry(.68, .44, 4);
   const plane = new THREE.PlaneGeometry(1, 1);
 
   const cedar = materials.wood.clone(); cedar.color.set(0x5d412e);
@@ -141,7 +142,7 @@ export function buildRuralWorld(scene, materials) {
     for (const dx of [-0.24, 0.24]) for (const dz of [-0.24, 0.24]) {
       block(g, mossyStone, dx, 1.54, dz, 0.10, 0.48, 0.10);
     }
-    piece(g, new THREE.ConeGeometry(0.68, 0.44, 4), mossyStone, 0, 1.95, 0).rotation.y = pi / 4;
+    piece(g, lanternRoof, mossyStone, 0, 1.95, 0).rotation.y = pi / 4;
     piece(g, sphere, mossyStone, 0, 2.22, 0, 0.11, 0.12, 0.11);
   }
   function noboriBanner(parent, x, y, z, yaw, title, sub, color = '#ece2cc', inkHex = '#2c2520') {
@@ -186,7 +187,6 @@ export function buildRuralWorld(scene, materials) {
     slab.rotation.x = slope;
   }
 
-  const potColors = [0x6f9ad4, 0xd87ea6, 0x89a9e0, 0xe89eb8];
   for (const [idx, s] of yk.shops.entries()) {
     const g = frame(alley, s.x, s.y, s.z, s.yaw);
     const f = s.d / 2;
@@ -213,7 +213,10 @@ export function buildRuralWorld(scene, materials) {
     // 2F planter balcony + trailing greenery (from copilot-image-2d0261.png right eave)
     if (idx % 2 === 1) {
       block(g, warmWood, 0, 3.45, f + 0.42, s.w * 0.72, 0.35, 0.65);
-      for (let k = -2; k <= 2; k++) oval(g, foliage, k * 0.72, 3.72, f + 0.52, 0.52, 0.34, 0.45);
+      for (let k = -2; k <= 2; k++) {
+        piece(g, plane, k % 2 ? materials.shrub : materials.flowers, k * .72, 3.84, f + .64, 1.23, .87).rotation.y = k * .19;
+        piece(g, plane, materials.shrub, k * .72, 3.39, f + .82, .86, k % 2 ? 1.04 : .62).rotation.z = pi;
+      }
     }
     // Shop signboard, wooden A-frame menu board, potted hydrangeas, hanging chochin lantern
     card(g, s.name.toUpperCase(), s.kind.toUpperCase(), 0, 2.58, f + 0.18, 2.3, 0.52, 0, '#2a1f1a', '#f7dfb2');
@@ -231,11 +234,8 @@ export function buildRuralWorld(scene, materials) {
     // Potted hydrangea / shrub in terracotta pot by door
     const px = s.w * 0.36;
     piece(g, cyl, solid, px, 0.22, f + 0.48, 0.26, 0.44, 0.26, 0x9b543b);
-    oval(g, foliage, px, 0.55, f + 0.48, 0.44, 0.34, 0.44);
-    for (let k = 0; k < 4; k++) {
-      oval(g, solid, px + (k % 2 ? 0.16 : -0.16), 0.68 + (k > 1 ? 0.08 : 0), f + 0.48 + (k > 1 ? 0.15 : -0.15),
-        0.13, 0.11, 0.13, potColors[(idx + k) % potColors.length]);
-    }
+    piece(g, cyl, solid, px, .4, f + .48, .29, .1, .29, 0xb96d49);
+    for (let k = 0; k < 3; k++) piece(g, plane, materials.flowers, px, .73, f + .48, 1, .76).rotation.y = k * pi / 3;
   }
 
   // Criss-crossing overhead bulb garlands across Komorebi Yokocho
@@ -392,6 +392,8 @@ export function buildRuralWorld(scene, materials) {
       const lp = ps.at(d, s * 2.75);
       if (roadGrade(lp.x, lp.z).distance < 6.0) continue;
       stoneLantern(cedarGroup, lp.x, walkHeightAt(lp.x, lp.z), lp.z, shrineCrimson, 1.0);
+      emitters.push({ position: v(lp.x, walkHeightAt(lp.x, lp.z) + 1.54, lp.z),
+        fixture: `cedar-${d}-${s}`, color: 0xff8c48, intensity: 13 });
     }
     for (let d = d0 - 2; d <= d1; d += 3.5) for (const s of [-1, 1]) {
       const cp = ps.at(d, s * 2.22), np = ps.at(d + 3.5, s * 2.22);
@@ -423,6 +425,14 @@ export function buildRuralWorld(scene, materials) {
     const tp = ps.at(d, s * 4.5), ty = heightAt(tp.x, tp.z);
     const tg = frame(cedarGroup, tp.x, ty, tp.z);
     piece(tg, cyl, materials.bark, 0, 7.5, 0, 0.72 * rScale, 15.5, 0.72 * rScale);
+    for (let j = 0; j < 9; j++) {
+      const a = j * 2.4, r = 1.1 + .32 * Math.sin(j * 3.7);
+      const dx = Math.cos(a) * r, dz = Math.sin(a) * r;
+      const py = heightAt(tp.x + dx, tp.z + dz) - ty;
+      rod(tg, [dx * .34, 1.27, dz * .34], [dx, py, dz], .19, materials.bark);
+      oval(tg, mossyStone, dx, py, dz, .58, .31, .52);
+      piece(tg, plane, materials.shrub, dx, py + .4, dz, 1.35, 1).rotation.y = a;
+    }
     for (let j = 0; j < 4; j++) {
       piece(tg, cone, foliage, Math.sin(j * 1.9) * 0.4, 8.8 + j * 2.1, Math.cos(j * 1.9) * 0.4,
         3.4 * rScale - j * 0.55, 3.6, 3.4 * rScale - j * 0.55);
@@ -441,6 +451,19 @@ export function buildRuralWorld(scene, materials) {
     block(sg, stone, 0, 0.14, -1.8, 9.6, 0.28, 8.4);
     for (const sx of [-3.2, 3.2]) for (const sz of [1.2, -1.5]) piece(sg, cyl, warmWood, sx, 2.1, sz, 0.26, 4.2, 0.26);
     block(sg, warmWood, 0, 2.25, -4.2, 6.8, 4.2, 0.8);
+    for (const side of [-1, 1]) {
+      block(sg, shojiMat, side * 1.94, 1.94, -3.76, 2.3, 2.8, .08);
+      for (const h of [.54, 3.38]) block(sg, cedar, side * 1.94, h, -3.65, 2.54, .14, .18);
+      block(sg, cedar, side * .7, 1.95, -3.66, .18, 3.17, .18);
+      for (const h of [.56, 3.48]) piece(sg, cyl, darkIron, side * 3.2, h, 1.2, .29, .17, .29);
+      piece(sg, cyl, cedar, side * 2.45, 3.54, 1.32, .028, .9, .028);
+      piece(sg, silkLathe, shrineCrimson, side * 2.45, 2.85, 1.32, .84, 1.05, .84);
+      emitters.push({ position: sg.localToWorld(v(side * 2.45, 2.85, 1.32)),
+        fixture: `cedar-porch-${side}`, color: 0xffb45d, intensity: 29 });
+      for (const h of [2.42, 3.24]) piece(sg, cyl, darkIron, side * 2.45, h, 1.32, .12, .08, .12);
+    }
+    block(sg, cedar, 0, 3.86, 1.2, 8.15, .25, .4);
+    for (let x = -3.9; x <= 3.91; x += .39) block(sg, warmWood, x, 3.96, 1.64, .14, .2, 1.53).rotation.x = .38;
     block(sg, warmWood, 0, 0.55, -0.3, 1.4, 0.75, 0.85); // wooden offering box
     piece(sg, sphere, solid, 0, 3.2, 0.35, 0.24, 0.22, 0.24, 0xc7a254); // bronze bell
     rod(sg, [0, 3.0, 0.35], [0, 1.25, 0.35], 0.04, ropeMat);

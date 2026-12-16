@@ -15,7 +15,7 @@ export function createRidge(shorePoint,rawHeight){
   const stair={a:point(24,15,level+.12),b:point(24,-5,gallery.y),width:4.5,steps:32};
   const grandStair={a:point(9.5,-9,level+.12),b:point(18.0,-9,gallery.y),width:3.6,steps:20};
   const rooftopDeck={...point(5,-22,level+11.2),w:38,d:5.5};
-  const rooftopStair={a:point(21.5,-15,gallery.y),b:point(21.5,-20.6,rooftopDeck.y),width:3.6,steps:20};
+  const rooftopStair={a:point(21.5,-14.3,gallery.y),b:point(21.5,-21,rooftopDeck.y),width:3.6,steps:25};
   const upperLanding={...point(31,-14,gallery.y),w:3.4,d:4.1};
   const lookout={...point(31,20,level+14.2),r:3.3};
   const wallStair={a:point(31,-12,gallery.y),b:point(31,17.05,lookout.y),width:3,steps:56};
@@ -138,16 +138,17 @@ export function createRidge(shorePoint,rawHeight){
     return y;
   }
   function deckHeight(px,pz){
-    if(Math.hypot(px-lookout.x,pz-lookout.z)<=lookout.r)return lookout.y;
-    if(Math.abs(px-rooftopDeck.x)<=rooftopDeck.w/2&&Math.abs(pz-rooftopDeck.z)<=rooftopDeck.d/2)return rooftopDeck.y;
-    if(Math.abs(px-upperLanding.x)<=upperLanding.w/2&&Math.abs(pz-upperLanding.z)<=upperLanding.d/2)return upperLanding.y;
-    if(Math.abs(px-gallery.x)<=gallery.w/2&&Math.abs(pz-gallery.z)<=gallery.d/2)return gallery.y;
+    // The rooftop flight sits above the gallery footprint. Its treads take precedence.
     for(const b of crossings){
       const dx=b.b.x-b.a.x,dz=b.b.z-b.a.z,len=Math.hypot(dx,dz)||1,ux=dx/len,uz=dz/len;
       const along=(px-b.a.x)*ux+(pz-b.a.z)*uz,across=(px-b.a.x)*uz-(pz-b.a.z)*ux,t=along/len;
       if(Math.abs(across)<=b.width/2&&t>=0&&t<=1)
-        return mix(b.a.y,b.b.y,b.steps?Math.ceil(t*b.steps)/b.steps:t);
+        return mix(b.a.y,b.b.y,b.steps?Math.ceil(t*b.steps-1e-8)/b.steps:t);
     }
+    if(Math.hypot(px-lookout.x,pz-lookout.z)<=lookout.r)return lookout.y;
+    if(Math.abs(px-rooftopDeck.x)<=rooftopDeck.w/2&&Math.abs(pz-rooftopDeck.z)<=rooftopDeck.d/2)return rooftopDeck.y;
+    if(Math.abs(px-upperLanding.x)<=upperLanding.w/2&&Math.abs(pz-upperLanding.z)<=upperLanding.d/2)return upperLanding.y;
+    if(Math.abs(px-gallery.x)<=gallery.w/2&&Math.abs(pz-gallery.z)<=gallery.d/2)return gallery.y;
     if(Math.abs(px-pond.x)<=4.1&&Math.abs(pz-pond.z)<=1.5){
       const u=(px-pond.x)/4.1;return level+.14+.72*(1-u*u);
     }

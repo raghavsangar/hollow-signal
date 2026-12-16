@@ -5,7 +5,7 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
 export function createEastHighlands(shorePoint,rawHeight){
   const level=68.0; // Flat sunlit highland valley plateau above Stillwater Lake
-  const riverY=65.8; // Water level 2.2m below dressed stone embankments
+  const riverY=66.45;
 
   // ── 1. PLAYABLE BOUNDARY (Extends cleanly eastwards from x=598 to x=1130 inside z=-170..+450) ──
   const EAST_MAX_X=1130;
@@ -17,6 +17,7 @@ export function createEastHighlands(shorePoint,rawHeight){
 
   // ── 2. PASS ROAD CONNECTING STILLWATER TERRACE_ROADS[2] -> HIGHLAND TOWNSHIP & FARMLANDS ──
   const r2Hit=shorePoint(0.355,150),r2Y=rawHeight(r2Hit.x,r2Hit.z);
+  const passWidth=8.4;
   const passRoad=[
     {...r2Hit,y:r2Y},
     {x:528,z:152,y:53.5},
@@ -34,7 +35,7 @@ export function createEastHighlands(shorePoint,rawHeight){
     {x:925,z:210,y:level},
     {x:985,z:204,y:level},
   ];
-  // Straight biking lanes bisecting the golden rice paddies (copilot-image-d4c219.png)
+  // Biking lanes bisecting the paddies
   const farmMainRoad=[
     {x:640,z:212,y:level},{x:640,z:316,y:level},
     {x:955,z:316,y:level},{x:955,z:210,y:level},
@@ -44,19 +45,30 @@ export function createEastHighlands(shorePoint,rawHeight){
   // ── 3. UPPER HIGHLAND RIVER (Flows west from calm emerald vista basin x=1280 -> East Stream 504,209) ──
   const riverPts=[
     {x:1280,z:154,w:68},{x:1160,z:156,w:46},{x:1072,z:158,w:36},{x:1005,z:166,w:30},
-    {x:950,z:170,w:24},{x:925,z:172,w:18},{x:860,z:177,w:17},
-    {x:810,z:180,w:16},{x:765,z:180,w:16},{x:700,z:182,w:17},
-    {x:640,z:182,w:16},{x:595,z:186,w:14},{x:550,z:196,w:10},
+    {x:950,z:170,w:22},{x:925,z:172,w:11},{x:860,z:177,w:9},
+    {x:810,z:180,w:7},{x:765,z:180,w:6},{x:700,z:182,w:6.5},
+    {x:640,z:182,w:5.4},{x:595,z:186,w:6},{x:550,z:196,w:10},
     {x:504,z:209,w:7},
-  ].map((p,i,a)=>({...p,y:mix(66.15,65.2,i/(a.length-1))}));
+  ].map(p=>({...p,y:riverY-1.25*ease((595-p.x)/91)}));
+  function riverAt(x){
+    const i=riverPts.findIndex(p=>p.x<=x);
+    if(i<=0)return riverPts[i===0?0:riverPts.length-1];
+    const a=riverPts[i-1],b=riverPts[i],t=(x-a.x)/(b.x-a.x);
+    return {x,z:mix(a.z,b.z,t),w:mix(a.w,b.w,t),y:mix(a.y,b.y,t)};
+  }
+  const bankSteps=[[646,-1],[670,1],[738,-1],[781,1],[820,-1],[902,1]].map(([x,side])=>{
+    const r=riverAt(x);
+    return {x,z:r.z+side*r.w/2,side,w:3.2,run:3.6};
+  });
 
   // ── 4. THREE KYOTO BRIDGES + EAST SAKURA HORIZON VISTA BRIDGE (copilot-image-3b513c.png) ──
+  const crossing=(id,name,x,z,len,width)=>({id,name,x,z,len,width,arch:1.08*len/28,yaw:0,style:'stone'});
   const bridges=[
-    {id:'kyoto-west-bridge',name:'Kiri Stone Bridge',x:640,z:182,len:28,width:6.0,arch:1.65,yaw:0,style:'stone'},
-    {id:'kyoto-crimson-bridge',name:'Momiji Crimson Bridge',x:765,z:180,len:28,width:4.2,arch:1.85,yaw:0,style:'crimson'},
-    {id:'highland-east-bridge',name:'Gion Timber Bridge',x:925,z:172,len:30,width:4.4,arch:1.80,yaw:0,style:'timber'},
+    crossing('kyoto-west-bridge','Kiri Stone Bridge',640,182,28,6),
+    crossing('kyoto-crimson-bridge','Momiji Bridge',765,180,28,4.2),
+    crossing('highland-east-bridge','Gion Bridge',925,172,30,4.4),
   ];
-  const vistaBridge={id:'sakura-vista-bridge',name:'Sakura Horizon Bridge',x:1072,z:158,len:42,width:4.6,arch:2.10,yaw:0,style:'vista'};
+  const vistaBridge=crossing('sakura-vista-bridge','Sakura Horizon Bridge',1072,158,42,4.6);
   const allBridges=[...bridges,vistaBridge];
   const bridgeLinks=[
     ...bridges.flatMap(b=>[
@@ -77,9 +89,9 @@ export function createEastHighlands(shorePoint,rawHeight){
   // ── 5. SACRED RIVER TORII GATE + FISHING DECKS (copilot-image-f5ca22, b06db3) ──
   const riverTorii={x:1006,z:166,y:riverY,yaw:-Math.PI/2,span:10.5,height:12.0};
   const fishingDecks=[
-    {id:'west-fishing-deck',name:'Kiri Riverside Jetty',x:695,z:174.5,w:5.6,d:5.4,y:66.65,bankZ:168,rampW:2.6,side:1},
-    {id:'mid-fishing-deck',name:'Maple Pool Jetty',x:840,z:186.5,w:5.8,d:5.4,y:66.65,bankZ:193,rampW:2.6,side:-1},
-    {id:'east-fishing-deck',name:'Torii Overlook Deck',x:968,z:182.5,w:6.2,d:5.6,y:66.65,bankZ:190,rampW:2.8,side:-1},
+    {id:'west-fishing-deck',name:'Kiri Riverside Jetty',x:695,z:179.6,w:5.6,d:3.6,y:67,bankZ:174,rampW:2.6,side:1},
+    {id:'mid-fishing-deck',name:'Maple Pool Jetty',x:840,z:181.5,w:5.8,d:4.2,y:67,bankZ:185.9,rampW:2.6,side:-1},
+    {id:'east-fishing-deck',name:'Torii Overlook Deck',x:968,z:180,w:6.2,d:5.6,y:67,bankZ:185.6,rampW:2.8,side:-1},
   ];
 
   // ── 6. KYOTO-STYLED TOWNHOUSES + DEDICATED KIRI SHOPPING ALLEY (Shōtengai, copilot-image-1f85bf.png) ──
@@ -101,6 +113,22 @@ export function createEastHighlands(shorePoint,rawHeight){
   southSpecs.forEach(([hx,hz],i)=>houses.push({
     id:`kyoto-s-${i}`,x:hx,z:hz,w:12.6,d:9.2,yaw:Math.PI,y:level,
     open:i%3===1,copperRoof:i%3===2,name:houseNames[i+12],
+  }));
+  const canalHomes=[
+    ...[606,619,659,672,685,704,718,732,782,796,810,851,865,879,893].map(x=>[x,-1]),
+    ...[607,621,659,681,695,709,723,737,794,808,822,867,881,895,909].map(x=>[x,1]),
+  ].map(([x,side],i)=>{
+    const r=riverAt(x),d=8+i%3*.6;
+    const z=r.z+side*(r.w/2+4.4+d/2);
+    const gardenZ=side<0?Math.min(156,z-d/2-1.4):208;
+    return {x,z,y:level,w:10.6+i%3*.45,d,yaw:side<0?Math.PI:0,gardenZ};
+  });
+  const springs=[[613,147.1],[666,147.4],[713,214.9],[792,146.9],[808,214.9],[851.5,146.8],[885,214.9]];
+  const waterwheel={x:683,z:riverAt(683).z-2.15};
+  const shrineGate={x:924.2,z:132,y:level};
+  const postbox={x:635.9,z:166.8};
+  const vistaHomes=[946,962,979,995,1012,1028,1054,1074,1091,1110].map((x,i)=>({
+    x,z:136-Math.max(0,x-985)*.21-i%3,y:level,w:10+i%3,d:9,yaw:0,
   }));
 
   const shoppingAlley={
@@ -147,6 +175,9 @@ export function createEastHighlands(shorePoint,rawHeight){
   const farmSheds=[
     {id:'farm-shed-w',x:660,z:304,w:7.2,d:5.4,yaw:0,y:level},
   ];
+  const farmHomes=[650,667,682,703,732,749,766,813,828,861,894,911,930,945].map((x,i)=>({
+    x,z:423+(i*13%11),y:level,w:9+i%3,d:8,yaw:Math.PI,
+  }));
 
   // ── 9. DENSE SACRED NORTH FOREST & 3 ANCIENT SHIMENAWA SHRINES (copilot-image-e9908b.png) ──
   const forestBox={x0:575,x1:1035,z0:-145,z1:106};
@@ -164,6 +195,19 @@ export function createEastHighlands(shorePoint,rawHeight){
   // ── 9. COLLISION SOLIDS (Houses, bridges, fishing decks, shrine halls, sacred trees, farm sheds) ──
   const solids=[];
   const addBox=(x,z,w,d,h,y,kind,yaw=0)=>solids.push({x,z,w,d,yaw,height:h,y,type:'box',solid:true,kind});
+  const verge=passWidth/2+.55;
+  const passRails=[-1,1].map(side=>{
+    const points=[];
+    for(let x=497;x<600;x+=2.5){
+      const z=152+Math.max(0,528-x)*.341+side*verge,prev=points.at(-1);
+      if(prev){
+        const dx=x-prev.x,dz=z-prev.z;
+        addBox(x-dx/2,z-dz/2,Math.hypot(dx,dz),.13,.88,roadGrade(x-dx/2,z-dz/2).y,'pass-rail',Math.atan2(-dz,dx));
+      }
+      points.push({x,z});
+    }
+    return {side,points};
+  });
   for(const b of allBridges){
     for(const side of [-1,1])addBox(b.x+side*(b.width/2-.16),b.z,.32,b.len,1.2,level,'highland-bridge-rail');
   }
@@ -181,6 +225,18 @@ export function createEastHighlands(shorePoint,rawHeight){
     }
   }
   for(const sh of farmSheds)addBox(sh.x,sh.z,sh.w,sh.d,4.2,sh.y,'farm-shed',sh.yaw);
+  for(const h of [...canalHomes,...farmHomes,...vistaHomes]){
+    addBox(h.x,h.z,h.w,h.d,6,h.y,'village-house');
+    if(h.gardenZ)for(const side of [-1,1])addBox(h.x+side*3.55,h.gardenZ,3.65,.44,.8,h.y,'garden-wall');
+  }
+  for(const [x,z] of springs)addBox(x,z,2.4,1.8,1,level,'spring-basin');
+  for(const side of [-1,1]){
+    addBox(shrineGate.x+side*5,shrineGate.z,4,5,12,level,'shrine-gate');
+    addBox(shrineGate.x+side*10,shrineGate.z+3.25,6,1,2.7,level,'shrine-wall');
+    addBox(646+side*2.1,171,.44,.44,4,level,'stone-torii');
+  }
+  addBox(postbox.x,postbox.z,.65,.65,1.5,level,'postbox');
+  addBox(waterwheel.x,waterwheel.z,4.2,2.9,4,riverY,'mill-wheel');
   for(const sp of shoppingAlley.shops)addBox(sp.x,sp.z,sp.w,sp.d,6.4,sp.y,'kyoto-shop',sp.yaw);
   for(const ct of cottageLane.cottages)addBox(ct.x,ct.z,ct.w,ct.d,5.8,ct.y,'farm-cottage',ct.yaw);
   // Railway station two-story concourse walls & parked KiHa train (center x=841..849 open on BOTH track & town sides!)
@@ -237,12 +293,12 @@ export function createEastHighlands(shorePoint,rawHeight){
   }
 
   function terrain(px,pz,y,roadDistance){
-    if(px<460||px>1350||pz<-280||pz>560)return y;
+    if(px<460||px>1350||pz<-280||pz>620)return y;
     let h=y;
     if(px>525){
       const eastMask=ease((px-568)/28);
-      // Keep plateau level cleanly across x ∈ [570..1240], z ∈ [-165..+455] so distant mountains rise seamlessly beyond x=1205
-      const platEdge=Math.max(570-px,px-1250,-165-pz,pz-455);
+      // Carry the fields to the ridge mesh rather than raising a cliff behind the farmhouses.
+      const platEdge=Math.max(570-px,px-1250,-165-pz,pz-590);
       const platW=(1-ease(Math.max(0,platEdge)/45))*eastMask;
       h=mix(y,level,platW);
       // Gentle northern forest knoll undulation (flattened cleanly around shrine glades)
@@ -264,31 +320,37 @@ export function createEastHighlands(shorePoint,rawHeight){
       // Carve Upper Highland River channel cleanly below dressed stone embankments all the way through canyon
       if(pz>90&&pz<245&&px<1250){
         const rv=riverSample(px,pz);
-        if(rv&&rv.d<rv.w/2+6.0){
-          const cut=(1-ease(Math.max(0,rv.d-rv.w/2)/4.5))*ease((px-545)/25);
+        if(rv&&rv.edge<6){
+          const masonry=ease((px-585)/13)*(1-ease((px-937)/18));
+          const cut=(1-ease((rv.edge-1.5*masonry)/mix(4.5,2,masonry)))*ease((px-545)/25);
           h=mix(h,rv.y-2.2,cut);
         }
       }
       // Gentle valley borders far outside the road & farmlands
-      if(pz>530)h+=(pz-530)*.14*eastMask;
+      if(pz>480)h+=(pz-480)*.04*eastMask;
       if(pz<-210)h+=(-210-pz)*.18*eastMask;
     }
     // Smooth wide pass road connecting TERRACE_ROADS[2] -> Highland plateau (x=470..615, z=105..210)
-    if(pz>105&&pz<215){
+    if(pz>105&&pz<215&&px>=474&&px<=618){
+      let closest=Infinity,passY=h;
       for(let i=1;i<passRoad.length;i++){
         const a=passRoad[i-1],b=passRoad[i],dx=b.x-a.x,dz=b.z-a.z,l2=dx*dx+dz*dz||1;
         const t=clamp(((px-a.x)*dx+(pz-a.z)*dz)/l2),d=Math.hypot(px-a.x-t*dx,pz-a.z-t*dz);
-        if(d<25.0&&px>=474&&px<=618){
-          const rw=(1-ease(Math.max(0,d-6.8)/18.2))*ease((roadDistance-4.0)/4.2);
-          h=mix(h,mix(a.y,b.y,t),rw);
-        }
+        if(d<closest){closest=d;passY=mix(a.y,b.y,t);}
       }
+      // Both terrain grids need a full cell of level shoulder beyond the asphalt.
+      const shoulder=passWidth/2+2.6;
+      const blend=ease((px-484)/12)*(1-ease((px-590)/16));
+      const weight=mix(ease((roadDistance-4)/4.2),1,blend)*(1-ease((closest-shoulder)/(25-shoulder)));
+      h=mix(h,passY,weight);
     }
     return h;
   }
 
-  function deckHeight(px,pz){
+  function deckHeight(px,pz,includeBank=true){
     if(px<580||px>1110||pz<120||pz>250)return -Infinity;
+    const gateZ=Math.abs(pz-shrineGate.z);
+    if(Math.abs(px-shrineGate.x)<7&&gateZ<5)return level+Math.min(.8,(5-gateZ)*.32);
     for(const b of allBridges){
       if(Math.abs(px-b.x)<=b.width/2&&Math.abs(pz-b.z)<=b.len/2){
         const u=(pz-b.z)/(b.len/2);
@@ -315,12 +377,23 @@ export function createEastHighlands(shorePoint,rawHeight){
         return mix(level,dk.y,t);
       }
     }
+    // The masonry caps and inset treads span the excavated terrain mesh.
+    if(includeBank&&px>=598&&px<=937&&pz>=155&&pz<=200){
+      const r=riverAt(px),edge=Math.abs(pz-r.z)-r.w/2;
+      if(edge>=0&&edge<6){
+        for(const st of bankSteps){
+          if(Math.abs(px-st.x)<st.w/2&&st.side*(pz-r.z)>0&&edge<st.run)
+            return mix(riverY+.18,level,edge/st.run);
+        }
+        return level;
+      }
+    }
     return -Infinity;
   }
 
   function waterway(p,radius=0){
     if(p.x<510||p.x>1140||p.z<125||p.z>230)return false;
-    if(deckHeight(p.x,p.z)>riverY)return false;
+    if(deckHeight(p.x,p.z,false)>riverY)return false;
     const rv=riverSample(p.x,p.z);
     return !!(rv&&rv.d<rv.w/2-.2+radius);
   }
@@ -348,8 +421,9 @@ export function createEastHighlands(shorePoint,rawHeight){
 
   return {
     name:'Kiri Highlands',EAST_MAX_X,level,riverY,inBounds,
-    roads,passRoad,southStreet,farmMainRoad,farmCrossRoad,
-    riverPts,bridges,vistaBridge,allBridges,riverTorii,fishingDecks,houses,shoppingAlley,station,farmlands,cottageLane,farmSheds,
+    roads,passRoad,passWidth,verge,passRails,southStreet,farmMainRoad,farmCrossRoad,
+    riverPts,riverAt,bankSteps,bridges,vistaBridge,allBridges,riverTorii,fishingDecks,houses,shoppingAlley,station,farmlands,cottageLane,farmSheds,
+    canalHomes,farmHomes,vistaHomes,springs,waterwheel,shrineGate,postbox,
     forestBox,forestShrines,forestPaths,forestTrees,bikeSpawns,
     solids,terrain,deckHeight,waterway,roadGrade,
   };

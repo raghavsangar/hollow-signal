@@ -3,6 +3,7 @@ import { LIGHTHOUSE, KEEPER, GRID, GRID_GATE, SWITCH, WORKSHOP_KEY, WORKSHOP, WO
   heightAt, walkHeightAt, distance, clamp, localPoint } from './geography.js';
 import { LANTERN_ENTRY, LANTERN_HEIGHT, LANTERN_LENS, LANTERN_WHEEL, insideWatchRoom, onTowerDeck } from './tower.js';
 import { storyStage } from './story.js';
+import { BOAT_DOCKS, ISLAND_DOCK } from './boat.js';
 
 export const BANISH_SECONDS=5;
 export const darkBarrierActive=game=>game.workshopKey&&game.barrierRaised&&!game.barrierCleared;
@@ -12,12 +13,31 @@ export const trapReserve=game=>game.pickedFlares.includes(4)&&!game.trapSignalUs
 const keeperFloor=game=>game.player.towerY!==null&&Math.abs(game.player.towerY-40)<.3&&insideWatchRoom(game.player);
 const within=(p,b)=>Math.abs(p.x-b.x)<(b.turn%2?b.d:b.w)/2-.2&&Math.abs(p.z-b.z)<(b.turn%2?b.w:b.d)/2-.2;
 const difference=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
-export function lensAim(game){
+const landing=BOAT_DOCKS.find(d=>d.id==='stream-landing').end;
+export function tenderPosition(t){
+  const x=ISLAND_DOCK.end.x-8,z=ISLAND_DOCK.end.z;
+  return {x:x+(landing.x+5-x)*t,z:z+(landing.z+5-z)*t,y:4};
+}
+export function lensAim(game,target={x:game.enemy.x,z:game.enemy.z,y:walkHeightAt(game.enemy.x,game.enemy.z)+2.35}){
   const y=heightAt(LIGHTHOUSE.x,LIGHTHOUSE.z)+LANTERN_LENS.y;
-  const target={x:game.enemy.x,z:game.enemy.z,y:walkHeightAt(game.enemy.x,game.enemy.z)+2.35};
   return{origin:{...LANTERN_LENS,y},target,
     yaw:Math.atan2(target.x-LANTERN_LENS.x,target.z-LANTERN_LENS.z),
     pitch:Math.atan2(target.y-y,distance(LANTERN_LENS,target))};
+}
+export function tenderBearing(game){
+  const aim=lensAim(game,tenderPosition(game.crossing));
+  const yaw=difference(aim.yaw,game.lensYaw),pitch=aim.pitch-game.lensPitch;
+  return {yaw,pitch,aligned:Math.hypot(yaw,pitch)<.023};
+}
+export function signalTender(game){
+  if(!game.operatingLens||game.banished||game.lampReplies>=2||game.elapsed<game.lampFlashUntil)return;
+  if(!tenderBearing(game).aligned){
+    game.events.push({type:'missed-signal'});return;
+  }
+  game.lampFlashUntil=game.elapsed+.45;
+  game.lampReplies++;
+  game.events.push({type:game.lampReplies===1?'first-reply':'tender-moving'});
+  if(game.lampReplies===2)checkpoint(game);
 }
 export function finaleInteraction(game){
   if(!game.rescued)return null;
@@ -30,7 +50,7 @@ export function finaleInteraction(game){
     return action('lantern-door',game.lanternOpen?'Lantern access open':lanternReady(game)?'Open the main lighthouse room':'Main lantern / locked');
   if(p.towerY>=LANTERN_HEIGHT-.3){
     if(!game.moonstonePlaced&&near(LANTERN_LENS,2.9))return action('moonstone-install','Place the moonstone before the lens');
-    if(game.moonstonePlaced&&near(LANTERN_WHEEL,2.2))return action('lens-control','Turn the lens / A-D bearing, W-S elevation');
+    if(game.moonstonePlaced&&near(LANTERN_WHEEL,2.2))return action('lens-control','Take the brass wheel');
     return null;
   }
   if(p.towerY!==null)return null;
@@ -130,7 +150,7 @@ export function useFinaleInteraction(game,action){
 }
 export function moveLens(game,input,dt){
   const fine=input.sprint?.18:game.binoculars?Math.max(.06,1/game.zoom):1;
-  game.lensYaw+=(clamp(input.right||0,0,1)-clamp(input.left||0,0,1))*dt*.32*fine;
+  game.lensYaw+=(clamp(input.left||0,0,1)-clamp(input.right||0,0,1))*dt*.32*fine;
   game.lensYaw=Math.atan2(Math.sin(game.lensYaw),Math.cos(game.lensYaw));
   game.lensPitch=clamp(game.lensPitch+((input.forward||0)-(input.backward||0))*dt*.12*fine,-.18,.28);
   const end={x:LANTERN_LENS.x+Math.sin(game.lensYaw)*Math.cos(game.lensPitch)*1100,
@@ -160,9 +180,14 @@ export function updateFinale(game,dt,world,clearSight){
       &&Math.abs(game.lensPitch-aim.pitch)<.005
       &&clearSight(aim.origin,aim.target,world,aim.origin.y,aim.target.y,{gateOpen:true});
     game.beamFocus=hits?game.beamFocus+dt:0;
-    if(game.beamFocus+1e-8>=BANISH_SECONDS){
+    if(game.operatingLens&&game.lampReplies===2&&game.elapsed>=game.lampFlashUntil&&tenderBearing(game).aligned){
+      // The tender waits at the edge of the light rather than resetting the crossing on a missed turn.
+      game.crossing=Math.min(1,game.crossing+dt/15);
+      if(game.crossing>=1-1e-8)game.broughtHome=true;
+    }
+    if(game.broughtHome||game.beamFocus+1e-8>=BANISH_SECONDS){
       game.banished=true;game.banishedAt=game.elapsed;game.ghostActive=false;game.threat=0;
-      game.events.push({type:'banished'});checkpoint(game,'lantern');
+      game.events.push({type:game.broughtHome?'landed':'banished'});checkpoint(game,'lantern');
     }
   }
   if(game.banished&&!game.finalBlackout&&keeperFloor(game)){
@@ -192,15 +217,16 @@ export function finaleObjective(game){
   return{
     gargoyles:['Locate the moonstone.',`Turn the three Marine Drive gargoyles toward the moon. ${game.gargoyleTurns.filter(turn=>turn===0).length} / 3 aligned.`],
     'moonstone-found':['The moonstone has answered.','Collect it from the lighthouse Marine Drive.'],
-    trap:['Trap the ghost near the fireplace.',game.cageArmed?'Lure her beneath the cage with a flare. Wait at the winch, then cut the rope.':'Raise the timber cage at the original burned clearing. Keep one signal for the trap.'],
+    trap:['The clearing',game.cageArmed?'Lure her beneath the cage with a flare. Wait at the winch, then cut the rope.':'The Geisha follows fire. Raise the cage at the burned clearing to hold her while you relight the tower.'],
     purify:['Get Rid of the Dark Magic',game.holyWaterFound?'Pour the priest\'s holy water over the feeder gate.':'Collect the holy water from the priest\'s house.'],
     repair:['Restore the city power.',game.fuseFound?'Fit the replacement fuse inside the cleansed feeder.':game.workshopKey?
       'Find the replacement fuse in the mid-valley hardware workshop. The keeper\'s survey identifies the address.':'The service hut at the feeder holds the hardware workshop key.'],
     lantern:['Go to the lighthouse and place the moonstone.','The lantern access is unlocked. Take the straight stairs above the keeper\'s gallery.'],
-    banish:['Hold the lunar beam on the caged Geisha.','Use the brass wheel. A/D turns; W/S tilts; Shift or binoculars gives fine control. Keep the beam on her for five uninterrupted seconds.'],
-    retire:['Stillwater is at peace.','Return to the keeper\'s room and retire for the night.'],
-    balcony:['Now what happened?','The lights went out again. Step onto the balcony to investigate.'],
-    celebration:['The shore is celebrating.','Stay and watch the fireworks as long as you like. Press E at the keeper-room bed when you are ready to end the level.'],
+    banish:game.lampReplies===2?['The long light','Keep the beam on Mio’s boat to guide her to Stream Landing. If you lose her, she will wait.']:
+      ['The forty-first passenger',game.operatingLens?'Hold the beam on the cage for five seconds to banish her, or aim down at the amber light off Heron Isle and signal twice.':'Use the brass wheel. The cage is on the ridge. A second light is blinking on the lake.'],
+    retire:[game.broughtHome?'Forty-one ashore.':'The cage is empty.','Return to the keeper’s room.'],
+    balcony:['An open channel','Ren is calling from Stream Landing. Step onto the balcony to hear the transmission.'],
+    celebration:[game.broughtHome?'All accounted for.':'The unanswered light.','Watch the fireworks or explore the shore. Rest in the keeper’s bed when you’re ready to end the night.'],
   }[game.stage]||null;
 }
 export function finaleTarget(game){
@@ -212,7 +238,7 @@ export function finaleTarget(game){
     purify:{point:game.holyWaterFound?GRID_GATE:HIDDEN_HOUSE,label:game.holyWaterFound?'DARK SEAL / FEEDER GATE':'PRIEST\'S HOUSE / HOLY WATER'},
     repair:game.fuseFound?{point:SWITCH,label:'REPLACE THE FEEDER FUSE'}:workshopTarget(game),
     lantern:{point:LANTERN_ENTRY,label:'LIGHTHOUSE / UPPER LANTERN'},
-    banish:{point:CAGE,label:'CAGED GEISHA / LENS TARGET'},
+    banish:game.lampReplies===2?{point:tenderPosition(game.crossing),label:'MIO / STREAM LANDING'}:{point:CAGE,label:'CAGED GEISHA'},
     retire:{point:KEEPER,label:'KEEPER\'S ROOM'},
     balcony:{point:{x:LIGHTHOUSE.x,z:LIGHTHOUSE.z-10.5},label:'OBSERVATION BALCONY'},
     celebration:{point:{x:KEEPER.x-5.7,z:KEEPER.z+1},label:'KEEPER BED / END WHEN READY'},

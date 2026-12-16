@@ -82,7 +82,17 @@ export function buildEastHighlandScenes({
       block(stGroup, railMat, (st.x0 + st.x1) / 2, eh.level + .14, tz + rz, st.x1 - st.x0, .09, .08);
     }
   }
-  instances(stGroup, box, tieMat, ties, false);
+  // Keep the sleepers out of batch(), which bakes ordinary meshes only.
+  instances(root, box, tieMat, ties, false);
+  for (let x = st.x0 + 2; x < st.x1; x += 1.4) {
+    if (st.crossings.some(cx => Math.abs(x - cx) < 6) || Math.abs(x - 845) < 31) continue;
+    for (const side of [-1, 1]) {
+      const z = st.trackZ + side * (3.9 + .35 * Math.sin(x));
+      const h = .88 + .37 * Math.cos(x * .34);
+      piece(stGroup, plane, x % 7 < 1.5 ? materials.flowers : materials.shrub,
+        x, heightAt(x,z) + h * .37, z, 2.34, h).rotation.y = Math.sin(x) * .62;
+    }
+  }
 
   const hazardMat = new THREE.MeshStandardMaterial({
     map: canvasTexture(128, (ctx, s) => {
@@ -291,12 +301,17 @@ export function buildEastHighlandScenes({
       for (const vx of [-5.2, -1.8, 1.8, 5.2]) block(cg, steelDark, vx, 3.80, 0, 1.4, .16, 1.1);
       // Passenger & cab windows along both sides + sliding boarding doors
       for (const sz of [-1.44, 1.44]) {
+        block(cg, bodyCream, 0, 1.84, sz, st.train.carLen, .09, .025);
+        block(cg, steelDark, 0, 3.48, sz, st.train.carLen, .055, .055);
         for (let wx = -6.2; wx <= 6.2; wx += 1.55) {
           if (Math.abs(Math.abs(wx) - 4.65) < .3) {
             block(cg, bodyRed, wx, 2.15, sz, 1.12, 2.15, .04);
             block(cg, glassMat, wx, 2.66, sz * 1.01, .84, .88, .04);
+            for (const dx of [-.5,.5]) block(cg, steelDark, wx + dx, 2.15, sz * 1.02, .035, 2.1, .05);
+            block(cg, steelMat, wx, 1.01, sz * 1.04, 1.14, .07, .21);
           } else {
             block(cg, glassMat, wx, 2.66, sz, 1.05, .88, .05);
+            block(cg, steelMat, wx, 2.81, sz * 1.02, 1.06, .038, .04);
           }
         }
       }
@@ -308,6 +323,9 @@ export function buildEastHighlandScenes({
       for (const sz of [-.88, .88]) {
         block(cg, glassMat, endX, 2.70, sz, .08, .78, .76);
         block(cg, headlightMat, endX + dir * .03, 3.32, sz * .85, .08, .22, .22);
+        rod(cg, [endX + dir * .065, 2.34, sz - .27], [endX + dir * .065, 2.69, sz + .22], .022, steelDark);
+        block(cg, steelDark, endX + dir * .06, 1.38, sz, .14, .18, .39);
+        block(cg, steelMat, endX + dir * .05, 1.98, sz * .51, .08, 1.51, .045);
       }
       block(cg, bodyCream, endX + dir * .02, 1.85, 0, .06, .42, .88);
       block(cg, headlightMat, endX + dir * .03, 3.34, 0, .08, .20, .56);
@@ -507,6 +525,15 @@ export function buildEastHighlandScenes({
     spreadSakura(vistaB.x + 11.5, vistaB.z - 22.0, -1, 1.45);
     spreadSakura(vistaB.x - 9.5, vistaB.z + 21.5, 1, 1.25);
     spreadSakura(vistaB.x + 11.0, vistaB.z + 22.0, -1, 1.30);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      for (let i = 0; i < 13; i++) {
+        const x = vistaB.x + sx * (4.7 + i * .79), z = vistaB.z + sz * (20.6 + Math.sin(i * 1.8));
+        const y = heightAt(x,z), h = .8 + .38 * Math.cos(i * .9);
+        piece(vGroup, rockGeo, materials.rock, x, y - .1, z, .79, .53, .87).rotation.y = i;
+        for (let j = 0; j < 2; j++) piece(vGroup, plane, i % 4 ? materials.shrub : materials.flowers,
+          x, y + .39 + h * .24, z, 1.65, h).rotation.y = i + j * pi / 2;
+      }
+    }
     // Low moss-tinted stratified shoreline rocks nestled smoothly at water's edge (copilot-image-3b513c.png)
     const shoreRock = materials.stone.clone(); shoreRock.color.set(0x6d6a5c);
     for (const [rx, rz, rw, rh, rd] of [

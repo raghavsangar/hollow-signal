@@ -2,7 +2,12 @@ import './style.css';
 import { Controller, lookWithController } from '../../2/src/controller.js';
 import { createScene } from './world.js';
 import { Soundscape } from './audio.js';
-import { BOAT_DOCKS, ISLAND_DOCK, aboard, drivenVehicle } from './core.js';
+import { BOAT_DOCKS, ISLAND_DOCK, aboard, drivenVehicle, windRadio } from './core.js';
+import { cases, caseTarget } from './night.js';
+import { briefing, journalEntry } from './story-guide.js';
+import { lensAim, signalTender, tenderBearing, tenderPosition } from './finale.js';
+import { LANTERN_LENS } from './tower.js';
+import { racePath, paceCar } from './kiri-race.js';
 import { createWorldData, createGame, createTownGame, saveGame, updateGame, interact as act, interaction, objective, objectiveTarget, playerEye, blocked,
   toggleBinoculars, changeZoom, toggleDrivingView, drivingCamera, clamp, shorePoint, LIGHTHOUSE, FIRE, ISLAND,
   GRID, BUILDINGS, ROADS, FOREST_PATH, GRID_ROAD, GRID_APPROACH, PROMENADE, MAP_SIZE, STAIR_PATHS, heightAt, ghostCanSee, aimsAt, lineOfSight } from './core.js';
@@ -18,11 +23,15 @@ const defaults={volume:65,sensitivity:50,controllerSensitivity:50,brightness:100
 let settings={...defaults},saved=null,townSaved=null,lastMode='town',world,view,game=null,menuPreview=null,paused=false,mode='keyboard',pad=null,controllerCrouch=false;
 let lastFrame=0,time=0,frames=0,subtitleUntil=0,menuReturn=null,lastMenu=null,expanded=false,endingAt=0;
 let readingReturn=false,arcadeTimer=null,lastMapDraw=-1,lastMapAria='',lastMapCaption='';
+let previewDirty=true;
+let introPage=0,reviewing=false;
+let storyPreview=null;
 const domCache=new Map();
 function setText(id,val){const k='t:'+id;if(domCache.get(k)!==val){domCache.set(k,val);$(id).textContent=val;}}
 function setHidden(id,val){const b=!!val,k='h:'+id;if(domCache.get(k)!==b){domCache.set(k,b);$(id).hidden=b;}}
 function syncMenuPreview(){
   if(!$('menu-time'))return;
+  previewDirty=true;
   if(!menuPreview)menuPreview=createTownGame();
   const hour=Number($('menu-time').value),season=$('menu-season').value,weather=$('menu-weather').value;
   setTownPreset(menuPreview,{hour,season,weather,festival:season==='summer'&&hour>=18});
@@ -60,6 +69,7 @@ function save(){
 function setMode(value){
   if(mode===value)return;mode=value;document.body.classList.toggle('controller-mode',value==='controller');
   for(const element of document.querySelectorAll('[data-controller]'))element.textContent=element.dataset[value==='controller'?'controller':'keyboard'];
+  if(!$('briefing').hidden)$('briefing-keys').textContent=briefing[introPage][value==='controller'?'pad':'keys'];
   if(value==='keyboard'){controllerCrouch=false;document.querySelectorAll('.controller-focus').forEach(e=>e.classList.remove('controller-focus'));}
 }
 function controls(){
@@ -77,6 +87,7 @@ async function lockPointer(){
   catch{subtitle('Click Resume to capture the mouse.');return false;}
 }
 function applySettings(){
+  previewDirty=true;
   sound.configure(settings);view?.configure(settings);
   $('grain').style.display=settings.motion?'':'none';
   for(const key of ['volume','sensitivity','controllerSensitivity','brightness']){
@@ -92,7 +103,8 @@ async function start(continuing=false){
   $('hud').hidden=false;document.activeElement?.blur();expanded=false;$('map-panel').classList.remove('expanded');lastMapDraw=-1;
   save();sound.start().catch(()=>subtitle('Audio is unavailable. Visual cues remain active.'));
   if(!(mode==='controller'&&pad?.connected)&&!await lockPointer())pause();
-  subtitle(continuing?'What a peaceful night':'A full moon, with the city glow reflecting in the lake.',6);
+  subtitle(continuing?`Resuming: ${objective(game)[0]}  /  ${mode==='controller'?'D-pad right':'J'} opens your story journal.`:
+    'Ren: “There. Just below the ridge. It’s moving.”',5);
   refresh(true);
 }
 async function startTown(continuing=false){
@@ -106,16 +118,48 @@ async function startTown(continuing=false){
   $('hud').hidden=false;document.activeElement?.blur();expanded=false;$('map-panel').classList.remove('expanded');lastMapDraw=-1;
   save();sound.start().catch(()=>subtitle('Audio is unavailable. Visual cues remain active.'));
   if(!(mode==='controller'&&pad?.connected)&&!await lockPointer())pause();
+  subtitle(continuing?'':`${mode==='controller'?'D-pad right':'J'} opens the Almanac for photos and discoveries. Start Story from Pause when you’re ready.`,7);
   refresh(true);
+}
+function showBriefing(page=0){
+  introPage=page;
+  const entry=briefing[page];
+  $('briefing-page').textContent=`NIGHT WATCH  /  02:17 AM  /  ${page+1} OF ${briefing.length}`;
+  $('briefing-title').textContent=entry.heading;
+  $('briefing-story').textContent=entry.story;
+  $('briefing-action').textContent=entry.action;
+  $('briefing-keys').textContent=mode==='controller'?entry.pad:entry.keys;
+  $('briefing-next').textContent=page===briefing.length-1?(reviewing?'RETURN TO JOURNAL':'BEGIN WATCH'):'NEXT →';
+  $('briefing-back').textContent=page?'BACK':reviewing?'RETURN TO JOURNAL':'BACK TO TOWN';
+  $('briefing-skip').hidden=page===briefing.length-1||reviewing;
+  $('briefing').hidden=false;$('briefing').querySelector('.modal-panel').scrollTop=0;
+  $('briefing-next').focus({preventScroll:true});controller.suppress();lastMenu=null;
+}
+function finishBriefing(begin){
+  $('briefing').hidden=true;
+  storyPreview=null;
+  if(reviewing){
+    reviewing=false;$('reading').hidden=false;$('briefing-replay').focus();
+  }else if(begin)start();
+  else $('pause').hidden=false;
+  controller.suppress();lastMenu=null;
+}
+function previousPage(){
+  if(introPage)showBriefing(introPage-1);else finishBriefing(false);
 }
 function switchMode(){
   if(!game||game.phase!=='playing')return;
   save();
-  if(game.life)start(false);
-  else startTown(!!townSaved);
+  if(!game.life)startTown(!!townSaved);
+  else if(saved)start(true);
+  else{
+    pause();$('pause').hidden=true;
+    storyPreview=createGame();
+    showBriefing();
+  }
 }
 function syncTownPause(){
-  $('mode-switch').textContent=game?.life?'START STORY & BLACKOUT →':'SWITCH TO TOWN LIFE →';
+  $('mode-switch').textContent=game?.life?(saved?'RESUME STORY →':'START STORY & BLACKOUT →'):'SWITCH TO TOWN LIFE →';
   const panel=$('town-life-panel');
   if(!game?.life){panel.hidden=true;return;}
   panel.hidden=false;
@@ -135,6 +179,7 @@ async function resume(){
   paused=false;keys.clear();controller.suppress();$('pause').hidden=true;document.activeElement?.blur();sound.start().catch(()=>{});
 }
 function title(){
+  previewDirty=true;
   if(game?.phase!=='won')save();sound.pause();game=null;paused=false;endingAt=0;keys.clear();controller.suppress();
   if(arcadeTimer){clearInterval(arcadeTimer);arcadeTimer=null;}
   if(document.pointerLockElement)document.exitPointerLock();
@@ -151,13 +196,15 @@ function openTownJournal(discovery=null){
   const life=game.life,now=townNow(life);
   readingReturn=paused;paused=true;keys.clear();controller.suppress();sound.pause();save();
   $('pause').hidden=true;$('reading').hidden=false;
+  $('reading-label').textContent='TOWN LIFE / ALMANAC / PAUSED';
+  $('close-reading').textContent='RETURN →';
   if(discovery){
     $('document-title').textContent=discovery.photoTitle;
     $('document-body').textContent=discovery.story;
     $('document-inscription').textContent=`Discovered at ${discovery.title} (${life.finds.length}/${DISCOVERIES.length} family photographs)`;
     $('document-inscription').hidden=false;
     $('document-hidden').hidden=true;
-    $('document-thought').textContent='Saved to your Stillwater Family Album (press J anytime to view).';
+    $('document-thought').textContent='Saved to your family album in the Stillwater Almanac.';
   }else{
     const albums=DISCOVERIES.map(d=>life.finds.includes(d.id)?`[x] ${d.photoTitle}\n    ${d.story}`:`[ ] ${d.title} — Undiscovered`).join('\n\n');
     const fishList=Object.entries(life.fishCaught).map(([k,n])=>`${k} x${n}`).join(', ')||'None yet';
@@ -209,7 +256,28 @@ function closeArcade(){
 }
 function openDocument(id){
   if(!game)return;
-  const text=documentText(id,game);readingReturn=paused;
+  const journal=id==='journal',n=game.night;
+  $('reading-label').textContent=journal?'STORY JOURNAL / MAIN STORY / PAUSED':'RECOVERED DOCUMENT / PAUSED';
+  $('journal-nav').hidden=!journal;
+  $('close-reading').textContent=journal?`RETURN TO STORY / ${mode==='controller'?'B':'J'}`:'KEEP THE RECORD & RETURN →';
+  let text;
+  if(journal){
+    const [title,detail]=objective(game),{story,tip}=journalEntry(game,mode==='controller');
+    text={title,body:story,inscription:`Next: ${detail}`,thought:'Optional investigations never replace the main story. Pin one for a blue marker, or select it again to unpin.'};
+    $('journal-help').textContent=tip;
+    $('case-toggle').textContent=`OPTIONAL INVESTIGATIONS  /  ${n.done.length} OF ${cases.length}`;
+    $('case-toggle').setAttribute('aria-expanded','false');
+    $('case-list').replaceChildren(...cases.map(entry=>{
+      const button=document.createElement('button'),done=n.done.includes(entry.id),pinned=n.pin===entry.id;
+      const replay=done&&entry.id==='race';
+      button.disabled=done&&!replay;button.setAttribute('aria-pressed',String(pinned));
+      const detail=done?entry.record:caseTarget(game,entry).detail;
+      button.textContent=`${pinned?'UNPIN':replay?'REPLAY':done?'CLOSED':'PIN'}  /  ${entry.name}  /  ${entry.location}\n${detail}${replay&&n.best?` Best ${n.best.toFixed(2)} s.`:''}`;
+      button.onclick=()=>{n.pin=pinned?null:entry.id;save();closeDocument();refresh(true);};
+      return button;
+    }));
+  }else text=documentText(id,game);
+  readingReturn=paused;
   paused=true;keys.clear();controller.suppress();sound.pause();save();
   $('pause').hidden=true;$('reading').hidden=false;
   $('document-title').textContent=text.title;$('document-body').textContent=text.body;
@@ -218,14 +286,15 @@ function openDocument(id){
   $('document-thought').textContent=text.thought;$('document-sheet').classList.toggle('long-letter',id==='note');
   $('reading').querySelector('.modal-panel').scrollTop=0;
   if(document.pointerLockElement)document.exitPointerLock();
-  $('close-reading').focus({preventScroll:true});lastMenu=null;
+  $(journal?'case-toggle':'close-reading').focus({preventScroll:true});lastMenu=null;
 }
 function closeDocument(){
+  $('case-list').hidden=true;$('journal-nav').hidden=true;
   $('reading').hidden=true;$('pause').hidden=false;
   if(!readingReturn)resume();
   controller.suppress();lastMenu=null;
 }
-function menu(){return ['arcade-modal','reading','settings','guide','pause','ending','menu'].map($).find(e=>!e.hidden);}
+function menu(){return ['briefing','arcade-modal','reading','settings','guide','pause','ending','menu'].map($).find(e=>!e.hidden);}
 function focusControl(element,scroll=true){
   document.querySelectorAll('.controller-focus').forEach(e=>e.classList.remove('controller-focus'));
   element.classList.add('controller-focus');element.focus({preventScroll:true});
@@ -236,7 +305,11 @@ function controllerMenu(element,dt){
   const list=[...element.querySelectorAll('button:not(:disabled),input,select')].filter(e=>e.getClientRects().length);
   if(!list.length)return;
   let index=list.indexOf(document.activeElement);
-  if(lastMenu!==element||index<0){index=0;focusControl(list[index],element.id!=='reading');}lastMenu=element;
+  if(lastMenu!==element||index<0){
+    index=element.id==='menu'?Math.max(0,list.indexOf($('start'))):0;
+    focusControl(list[index],element.id!=='reading');
+  }
+  lastMenu=element;
   if(pad.menuY){index=(index+pad.menuY+list.length)%list.length;focusControl(list[index]);}
   const selected=list[index];
   if(pad.menuX){
@@ -246,7 +319,8 @@ function controllerMenu(element,dt){
   }
   const panel=element.querySelector('.modal-panel');if(panel)panel.scrollTop+=pad.look.y*dt*450;
   if(pad.back||pad.pause){
-    if(element.id==='reading')closeDocument();
+    if(element.id==='briefing')previousPage();
+    else if(element.id==='reading')closeDocument();
     else if(['settings','guide'].includes(element.id))closeModals();
     else if(element.id==='pause')resume();
     else if(element.id==='ending')title();
@@ -255,6 +329,7 @@ function controllerMenu(element,dt){
   if(pad.confirm)selected.click();
 }
 function toggleLight(){
+  if(game.operatingLens){signalTender(game);return;}
   if(game.life?.cycling){sound.event('bike-bell',game);subtitle('Ding-ding! Residents glance over and wave.',3);return;}
   if(game.hiding||game.binoculars||['approach','hide'].includes(game.stage)){subtitle('Keep the light covered.',3);return;}
   game.flashlight=!game.flashlight;sound.event('flashlight',game);
@@ -276,8 +351,8 @@ function poll(dt){
   pad=controller.poll(time,document.hasFocus()&&!document.hidden);
   const cameraPressed=!cameraWasDown&&controller.buttons[11]&&!controller.waitForNeutral;
   const flarePressed=!flareWasDown&&controller.buttons[6]&&!controller.waitForNeutral;
-  $('controller-status').textContent=pad.connected?'CONTROLLER CONNECTED / A TO SELECT / RT BINOCULARS'
-    :pad.status==='unavailable'?'CONTROLLER ACCESS UNAVAILABLE / KEYBOARD AND MOUSE READY':'KEYBOARD / MOUSE / STANDARD CONTROLLER';
+  setText('controller-status',pad.connected?'CONTROLLER CONNECTED / A TO SELECT / RT BINOCULARS'
+    :pad.status==='unavailable'?'CONTROLLER ACCESS UNAVAILABLE / KEYBOARD AND MOUSE READY':'KEYBOARD / MOUSE / STANDARD CONTROLLER');
   if(pad.disconnected&&mode==='controller'){pause();setMode('keyboard');return;}
   if(pad.active)setMode('controller');
   const activeMenu=menu();if(activeMenu){controllerMenu(activeMenu,dt);return;}
@@ -285,6 +360,10 @@ function poll(dt){
   if(pad.pause){pause();return;}
   if(pad.back){if(game.hiding||game.operatingLens)act(game,world);else controllerCrouch=!controllerCrouch;}
   if(pad.light)toggleLight();if(pad.map)toggleMap();if(pad.flare)useOptics();
+  if(pad.menuX){
+    if(controller.buttons[15]){if(game.life)openTownJournal();else openDocument('journal');return;}
+    if(!game.life&&controller.buttons[14])windRadio(game);
+  }
   if(cameraPressed)toggleDrivingView(game);
   if(flarePressed)takeTownPhotoOrFlare();
   const scale=game.binoculars?1/game.zoom:game.hiding?.5:1;
@@ -296,6 +375,16 @@ $('start').onclick=()=>startTown(false);
 $('continue').onclick=()=>lastMode==='story'&&saved?start(true):townSaved?startTown(true):start(true);
 $('mode-switch').onclick=switchMode;
 $('ingame-mode-btn').onclick=switchMode;
+$('briefing-next').onclick=()=>introPage<briefing.length-1?showBriefing(introPage+1):finishBriefing(true);
+$('briefing-skip').onclick=()=>finishBriefing(true);
+$('briefing-back').onclick=previousPage;
+$('briefing-replay').onclick=()=>{reviewing=true;$('reading').hidden=true;showBriefing();};
+$('case-toggle').onclick=()=>{
+  const list=$('case-list');
+  list.hidden=!list.hidden;
+  $('case-toggle').setAttribute('aria-expanded',String(!list.hidden));
+  if(!list.hidden)$('case-toggle').scrollIntoView({block:'start'});
+};
 for(const id of ['menu-time','menu-season','menu-weather'])$(id).addEventListener('input',syncMenuPreview);
 $('town-dawn').onclick=()=>{setTownPreset(game,{hour:6});syncTownPause();refresh();save();};
 $('town-morning').onclick=()=>{setTownPreset(game,{hour:8.5});syncTownPause();refresh();save();};
@@ -340,7 +429,11 @@ document.addEventListener('keydown',event=>{
     if(['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(event.code)){event.preventDefault();keys.add(event.code);}
     return;
   }
-  if(!$('reading').hidden&&['Escape','KeyE'].includes(event.code)){event.preventDefault();if(!event.repeat)closeDocument();return;}
+  if(!$('briefing').hidden){
+    if(event.code==='Escape'){event.preventDefault();if(!event.repeat)previousPage();}
+    return;
+  }
+  if(!$('reading').hidden&&['Escape','KeyE','KeyJ'].includes(event.code)){event.preventDefault();if(!event.repeat)closeDocument();return;}
   if(!game||paused||game.phase!=='playing')return;
   if(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyF','KeyB','KeyM','KeyC','KeyV','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Equal','Minus','BracketLeft','BracketRight'].includes(event.code))event.preventDefault();
   keys.add(event.code);if(event.repeat)return;
@@ -352,7 +445,8 @@ document.addEventListener('keydown',event=>{
   if(event.code==='KeyV')toggleDrivingView(game);
   if(event.code==='KeyG')takeTownPhotoOrFlare();
   if(event.code==='KeyK')switchMode();
-  if(event.code==='KeyJ'){if(game.life)openTownJournal();else if(game.noteRead||game.scrollRead)openDocument(game.noteRead?'note':'scroll');}
+  if(event.code==='KeyJ'){if(game.life)openTownJournal();else openDocument('journal');}
+  if(event.code==='KeyQ')windRadio(game);
   if(['Equal','BracketRight'].includes(event.code))changeZoom(game,1);
   if(['Minus','BracketLeft'].includes(event.code))changeZoom(game,-1);
 });
@@ -363,20 +457,24 @@ addEventListener('beforeunload',()=>{if(game?.phase!=='won')save();});
 $('enable-audio').onclick=()=>sound.start().catch(()=>{});
 function events(){
   for(const event of game.events.splice(0)){
-    sound.event(event.type,game);
+    sound.event(event.type,game,event);
     const text={
-      stairs:'The keeper room of South Quay is at the top of the lighthouse.',
-      blackout:'A power cut?. There is smoke visible from the forest area. Perhaps I should take a better look from the watchtower.',
+      stairs:'The stairs lead to the gallery. The keeper’s room is just inside.',
+      blackout:'Ren? Come in, Ren. I can see smoke, but the whole shore just went dark.',
       summit:game.hasBinoculars?'Inspect the forest fire.'
         :"The keeper left field glasses on the desk inside the keeper room.",
       'optics-missing':"There are binoculars in the watchtower's keeper room.",
-      'optics-collected':'Return to the gallery and examine the forest fire.',
-      ground:'The Geisha is gone for now. I must tread carefully in the city',
-      revealed:'Damn, the backup generator of lighthouse went off. Hide quickly! The Geisha is coming.',
+      'optics-collected':`Back on the gallery, use ${mode==='controller'?'RT and D-pad up':'B and the mouse wheel'} to examine the fire at 20x.`,
+      ground:'She can hear my steps. I can leave the wind-up radio behind to draw her away.',
+      revealed:'The backup generator just died. She saw me.',
       'search-house':'The last stair creaks. Footsteps cross the watch room.',
+      'watch-room-hum':'Two short notes, one long. Dad used to whistle that through the floorboards when I was scared.',
+      'watch-room-whisper':'She stops humming. “Keeper. Why are her shoes still here?”',
       hide:'Stay still till the area is safe.',
       unhide:'Listen before moving.',
-      departed:'I must investigate the forest fire.',
+      departed:'She’s going downstairs. The utility crew keeps a spare key in the clearing where the fire started.',
+      echo:event.text,
+      heard:'She heard something. Leave the spot quietly.',
       spotted:'She has seen you. Break the sightline.',
       lost:'She lost sight of you. Keep cover and wait till she goes away.',
       clear:'It is safe now.',
@@ -385,9 +483,9 @@ function events(){
       key:'This key opens the Feeder Substation Gate.',
       unlock:'The chain falls away. The main feeder is inside.',
       power:'The contactor closes. Streetlights return, and the service-hut door swings open.',
-      'fuse-failed':'A fuse ruptures. The entire shore falls dark again. The Geisha might be coming.',
-      'flare-rescue':'Flares rise from the road in front of the lighthouse. The Geisha is distracted fortunately.',
-      'friend-seen':'A figure is waving from the gallery. Whoever sent those flares just saved your life.',
+      'fuse-failed':'The fuse just blew. I can hear her on the gravel.',
+      'flare-rescue':'A flare from South Quay! She’s following it. Who’s up there?',
+      'friend-seen':'Two short flashes. One long. Ren and I used to do that from opposite banks. “I can see you.”',
       'workshop-key':'KASAI ELECTRICAL. A workshop key, but no address. The workshop is not yet marked on your survey.',
       'workshop-marked':'A service annotation identifies Kasai Electrical. Its location is now marked on your map.',
       'workshop-locked':'The electrical workshop is locked. Its service key is missing.',
@@ -400,7 +498,7 @@ function events(){
       'flare-burst':'The flare ignites. Her attention turns toward the light.',
       'pool-inscription':POOL_INSCRIPTION,
       'moon-water':'The long paper settles over the reflected moon. Pale marks begin to gather beneath the writing.',
-      'house-revealed':'A second message emerges. It looks like an address.',
+      'house-revealed':'I know that handwriting. Dad wrote a correction to the log.',
       'fuse-collected':'A replacement ceramic feeder fuse.',
       'holy-water':'A sealed flask of holy water.',
       'dark-barrier':'Dark magic seals the feeder gate. I need to find a way to counter it.',
@@ -414,22 +512,27 @@ function events(){
       'flare-reserved':'The final sealed signal belongs beneath the prepared cage to catch the Geisha',
       'cage-set':'The cage rises onto its ropes. Send a flare beneath it and wait at the winch. Cut when she enters.',
       'cage-wait':'Keep your hand near the rope. Let the signal draw her completely under the cage.',
-      'cage-caught':'The rope parts. Iron slams around her, and the scream tears through the clearing.',
+      'cage-caught':'Through the bars she points past me, toward Heron Isle. “She’s afraid of the dark.”',
       'repair-unsafe':'She will destroy the feeder again. Trap her before restoring the current.',
       'repair-cursed':'The black seal still binds the feeder. Cleanse the gate with holy water.',
       'fuse-missing':'The carrier needs a replacement fuse. Kasai Electrical is in the middle valley.',
       'power-stable':'The new fuse holds. Street lamps and indoor lights return. The main lantern access is now unlocked.',
       'lantern-locked':game.hasMoonstone?'The main lantern remains sealed until the Geisha is caged and the feeder is safe.':'The main lantern is sealed.',
       'lantern-open':'The main lighthouse room opens. Follow the straight stair above the keeper\'s room.',
-      'moonstone-installed':'The moonstone sits before the Fresnel lens. Use the brass wheel to turn its light toward the cage.',
-      'lens-control':'A/D or left stick turns the lens; W/S tilts it. Hold Shift / LB for fine adjustments. Binoculars still work. E / A leaves the controls.',
+      'moonstone-installed':'There it is again. Two short flashes and a long one. This time it’s coming from the water.',
+      'lens-control':'Turn and tilt with WASD / left stick. Hold Shift / LB for fine control. E / A leaves the wheel.',
+      'missed-signal':'Aim down at the amber lamp off Heron Isle before you signal.',
+      'first-reply':'One short flash. She answered. Send another.',
+      'tender-moving':'Her boat is moving. Keep the light on her all the way to the pier.',
+      landed:'A woman steps onto the pier. Mio drops the lamp and runs into her arms.',
       'lens-leave':'The lens holds its bearing.',
       'lens-quiet':'The Geisha is gone for good. It is time to return to the keeper\'s room.',
       'banished':'The moonstone light chars the pale face into drifting ash. The Geisha is gone. Return to the keeper\'s room.',
-      'final-blackout':'Now what happened? Not again. I should check the balcony.',
+      'final-blackout':game.broughtHome?'The lights go out. The shoes are gone. From the balcony, a radio crackles.':'The lights go out. The shoes are still here. From the balcony, a radio crackles.',
       'bed-wait':'Something is happening outside. Check the balcony first.',
-      celebration:'Flares flower over the lake. The city is celebrating; E at the keeper bed ends the night.',
-      'car-enter':'W / S: throttle and reverse. A / D: steer. Space / LB: brake. V / R3: change view. E / A: leave when stopped.',
+      celebration:game.broughtHome?'Ren, from Stream Landing: “She made me count them again. Forty-one. You can write it down now.”':
+        'Ren, from Stream Landing: “I can see the fireworks. But that light off the island … it’s still asking.”',
+      'car-enter':'W: accelerate. S: brake / reverse. Tap S while steering to drift, even with W held. Space / LB: hard brake. V / R3: view.',
       'car-brake':'The car stops. Press interact again to leave.',
       'car-blocked':'The doors are obstructed. Move to a clear stretch of road.',
       'car-exit':'The engine falls quiet. Listen before moving.',
@@ -448,7 +551,7 @@ function events(){
       'bike-exit':event.text,
       'town-discovery':event.text,
     }[event.type];
-    if(text)subtitle(text,['revealed','summit','departed','town-talk','town-discovery'].includes(event.type)?9:6);
+    if(text)subtitle(text,event.duration??(['revealed','summit','departed','town-talk','town-discovery'].includes(event.type)?9:6));
     if(event.type==='town-discovery'&&event.discovery)openTownJournal(event.discovery);
     if(event.type==='town-arcade')openArcade();
     if(['key','unlock','departed','checkpoint','town-discovery','fish-catch','town-shop'].includes(event.type))save();
@@ -466,28 +569,41 @@ function events(){
 }
 function showEnding(won){
   $('capture').hidden=true;$('hud').hidden=true;$('binocular-view').hidden=true;$('hide-view').hidden=true;$('ending').hidden=false;
-  $('ending-eyebrow').textContent=won?'THE GEISHA BANISHED / STILLWATER':'SIGNAL LOST';
-  $('ending-title').textContent=won?'The shore answers.':'The dark found you.';
-  $('ending-description').textContent=won?'The cage is empty. The curse is broken. Across the lake, the last signals fade as the keeper finally sleeps.'
-    :game.deathCause==='smoke'?'The dark seal is lethal. Stay back from the feeder smoke and return with the priest\'s holy water.'
+  if(won){
+    $('ending-eyebrow').textContent=game.broughtHome?'STREAM LANDING / 02:18 AM':'SOUTH QUAY / 02:18 AM';
+    $('ending-title').textContent=game.broughtHome?'Forty-one ashore.':'The light stays on.';
+    $('ending-description').textContent=game.broughtHome?
+      'At dawn Ren finds two sets of wet footprints on the pier. The smaller ones start barefoot and end in shoes. You open your father’s log, cross out “forty” and sign your first watch.':
+      'The Geisha never comes back. The ferry runs again in the morning. Every year at 2:17, a little light blinks twice off Heron Isle. On your father’s desk, the shoes are still dry.';
+  }else{
+    $('ending-eyebrow').textContent='SIGNAL LOST';
+    $('ending-title').textContent='The dark found you.';
+    $('ending-description').textContent=game.deathCause==='smoke'?'The dark seal is lethal. Stay back from the feeder smoke and return with the priest’s holy water.'
       :'A door is not enough. Break her view, find cover, and wait for the footsteps to pass.';
+  }
   $('ending-stats').textContent=`${Math.floor(game.elapsed/60)}:${Math.floor(game.elapsed%60).toString().padStart(2,'0')} / ${Math.round(game.walked+game.driven)} METRES`;
   $('retry').textContent=won?'RETURN TO SOUTH QUAY':'RETURN TO CHECKPOINT';
   $('danger').style.opacity='0';
 }
-const map=$('map').getContext('2d'),background=document.createElement('canvas');
-background.width=background.height=420;
-function mapPoint(p){
-  const scale=396/1750;
-  return {x:12+(p.x+600)*scale,y:210+p.z*scale};
+const map=$('map').getContext('2d'),survey=document.createElement('canvas'),localMap=document.createElement('canvas');
+survey.width=survey.height=420;
+localMap.width=localMap.height=700;
+const localScale=1.8,fullScale=396/1750;
+let localOrigin;
+function projectMap(p,center){
+  return center?{x:210+(p.x-center.x)*localScale,y:210+(p.z-center.z)*localScale}
+    :{x:12+(p.x+600)*fullScale,y:210+p.z*fullScale};
 }
-function drawPath(ctx,path,color,width=1){
+function plotPath(ctx,path,color,width,project){
   ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();
-  path.forEach((p,i)=>{const a=mapPoint(p);if(!i)ctx.moveTo(a.x,a.y);else ctx.lineTo(a.x,a.y);});ctx.stroke();
+  path.forEach((p,i)=>{const a=project(p);if(!i)ctx.moveTo(a.x,a.y);else ctx.lineTo(a.x,a.y);});ctx.stroke();
 }
-function createMap(){
-  const ctx=background.getContext('2d');ctx.fillStyle='#0a1a1e';ctx.fillRect(0,0,420,420);
-  const mScale=396/1750;
+function createMap(center=null){
+  const background=center?localMap:survey,ctx=background.getContext('2d');
+  const mScale=center?localScale:fullScale,mapPoint=p=>projectMap(p,center);
+  const drawPath=(ctx,path,color,width=1)=>plotPath(ctx,path,color,width,mapPoint);
+  ctx.save();ctx.fillStyle='#0a1a1e';ctx.fillRect(0,0,background.width,background.height);
+  if(center){ctx.translate(140,140);ctx.lineJoin='round';ctx.lineCap='round';}
   for(let offset=45;offset<265;offset+=35)drawPath(ctx,Array.from({length:97},(_,i)=>shorePoint(i/96*Math.PI*2,offset)),'#809b761b');
   ctx.beginPath();for(let i=0;i<=128;i++){const p=mapPoint(shorePoint(i/128*Math.PI*2));if(!i)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);}
   ctx.closePath();ctx.fillStyle='#325660';ctx.fill();
@@ -500,8 +616,9 @@ function createMap(){
     const p0=mapPoint({x:fp.x-fp.w/2,z:fp.z-fp.d/2}),p1=mapPoint({x:fp.x+fp.w/2,z:fp.z+fp.d/2});
     ctx.fillStyle='#7d6f2966';ctx.fillRect(p0.x,p0.y,p1.x-p0.x,p1.y-p0.y);
   }
-  for(const road of ROADS)drawPath(ctx,road,'#c7c7a580',1.6);
-  for(const road of EAST_HIGHLANDS.roads)drawPath(ctx,road,'#d9cf9ec0',1.6);
+  for(const road of ROADS)drawPath(ctx,road,'#c7c7a580',center?8*mScale:1.6);
+  for(const road of EAST_HIGHLANDS.roads)drawPath(ctx,road,'#d9cf9ec0',center?6*mScale:1.6);
+  if(center)drawPath(ctx,EAST_HIGHLANDS.passRoad.slice(0,4),'#d9cf9e',EAST_HIGHLANDS.passWidth*mScale);
   for(const fp of EAST_HIGHLANDS.forestPaths)drawPath(ctx,fp,'#a8a17d99',1.2);
   for(const stair of STAIR_PATHS)drawPath(ctx,stair,'#bba67c99');
   drawPath(ctx,GRID_APPROACH,'#bba67c99',1.2);
@@ -513,12 +630,21 @@ function createMap(){
   drawPath(ctx,RIDGE_CASTLE.stream,'#74acb9',1.4);
   drawPath(ctx,RIDGE_CASTLE.trail,'#ceb38d',1.5);
   drawPath(ctx,EAST_STREAM.points,'#74acb9',1.5);
-  drawPath(ctx,EAST_HIGHLANDS.riverPts,'#56a7ba',2.5);
+  drawPath(ctx,EAST_HIGHLANDS.riverPts,'#56a7ba',center?8*mScale:2.5);
   drawPath(ctx,SAKURA_HOUSE.stepPath,'#e6b6c2cc',1.2);
   drawPath(ctx,HIGH_SCHOOL.entryPath,'#d4ccb8cc',1.4);
   for(const wk of HIGH_SCHOOL.roadWalkways||[])drawPath(ctx,wk,'#d4ccb8cc',1.2);
-  for(const b of EAST_HIGHLANDS.bridges){const p=mapPoint(b);ctx.fillStyle='#e8a878';ctx.fillRect(p.x-2,p.y-3,4,6);}
-  for(const h of EAST_HIGHLANDS.houses){const p=mapPoint(h);ctx.fillStyle=h.open?'#e2c694':'#787e75';ctx.fillRect(p.x-1.5,p.y-1.5,3,3);}
+  function footprint(b,color,w,d){
+    const p=mapPoint(b);ctx.fillStyle=color;
+    if(!center){ctx.fillRect(p.x-w/2,p.y-d/2,w,d);return;}
+    ctx.save();ctx.translate(p.x,p.y);ctx.rotate(-(b.yaw??b.turn*Math.PI/2));
+    ctx.fillRect(-b.w*mScale/2,-b.d*mScale/2,b.w*mScale,b.d*mScale);ctx.restore();
+  }
+  for(const b of EAST_HIGHLANDS.allBridges){
+    const p=mapPoint(b),w=center?b.width*mScale:4,d=center?b.len*mScale:6;
+    ctx.fillStyle='#e8a878';ctx.fillRect(p.x-w/2,p.y-d/2,w,d);
+  }
+  for(const h of EAST_HIGHLANDS.houses)footprint(h,h.open?'#e2c694':'#787e75',3,3);
   const crag=mapPoint(RIDGE_CASTLE);ctx.fillStyle='#eee2bb';ctx.font='bold 9px monospace';ctx.textAlign='left';
   ctx.fillRect(crag.x-2,crag.y-2,4,4);ctx.fillText(RIDGE_CASTLE.name.toUpperCase(),crag.x+5,crag.y-3);
   const hsp=mapPoint(HIGH_SCHOOL);ctx.fillStyle='#d4ccb8';
@@ -541,7 +667,7 @@ function createMap(){
     }
   }
   ctx.restore();
-  for(const b of BUILDINGS){const p=mapPoint(b);ctx.fillStyle=b.open?'#adc5a7':'#6d8078';ctx.fillRect(p.x-2,p.y-2,4,4);}
+  for(const b of BUILDINGS)footprint(b,b.open?'#adc5a7':'#6d8078',4,4);
   drawPath(ctx,LANTERN_MARKET.path,'#f1ae83',3);
   const quay=mapPoint(LANTERN_MARKET);ctx.save();ctx.font='bold 10px monospace';
   ctx.strokeStyle='#0a1a1e';ctx.lineWidth=3;
@@ -557,7 +683,7 @@ function createMap(){
     ctx.strokeText(label,q.x+dx,q.y+dy);ctx.fillText(label,q.x+dx,q.y+dy);
   }
   ctx.restore();
-  ctx.strokeStyle='#a1b1a044';ctx.strokeRect(12,12,396,396);ctx.fillStyle='#c2d0b6';ctx.font='10px monospace';ctx.fillText('N',210,25);
+  ctx.restore();
 }
 function drawMap(force=false){
   const target=objectiveTarget(game),sides=sideObjectives(game);
@@ -569,12 +695,29 @@ function drawMap(force=false){
     :game.survey?`LAST SIGHTING / ${Math.floor(game.elapsed-game.survey.time)}s AGO`
     :game.hasBinoculars?'NO PURSUER FIX / USE BINOCULARS':'FIELD GLASSES / WATCH ROOM';
   if(caption!==lastMapCaption){lastMapCaption=caption;$('map-caption').textContent=caption;force=true;}
-  if(!force&&time-lastMapDraw<(expanded?0.05:0.08))return;
+  if(!force&&time-lastMapDraw<(expanded ? .05 : 1/30))return;
   lastMapDraw=time;
-  map.clearRect(0,0,420,420);map.drawImage(background,0,0);
+  const mapPoint=p=>projectMap(p,expanded?null:game.player);
+  if(expanded)map.drawImage(survey,0,0);
+  else{
+    // Redraw the static neighborhood only when the viewport runs out of overscan.
+    if(!localOrigin||Math.max(Math.abs(game.player.x-localOrigin.x),Math.abs(game.player.z-localOrigin.z))*localScale>139){
+      localOrigin={x:game.player.x,z:game.player.z};createMap(localOrigin);
+    }
+    const origin=mapPoint(localOrigin);
+    map.drawImage(localMap,origin.x-350,origin.y-350);
+  }
+  map.strokeStyle='#a1b1a044';map.lineWidth=1;map.strokeRect(12,12,396,396);
+  map.fillStyle='#c2d0b6';map.font='bold 12px monospace';map.textAlign='center';map.fillText('N',210,26);
   function marker(target,color,size=18){
     if(!target?.point)return;
     const goal=mapPoint(target.point);map.strokeStyle=color;map.lineWidth=2;
+    const dx=goal.x-210,dy=goal.y-210,extent=Math.max(Math.abs(dx),Math.abs(dy));
+    if(!expanded&&extent>188){
+      map.save();map.translate(210+188*dx/extent,210+188*dy/extent);map.rotate(Math.atan2(dy,dx));
+      map.fillStyle=color;map.beginPath();map.moveTo(7,0);map.lineTo(-5,-6);map.lineTo(-5,6);map.fill();map.restore();
+      return;
+    }
     map.beginPath();map.arc(goal.x,goal.y,6,0,Math.PI*2);map.stroke();
     map.font=`bold ${size}px monospace`;map.textAlign='left';
     const width=map.measureText(target.label).width+14,x=clamp(goal.x+12,14,406-width),y=clamp(goal.y-24,28,390);
@@ -582,8 +725,22 @@ function drawMap(force=false){
     map.beginPath();map.moveTo(goal.x,goal.y-6);map.lineTo(clamp(goal.x,x,x+width),y+8);map.stroke();
     map.fillStyle=color;map.fillText(target.label,x+7,y+1);
   }
-  if(!game.life&&(game.mapRead||game.workshopOpen))drawPath(map,WORKSHOP_APPROACH,'#91bacb',1.5);
+  if(!game.life&&(game.mapRead||game.workshopOpen))plotPath(map,WORKSHOP_APPROACH,'#91bacb',1.5,mapPoint);
+  if(!game.life&&game.night.pin==='race'){
+    plotPath(map,racePath,'#ffcb80',2,mapPoint);
+    if(game.night.race){
+      const rival=mapPoint(paceCar(game.elapsed-game.night.race.start));
+      map.fillStyle='#86fff0';map.beginPath();map.arc(rival.x,rival.y,4,0,Math.PI*2);map.fill();
+    }
+  }
+  if(!game.life&&expanded)for(const entry of cases){
+    if(game.night.done.includes(entry.id)||game.night.pin===entry.id)continue;
+    const q=mapPoint(entry.point);
+    map.fillStyle='#112b32';map.beginPath();map.arc(q.x,q.y,7,0,Math.PI*2);map.fill();
+    map.fillStyle='#a9e5df';map.font='bold 12px monospace';map.textAlign='center';map.fillText('?',q.x,q.y+4);
+  }
   for(const side of sides)marker(side,'#91bacb',12);
+  if(game.stage==='banish'&&game.lampReplies<2)marker({point:tenderPosition(0),label:'HERON ISLE / LIGHT'},'#ffb664',12);
   if(!game.life&&(game.mapRead||game.workshopOpen)&&!sides.some(s=>s.point===WORKSHOP)&&target.point!==WORKSHOP)
     marker({point:WORKSHOP,label:'ELECTRICAL WORKSHOP'},'#91bacb',11);
   if(game.priestNoteRead&&!game.gargoylesSolved)for(const [i,g]of GARGOYLES.entries()){
@@ -595,7 +752,10 @@ function drawMap(force=false){
   marker(target,'#f3d996');
   if(game.gridSeen&&!game.life){const p=mapPoint(GRID);map.strokeStyle=game.gateOpen?'#96c994':'#b2866d';map.strokeRect(p.x-8,p.y-7,16,14);}
   if(game.survey&&!game.banished){const p=mapPoint(game.survey);map.strokeStyle='#d59183';map.beginPath();map.arc(p.x,p.y,5,0,Math.PI*2);map.stroke();}
-  for(const car of game.cars){const p=mapPoint(car);map.fillStyle='#8dc3d2';map.fillRect(p.x-2,p.y-2,4,4);}
+  for(const car of game.cars){
+    if(car.id===game.driving)continue;
+    const p=mapPoint(car),r=expanded?2:4;map.fillStyle='#8dc3d2';map.fillRect(p.x-r,p.y-r,r*2,r*2);
+  }
   if(game.life?.bikes){
     for(const bk of game.life.bikes){
       const p=mapPoint(bk);map.fillStyle='#b8e89e';map.beginPath();map.arc(p.x,p.y,2.2,0,Math.PI*2);map.fill();
@@ -605,15 +765,29 @@ function drawMap(force=false){
   map.fillStyle='#8effdf';map.strokeStyle='#143f49';map.lineWidth=1.5;map.beginPath();
   map.moveTo(0,-6);map.lineTo(3,-1);map.lineTo(2.5,4);map.lineTo(-2.5,4);map.lineTo(-3,-1);map.closePath();map.fill();map.stroke();map.restore();
   const p=mapPoint(game.player);map.save();map.translate(p.x,p.y);map.rotate(-game.player.yaw);
-  map.fillStyle='#e3edcc';map.beginPath();map.moveTo(0,-6);map.lineTo(-4,5);map.lineTo(0,3);map.lineTo(4,5);map.closePath();map.fill();map.restore();
+  if(!expanded)map.scale(1.85,1.85);
+  map.strokeStyle='#0a1a1e';map.lineWidth=1.8;map.fillStyle='#e3edcc';map.beginPath();map.moveTo(0,-6);map.lineTo(-4,5);map.lineTo(0,3);map.lineTo(4,5);map.closePath();map.stroke();map.fill();map.restore();
+}
+function lensReadout(){
+  if(game.banished)return game.broughtHome?'STREAM LANDING / SAFE':'THE CAGE IS EMPTY';
+  if(game.beamFocus>0)return `CAGE / ${Math.min(5,game.beamFocus).toFixed(1)} OF 5 s`;
+  const {yaw,pitch,aligned}=tenderBearing(game);
+  const direction=(dx,dy,tolerance)=>[Math.abs(dx)>tolerance?(dx>0?'LEFT':'RIGHT'):'',
+    Math.abs(dy)>tolerance?(dy>0?'UP':'DOWN'):''].filter(Boolean).join(' + ');
+  const aim=direction(yaw,pitch,.015);
+  if(game.lampReplies===2)return `STREAM LANDING / ${Math.round(game.crossing*100)}% / ${aligned?'IN THE BEAM':aim}`;
+  if(aligned)return game.elapsed<game.lampFlashUntil?'AMBER LAMP / FLASH SENT':`AMBER LAMP / ${mode==='controller'?'X':'F'}: FLASH  ${game.lampReplies}/2`;
+  const cage=lensAim(game),delta=cage.yaw-game.lensYaw;
+  return `CAGE: ${direction(Math.atan2(Math.sin(delta),Math.cos(delta)),cage.pitch-game.lensPitch,.004)}  /  LAMP: ${aim}`;
 }
 function refresh(forceMap=false){
   if(!game)return;
   const now=townNow(game.life);
   setHidden('rush-warning',paused||game.phase!=='playing'||game.encounter!=='approach'||!!game.hiding||!!now);
   setHidden('ingame-mode-btn',!!(game.hiding||game.operatingLens));
-  setText('ingame-mode-btn',now?'START STORY & BLACKOUT':'SWITCH TO TOWN LIFE');
+  setText('ingame-mode-btn',now?(saved?'RESUME STORY':'START STORY & BLACKOUT'):'SWITCH TO TOWN LIFE');
   setText('mode-key-label',now?'STORY':'TOWN LIFE');
+  const journalKey=mode==='controller'?'D-RIGHT':'J';
   if(now){
     const life=game.life;
     setText('hud-eyebrow',`DAY ${now.day} · ${now.season.toUpperCase()} · ${now.weather.toUpperCase()}${now.festival?' · FESTIVAL':''}`);
@@ -621,16 +795,16 @@ function refresh(forceMap=false){
     setText('objective-detail',life.recentGreeting?.text||(life.fishing?(life.fishing.bite?'A fish is biting! Press E to reel in.':'Line in the water...'):''));
     setHidden('side-objective',!life.helpedHana);
     setText('side-objective',life.helpedHana?'Willow Lane flowers blooming':'');
-    setText('inventory',life.usualOrder?`USUAL: ${life.usualOrder.toUpperCase()}`:'');
+    setText('inventory',`${journalKey}: ALMANAC${life.usualOrder?` / USUAL: ${life.usualOrder.toUpperCase()}`:''}`);
     setHidden('flare-control',true);setHidden('flare-timer',true);
     setHidden('read-note',true);setHidden('read-scroll',true);setHidden('read-paper-scroll',true);setHidden('read-priest-note',true);
     setHidden('lens-status',true);setHidden('optics-control',false);
   }else{
-    setText('hud-eyebrow','NIGHT WATCH / STILLWATER');
+    setText('hud-eyebrow','MAIN STORY / NIGHT WATCH');
     const [title,detail]=objective(game);setText('objective-text',title);setText('objective-detail',detail);
     const sides=sideObjectives(game);setHidden('side-objective',!sides.length);
-    setText('side-objective',sides.map(side=>`${side.title} ${side.detail}`).join('\n'));
-    setText('inventory',[game.hasBinoculars?'FIELD GLASS / 2-20x':'PERSONAL TORCH',
+    setText('side-objective',sides.length?`${game.night.pin?'OPTIONAL / ':''}${sides[0].title} ${sides[0].detail}`:'');
+    setText('inventory',[`${journalKey}: JOURNAL`,game.hasBinoculars?'FIELD GLASS / 2-20x':'PERSONAL TORCH',
       game.workshopKey?'WORKSHOP KEY':game.key?'UTILITY KEY':'',game.noteRead?'LETTER':'',
       game.fuseFound&&!game.powerStable?'FEEDER FUSE':'',game.holyWaterFound&&!game.barrierCleared?'HOLY WATER':'',
       game.hasMoonstone&&!game.moonstonePlaced?'MOONSTONE':'',
@@ -640,35 +814,51 @@ function refresh(forceMap=false){
     setHidden('flare-timer',!armed);setText('flare-timer',armed?`FLARE FUSE / ${Math.ceil(armed.detonatesAt-game.elapsed)}s`:'');
     setHidden('read-note',!game.noteRead);setHidden('read-scroll',!game.scrollRead);
     setHidden('read-paper-scroll',!game.paperScrollRead);setHidden('read-priest-note',!game.priestNoteRead);
-    setHidden('lens-status',!game.moonstonePlaced||game.banished);
-    setText('lens-status',`LUNAR CONTACT / ${Math.min(5,game.beamFocus).toFixed(1)} / 5s${game.operatingLens?' / E: LEAVE WHEEL':''}`);
+    setHidden('lens-status',!game.operatingLens||game.banished);
+    if(game.operatingLens)setText('lens-status',lensReadout());
     setHidden('optics-control',!game.hasBinoculars);
   }
   const bearing=((-game.player.yaw*180/Math.PI)%360+360)%360,dirs=['N','NE','E','SE','S','SW','W','NW'];
   setText('heading',`${dirs[Math.round(bearing/45)%8]} ${Math.round(bearing).toString().padStart(3,'0')}`);
+  $('side-objective').classList.toggle('racing',!!game.night.race);
   setText('position',`${Math.round(game.player.x+MAP_SIZE/2)} E / ${Math.round(MAP_SIZE/2-game.player.z)} N`);
-  const action=interaction(game,world);
-  setHidden('interaction',!action||game.binoculars);
+  const action=interaction(game,world),vehicle=game.driving?drivenVehicle(game):null;
+  setHidden('interaction',!action||game.binoculars||(action.type==='car-exit'&&Math.hypot(vehicle.speed,vehicle.sideSpeed)>.5));
   if(action){const span=$('interaction').querySelector('span');if(span.textContent!==action.label)span.textContent=action.label;}
   const hidden=!!game.hiding,seen=ghostCanSee(game,world);
+  const sensing=!now&&game.ghostActive&&game.encounter==='done';
+  setHidden('senses',!sensing);
+  if(sensing){
+    const wait=Math.ceil(game.radioReady-game.elapsed);
+    const radio=game.radio?`RINGS IN ${Math.ceil(game.radio.ringAt-game.elapsed)}s`:wait>0?`RADIO ${wait}s`:
+      game.driving||hidden||game.player.towerY!=null?'':mode==='controller'?'D-LEFT: RADIO':'Q: RADIO';
+    setText('senses-label',`SIGHT / NOISE  ${radio}`);
+    $('sight-meter').style.width=`${100*game.enemy.awareness}%`;
+    $('noise-meter').style.width=`${Math.min(100,game.noise*2)}%`;
+  }
   setText('stealth',now?(game.life.seatedAt?`SEATED`:game.life.cycling?'RIDING':now.festival?'FESTIVAL':'STILLWATER')
     :game.banished?'THE SHORE IS SAFE':game.darkExposure>0?'LETHAL SMOKE / STEP BACK':game.ghostTrapped?'GEISHA / CAGED':
     game.power?'SHORE LIGHTS ON':hidden?'CONCEALED / KEEP STILL':game.encounter==='search'?'FOOTSTEPS INSIDE':
-    game.enemy.mode==='chase'?(seen?'SEEN / BREAK SIGHT':'BREAKING SIGHT'):game.enemy.mode==='search'?'SEARCHING':
+    game.enemy.mode==='chase'?(seen?'SEEN / BREAK SIGHT':'BREAKING SIGHT'):sensing&&seen?'SUSPICIOUS / GET LOW':
+      game.enemy.mode==='investigate'?'FOLLOWING SOUND':game.enemy.mode==='search'?'SEARCHING':
       game.encounter==='approach'?'SOMETHING IS COMING':game.hidden?'CONCEALED':game.flashlight?'TORCH EXPOSED':'IN THE DARK');
   const launch=aboard(game),cycling=!!game.life?.cycling;
+  const vehicleLabel=launch?'LAUNCH':vehicle&&`${vehicle.model.name.toUpperCase()} / ${vehicle.speed<0?'R':`D${vehicle.gear}`}${vehicle.drift>.25?' / DRIFT':''}`;
   setHidden('foot-sprint',!!game.driving);setHidden('foot-crouch',!!game.driving);
-  setHidden('transport-brake',!game.driving&&!cycling);setText('lamp-kind',cycling?'BELL':launch?'BOW LAMP':game.driving?'HEADLIGHTS':'TORCH');
+  setHidden('transport-brake',!game.driving&&!cycling);setText('lamp-kind',game.operatingLens?'SIGNAL':cycling?'BELL':launch?'BOW LAMP':game.driving?'HEADLIGHTS':'TORCH');
   setText('stance',cycling?`${Math.round(Math.abs(game.life.bike.speed)*3.6)} KM/H`:
-    game.operatingLens?'LENS CONTROL / A-D, W-S / SHIFT: FINE':game.driving?`${launch?'LAUNCH':'DRIVING'} / ${Math.round(Math.abs(drivenVehicle(game).speed)*3.6)} KM/H / ${game.carView==='first'?(launch?'HELM':'1P'):'3P'} [V / R3]`:
+    game.operatingLens?(mode==='controller'?'LENS / LEFT STICK / LB: FINE':'LENS / A-D, W-S / SHIFT: FINE'):
+    vehicle?`${vehicleLabel} / ${Math.round(Math.abs(vehicle.speed)*3.6)} KM/H / ${game.carView==='first'?(launch?'HELM':'1P'):'3P'} [V / R3]`:
     ['stairs','lantern-stairs'].includes(game.place)?`EXTERIOR STAIRS / ${Math.round(game.climb*LIGHTHOUSE.height)}m`:
     hidden?game.hiding.type==='bed'?'BENEATH THE BED':'IN THE WARDROBE':game.player.crouching?'CROUCHED':game.player.sprinting?'SPRINTING':'STANDING');
   const staminaW=`${game.player.stamina}%`;
   if(domCache.get('staminaW')!==staminaW){domCache.set('staminaW',staminaW);$('stamina').style.width=staminaW;}
-  setText('light-status',cycling?'READY':game.flashlight?'ON':'OFF');
+  setText('light-status',cycling?'READY':game.operatingLens?'':game.flashlight?'ON':'OFF');
   setHidden('binocular-view',!game.binoculars);document.body.classList.toggle('in-optics',game.binoculars);
   setText('zoom-readout',`${game.zoom}x`);
-  setText('optics-target',now?'FIELD CAMERA / G OR CLICK TO SNAP PHOTO':game.operatingLens?`LUNAR CONTACT / ${Math.min(5,game.beamFocus).toFixed(1)} / 5s`:
+  setText('optics-target',now?'FIELD CAMERA / G OR CLICK TO SNAP PHOTO':game.operatingLens?lensReadout():
+    game.night.shutter==='glint'?`LOWER GLASSES / ${mode==='controller'?'RT':'B'} NOW`:
+    game.night.shutter==='open'?'CENTRE THE PHOTOGRAPHER':
     game.stage==='scout'?(game.clueFocus>0?`FIGURE / HOLD STEADY ${Math.min(5,game.clueFocus).toFixed(1)} / 5s`
     :game.zoom<20?'20x REQUIRED / INCREASE MAGNIFICATION':'SCAN THE FAR TREELINE')
     :game.stage==='signal'?(game.friendFocus?'FIGURE / WAVING FROM GALLERY':'INSPECT THE WATCHTOWER GALLERY')
@@ -679,15 +869,43 @@ function refresh(forceMap=false){
   setText('hide-label',hidden?'STAY STILL / LISTEN':'');
   drawMap(forceMap);
 }
+function drawPreview(preview=menuPreview){
+  const p=preview.player;
+  view.camera.position.set(p.x,playerEye(preview),p.z);
+  view.camera.rotation.set(p.pitch,p.yaw,0,'YXZ');
+  view.camera.fov=73;view.camera.updateProjectionMatrix();
+  view.animate(time,preview);previewDirty=false;
+}
+addEventListener('resize',()=>{previewDirty=true;});
 function frame(ms){
   requestAnimationFrame(frame);const dt=Math.min((ms-lastFrame)/1000||.016,.05);lastFrame=ms;time+=dt;frames++;
   poll(dt);
   if(game){
+    if(paused&&(!$('briefing').hidden||!$('reading').hidden)){
+      // Prepare both opening light states behind the prologue, without starting the story clock.
+      if(storyPreview){
+        if(storyPreview.power){
+          drawPreview(storyPreview);
+          storyPreview.power=false;storyPreview.stage='blackout';
+        }else{
+          view.composer.renderToScreen=false;
+          try{drawPreview(storyPreview);}
+          finally{view.composer.renderToScreen=true;storyPreview=null;}
+        }
+      }
+      $('enable-audio').hidden=true;
+      return;
+    }
     if(!paused){updateGame(game,controls(),dt,world);events();sound.update(game);}
     if(game.phase==='dead'&&endingAt&&time>=endingAt){endingAt=0;showEnding(false);}
     const p=game.player,bob=settings.motion&&p.moving&&!game.driving&&!game.life?.cycling&&!paused&&!game.binoculars?Math.sin(game.stepClock*Math.PI*2)*.025:0;
-    const rig=drivingCamera(game,world);
-    if(rig){
+    const rig=drivingCamera(game,world),car=game.driving&&!aboard(game)?drivenVehicle(game):null;
+    if(game.operatingLens){
+      // Sight along the lens beyond the lantern sill, which obscures low targets on the water.
+      const x=Math.sin(game.lensYaw)*Math.cos(game.lensPitch),z=Math.cos(game.lensYaw)*Math.cos(game.lensPitch);
+      view.camera.position.set(LANTERN_LENS.x+12*x,heightAt(LIGHTHOUSE.x,LIGHTHOUSE.z)+LANTERN_LENS.y+12*Math.sin(game.lensPitch),LANTERN_LENS.z+12*z);
+      view.camera.rotation.set(game.lensPitch,game.lensYaw+Math.PI,0,'YXZ');
+    }else if(rig){
       view.camera.position.set(rig.position.x,rig.position.y,rig.position.z);
       view.camera.lookAt(rig.target.x,rig.target.y,rig.target.z);
     }else{
@@ -695,29 +913,40 @@ function frame(ms){
       view.camera.position.x=p.x;view.camera.position.z=p.z;
       if(Math.abs(view.camera.position.y-targetY)>4||game.hiding||game.driving||game.life?.cycling)view.camera.position.y=targetY;
       else view.camera.position.y+=(targetY-view.camera.position.y)*Math.min(1,dt*15);
-      view.camera.rotation.set(p.pitch,p.yaw,0,'YXZ');
+      const grade=car&&!game.binoculars?view.carGroups.get(car.id).group.rotation.x*Math.cos(p.yaw-car.yaw):0;
+      view.camera.rotation.set(p.pitch+grade,p.yaw,0,'YXZ');
     }
-    const fov=game.binoculars?zoomedFov(73,game.zoom):p.sprinting?78:73;
+    const fov=game.binoculars?zoomedFov(73,game.zoom):p.sprinting?78:73+(settings.motion&&car?Math.min(10,Math.abs(car.speed)*.24):0);
     view.camera.fov+=(fov-view.camera.fov)*Math.min(1,dt*17);view.camera.updateProjectionMatrix();
     $('danger').style.opacity=game.phase==='playing'?String(game.threat*.28):'0';
     if(time>subtitleUntil)$('subtitle').style.opacity='0';
     refresh();
   }else{
-    view.camera.position.set(LIGHTHOUSE.x-60,heightAt(LIGHTHOUSE.x,LIGHTHOUSE.z)+80,LIGHTHOUSE.z+5);view.camera.lookAt(30,40,-180);
+    if(previewDirty)drawPreview();
+    $('enable-audio').hidden=true;return;
   }
   $('enable-audio').hidden=!game||paused||game.phase!=='playing'||!sound.ctx||sound.ctx.state==='running';
-  view.animate(time,game||menuPreview);
+  view.animate(time,game);
 }
 function zoomedFov(base,zoom){return 2*Math.atan(Math.tan(base*Math.PI/360)/zoom)*180/Math.PI;}
 async function boot(){
   applySettings();
   try{
-    const clips=sound.preload();world=createWorldData();
-    view=await createScene(canvas,world,p=>{$('load-bar').style.width=`${Math.min(100,p*100)}%`;$('load-text').textContent=`Receiving materials / ${Math.round(p*100)}%`;});
+    function progress(p,step){
+      const percent=Math.round(p*100);
+      $('load-bar').style.width=`${percent}%`;$('load-text').textContent=`${step||'Receiving materials'} / ${percent}%`;
+      if(step)return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    }
+    const clips=sound.preload();
+    await progress(.02,'Charting the paths');world=createWorldData();
+    view=await createScene(canvas,world,progress);
     await clips;applySettings();createMap();$('capture-face').src=view.faceURL;
+    syncMenuPreview();
+    await progress(.94,'Lighting Marine Drive');
+    drawPreview();
+    await progress(1,'Stillwater ready');
     if(sound.missingClip){$('menu-error').hidden=false;$('menu-error').textContent='The alert recording is missing. Synthesized audio remains available.';}
     $('start').disabled=false;$('start-label').textContent='ENTER STILLWATER';$('loading').hidden=true;$('continue').hidden=!saved&&!townSaved;
-    syncMenuPreview();
     if(import.meta.env.DEV&&new URLSearchParams(location.search).has('test'))window.__hollow={
       get game(){return game;},get paused(){return paused;},get frames(){return frames;},get audio(){return sound;},world,view,
     };

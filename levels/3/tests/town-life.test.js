@@ -284,7 +284,28 @@ test('High School, East Waterfall, Sakura House, and lakeside promenade are trav
   }
 });
 
-test('East Highlands township, Kyoto houses, 3 river bridges, fishing decks, farmland biking, and sacred forest shrines work cleanly', () => {
+test('East Town canal stairs descend to the water without opening a crossing, and the shrine gate is walkable', () => {
+  const { bankSteps, level, riverY, shrineGate } = EAST_HIGHLANDS;
+  for (const { x, z, side, run } of bankSteps) {
+    let last = level;
+    for (let i = 9; i >= 0; i--) {
+      const p = { x, z: z + side * (i + .5) * run / 9 };
+      const y = walkHeightAt(p.x, p.z);
+      assert.equal(blocked(p, world), false, `stair access at ${x}`);
+      assert.ok(y <= last && last - y < .22, `uneven stair at ${x}`);
+      last = y;
+    }
+    assert.ok(last > riverY && last < riverY + .35);
+    assert.equal(blocked({ x, z: z - side * .5 }, world), true);
+  }
+  for (let dz = -6; dz <= 6; dz += .25) {
+    assert.equal(blocked({ x: shrineGate.x, z: shrineGate.z + dz }, world), false);
+  }
+  assert.ok(walkHeightAt(shrineGate.x, shrineGate.z) > level);
+  assert.equal(blocked({ x: shrineGate.x + 5, z: shrineGate.z }, world), true);
+});
+
+test('East Highlands township, Kyoto houses, 4 river bridges, fishing decks, farmland biking, and sacred forest shrines work cleanly', () => {
   const eh = EAST_HIGHLANDS;
   const walkSeg = (walker, pts) => {
     for (const p of pts) {
@@ -296,14 +317,24 @@ test('East Highlands township, Kyoto houses, 3 river bridges, fishing decks, far
       assert.ok(n < 2600, `highland walk blocked near (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
     }
   };
-  // 1) Climb East Highland Pass from Stillwater TERRACE_ROADS[2] up to Kyoto township & across all 3 bridges
+  // 1) Climb East Highland Pass into Kyoto and cross all four spans.
   const walker = createTownGame();
   Object.assign(walker.player, eh.passRoad[0]);
   walkSeg(walker, eh.passRoad.slice(1));
-  for (const b of eh.bridges) {
+  for(const side of [-1,1])for(let x=530;x<590;x+=4){
+    const z=152+side*4;
+    assert.ok(Math.abs(walkHeightAt(x,z)-walkHeightAt(x,152))<.1,'both lanes stay level across the climb');
+    assert.equal(blocked({x,z},world),false);
+    assert.equal(blocked({x,z:152+side*eh.verge},world),true);
+  }
+  for (const b of eh.allBridges) {
+    if (b === eh.vistaBridge) {
+      walkSeg(walker, [{ x: 985, z: 148 }, { x: b.x, z: 130 }]);
+    }
+    const near = b === eh.vistaBridge ? 130 : 152, far = b === eh.vistaBridge ? 192 : 212;
     walkSeg(walker, [
-      { x: b.x, z: 152 }, { x: b.x, z: b.z - b.len / 2 }, { x: b.x, z: b.z },
-      { x: b.x, z: b.z + b.len / 2 }, { x: b.x, z: 212 }, { x: b.x, z: b.z }, { x: b.x, z: 152 },
+      { x: b.x, z: near }, { x: b.x, z: b.z - b.len / 2 }, { x: b.x, z: b.z },
+      { x: b.x, z: b.z + b.len / 2 }, { x: b.x, z: far }, { x: b.x, z: b.z }, { x: b.x, z: near },
     ]);
     assert.ok(walkHeightAt(b.x, b.z) > eh.level + 1.0, `${b.name} center must arch above street level`);
     assert.equal(blocked({ x: b.x + b.width / 2 - 0.14, z: b.z }, world), true, `${b.name} rail must block edge`);

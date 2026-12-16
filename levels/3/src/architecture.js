@@ -11,14 +11,26 @@ export function buildArchitecture(scene,data,materials,metal,warmWindows,whitePa
   const furnitureGroups=new Map(),houseGroups=[],signs=new Map(),candles=[],candleLights=[],homeLights=[],candleSites=[],homeSites=[],homeMirrors=[];
   const groundCandle=new THREE.PointLight(0xffbd7b,0,11,1.7);groundCandle.visible=false;scene.add(groundCandle);candleLights.push(groundCandle);
   const groundHome=new THREE.PointLight(0xffdda6,0,18,1.7);groundHome.visible=false;scene.add(groundHome);homeLights.push(groundHome);
-  const wallMaterials=[0xc77656,0xc3a359,0x57928e,0xb87981,0xd1c4a0,0x6889b0,0x8a9e70,0xb15b54].map(color=>{
+  const wallMaterials=[0xcda287,0xe0cfab,0x95aaa2,0xc49f93,0xe5ddc5,0x98a7b1,0xa6af90,0xa9725c].map(color=>{
     const material=whitePaint.clone();material.color.set(color);return material;
   });
-  const foliage=new THREE.MeshStandardMaterial({color:0x46543b,roughness:1});
+  const timber=materials.wood.clone();timber.color.set(0x765442);
+  const siding=timber.clone();
+  siding.map=canvasTexture(512,(ctx,s)=>{
+    const rand=randomGenerator(872);
+    for(let x=0;x<s;x+=32){
+      ctx.fillStyle=`hsl(33 16% ${47+rand()*17}%)`;ctx.fillRect(x,0,32,s);
+      for(let j=0;j<110;j++){
+        ctx.fillStyle=j%3?'#21150822':'#fff8de25';ctx.fillRect(x+rand()*30,rand()*s,1,rand()*130);
+      }
+      ctx.fillStyle='#241c17';ctx.fillRect(x,0,3,s);ctx.fillStyle='#dbcbaf';ctx.fillRect(x+3,0,1,s);
+    }
+  });
+  siding.map.wrapS=siding.map.wrapT=THREE.RepeatWrapping;
   const awnings=['#8c4840','#486a6d','#a0864f'].map(color=>new THREE.MeshStandardMaterial({
     map:canvasTexture(256,(ctx,s)=>{ctx.fillStyle='#cec5a8';ctx.fillRect(0,0,s,s);
       ctx.fillStyle=color;for(let x=0;x<s;x+=64)ctx.fillRect(x,0,32,s);}),roughness:1}));
-  const slate=materials.roof.clone();slate.color.set(0x697f88);
+  const slate=materials.roof.clone();slate.color.set(0x55636a);
   const trim=new THREE.MeshStandardMaterial({map:materials.concrete.map,color:0xb6b8ad,roughness:.82});
   const bedcloth=new THREE.MeshStandardMaterial({map:canvasTexture(512,(ctx,s)=>{
     ctx.fillStyle='#73796b';ctx.fillRect(0,0,s,s);ctx.strokeStyle='#b8b19866';ctx.lineWidth=3;
@@ -30,7 +42,22 @@ export function buildArchitecture(scene,data,materials,metal,warmWindows,whitePa
   const paperMaterial=new THREE.MeshStandardMaterial({color:0xd9ccb1,roughness:1});
   const ceramic=new THREE.MeshStandardMaterial({color:0xc2bca7,roughness:.35});
   const black=new THREE.MeshStandardMaterial({color:0x172020,roughness:.55});
-  const windowGlass=new THREE.MeshStandardMaterial({color:0x243b43,roughness:.3,metalness:.2});
+  const pane=new THREE.PlaneGeometry(1,1);
+  const windowGlass=new THREE.MeshStandardMaterial({roughness:.23,metalness:.12,map:canvasTexture(512,(ctx,s)=>{
+    const sky=ctx.createLinearGradient(0,0,0,s);
+    for(const [t,c] of [[0,'#263138'],[.23,'#78949f'],[.58,'#496168'],[1,'#19282b']])sky.addColorStop(t,c);
+    ctx.fillStyle=sky;ctx.fillRect(0,0,s,s);
+    for(let x=0;x<s;x++){
+      const ridge=227+36*Math.sin(x*.024)+18*Math.cos(x*.062)+10*Math.sin(x*.8);
+      ctx.fillStyle='#182c2b88';ctx.fillRect(x,ridge,1,s-ridge);
+      if(Math.min(x,s-x)<104+6*Math.sin(x*.07)){
+        ctx.fillStyle=`rgba(225,216,193,${.35+.16*Math.sin(x*.32)})`;ctx.fillRect(x,14,1,s-31);
+      }
+    }
+    ctx.fillStyle='#1c201f';ctx.fillRect(0,106,s,10);
+    for(let x=64;x<s;x+=64)ctx.fillRect(x,0,6,108);
+    ctx.strokeStyle='#171a19';ctx.lineWidth=19;ctx.strokeRect(0,0,s,s);
+  })});
   windowGlass.name='unlit-dwelling-glass';
   const brass=new THREE.MeshStandardMaterial({color:0x947644,metalness:.75,roughness:.28});
   const oilFlame=new THREE.MeshBasicMaterial({color:0xffbc68});
@@ -171,15 +198,15 @@ export function buildArchitecture(scene,data,materials,metal,warmWindows,whitePa
   }
   function window(parent,x,y,z,ry=0,w=2,h=1.7){
     const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=ry;parent.add(g);
-    mesh(g,box,trim,0,0,0,w+.22,h+.22,.15);
-    mesh(g,box,windowGlass,0,0,.09,w,h,.03);
-    mesh(g,box,metal,0,0,.12,.055,h,.04);mesh(g,box,metal,0,0,.12,w,.055,.04);
-    mesh(g,box,trim,0,-h/2-.16,.12,w+.35,.16,.4);
+    mesh(g,box,timber,0,0,-.06,w+.22,h+.22,.31);
+    mesh(g,pane,windowGlass,0,0,.105,w,h);
+    mesh(g,box,metal,0,0,.12,.055,h,.04);
+    mesh(g,box,trim,0,-h/2-.16,.12,w+.35,.14,.4);
   }
   for(const b of BUILDINGS){
     const g=new THREE.Group();g.name=`building-${b.id}`;g.position.set(b.x,heightAt(b.x,b.z),b.z);
     g.rotation.y=b.turn*Math.PI/2;scene.add(g);houseGroups.push(g);
-    const wall=wallMaterials[b.color],H=b.floors*3.6;
+    const wall=wallMaterials[b.color],H=b.floors*3.6,front=b.d/2+(b.open ? .175 : 0);
     mesh(g,box,materials.concrete,0,-.4,0,b.w+.6,.9,b.d+.6);
     if(b.open){
       mesh(g,box,materials.wood,0,.08,0,b.w,.16,b.d);
@@ -195,13 +222,28 @@ export function buildArchitecture(scene,data,materials,metal,warmWindows,whitePa
       furnishHome(g,b);
     }else{
       mesh(g,box,wall,0,H/2,0,b.w,H,b.d);
-      mesh(g,box,materials.wood,0,1.4,b.d/2+.06,1.5,2.8,.14);
+      mesh(g,box,siding,0,1.4,front+.06,1.62,2.8,.16);
+      mesh(g,box,brass,.55,1.23,front+.19,.055,.43,.08);
+      mesh(g,box,metal,0,.76,front+.15,1.58,.085,.04);
+    }
+    const jamb=b.open?1.8:.93;
+    for(const side of [-1,1]){
+      mesh(g,box,timber,side*jamb,1.4,front+.12,.16,2.8,.26);
+      mesh(g,box,timber,side*(b.w/2-.08),H/2,front+.035,.23,H,.24);
+      mesh(g,box,siding,side*(b.w/2+jamb)/2,.49,front+.04,b.w/2-jamb,.93,.1);
+      mesh(g,box,timber,side*(b.w/2+jamb)/2,.96,front+.08,b.w/2-jamb,.09,.16);
+    }
+    mesh(g,box,timber,0,2.75,front+.14,jamb*2+.18,.11,.24);
+    if(!b.shop){
+      const span=b.color%2?b.w+.65:jamb*2+1.45;
+      mesh(g,box,timber,0,3.41,front+.52,span,.15,1.12).rotation.x=.16;
+      mesh(g,box,slate,0,3.51,front+.53,span+.18,.1,1.25).rotation.x=.16;
     }
     for(let floor=0;floor<b.floors;floor++){
       const y=1.95+floor*3.6;
-      for(const x of [-b.w*.32,b.w*.32])window(g,x,y,b.d/2+.2);
+      if(floor||!b.shop)for(const x of [-b.w*.32,b.w*.32])window(g,x,y,b.d/2+.2);
       for(const side of [-1,1])for(const z of [-b.d*.28,b.d*.28])window(g,side*(b.w/2+.2),y,z,side*Math.PI/2,1.6,1.8);
-      if(floor)mesh(g,box,trim,0,floor*3.6,0,b.w+.22,.18,b.d+.22);
+      if(floor)mesh(g,box,timber,0,floor*3.6,0,b.w+.46,.18,b.d+.46);
     }
     if(b.flatRoof){
       mesh(g,box,trim,0,H+.1,0,b.w+.65,.28,b.d+.65);
@@ -216,6 +258,8 @@ export function buildArchitecture(scene,data,materials,metal,warmWindows,whitePa
       for(const side of [-1,1]){
         const r=mesh(g,box,b.color%3?slate:materials.roof,side*(b.w/4+.25),H+1.25,0,length,.18,b.d+1.4);
         r.rotation.z=-side*slope;
+        mesh(g,box,timber,side*(b.w/4+.25),H+1.16,b.d/2+.68,length,.25,.16).rotation.z=-side*slope;
+        mesh(g,box,metal,side*(b.w/2+.49),H-.03,0,.17,.17,b.d+1.44);
         const gable=new THREE.BufferGeometry();
         gable.setAttribute('position',new THREE.Float32BufferAttribute([-b.w/2,0,0,b.w/2,0,0,0,2.4,0],3));
         gable.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,b.w/2,0,b.w/4,1.2],2));
@@ -223,9 +267,14 @@ export function buildArchitecture(scene,data,materials,metal,warmWindows,whitePa
         gable.computeVertexNormals();
         const end=mesh(g,gable,wall,0,H+.05,side*b.d/2);end.rotation.y=side<0?Math.PI:0;
       }
+      mesh(g,box,slate,0,H+2.53,0,.36,.28,b.d+1.68);
+      for(const x of [-b.w*.23,0,b.w*.23]){
+        const h=2.4*(1-Math.abs(x)*2/b.w);
+        mesh(g,box,timber,x,H+h/2,b.d/2+.08,.18,h,.2);
+      }
       mesh(g,box,materials.brick,b.w*.2,H+1.4,-b.d*.25,.8,2.6,.8);
     }
-    mesh(g,box,trim,0,H+.1,b.d/2+.3,b.w+.6,.4,.6);
+    mesh(g,box,timber,0,H+.1,b.d/2+.3,b.w+.6,.35,.6);
     if(b.shop){
       sign(g,b.name,'STILLWATER / SHORE DISTRICT',0,3.05,b.d/2+.45,b.w-.5,.8);
       for(const side of [-1,1])window(g,side*b.w*.29,1.3,b.d/2+.24,0,b.w*.37,2);
@@ -240,9 +289,9 @@ export function buildArchitecture(scene,data,materials,metal,warmWindows,whitePa
     }
     for(const side of [-1,1])beam(g,[side*(b.w/2+.12),.2,b.d/2-.1],[side*(b.w/2+.12),H,b.d/2-.1],.055);
     for(const x of [-b.w*.32,b.w*.32]){
-      for(const side of [-1,1])mesh(g,box,wallMaterials[(b.color+2)%8],x+side*1.35,5.55,b.d/2+.3,.52,1.85,.13);
-      mesh(g,box,materials.wood,x,4.5,b.d/2+.55,2,.4,.7);
-      for(let j=0;j<3;j++)mesh(g,new THREE.IcosahedronGeometry(.35,0),foliage,x+(j-1)*.55,4.83,b.d/2+.55,1,.65,1);
+      if(b.color%3)for(const side of [-1,1])mesh(g,box,siding,x+side*1.35,5.55,b.d/2+.3,.52,1.85,.13);
+      mesh(g,box,timber,x,4.4,b.d/2+.55,2,.32,.7);
+      mesh(g,pane,materials.flowers,x,4.82,b.d/2+.65,2.2,.82);
     }
     const ac=mesh(g,box,trim,b.w/2+.4,3.1,-b.d*.15,.7,.9,1.3);
     for(let j=0;j<5;j++)mesh(g,box,metal,ac.position.x+.36,2.8+j*.14,ac.position.z,.03,.035,1.1);

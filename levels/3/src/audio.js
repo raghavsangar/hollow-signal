@@ -1,6 +1,6 @@
 import { distance, actorFloor, floorHeight, FIRE, GRID, shoreDistance, clamp, aboard, drivenVehicle } from './core.js';
 import { fireworkCuesBetween } from '../../2/src/fireworks.js';
-import { burningFlares } from './story.js';
+import { burningFlares, SIGNAL_PERIOD } from './story.js';
 import { townNow } from './town-life.js';
 import { stopTownAmbience, townStep, updateTownAmbience } from './town-ambience.js';
 
@@ -132,8 +132,14 @@ export class Soundscape {
     noise.start();oscillator.start();noise.stop(now+length);oscillator.stop(now+length);
     if(launch)this.fireworkLaunchCount++;else this.fireworkBurstCount++;
   }
-  event(type,game) {
+  event(type,game,event) {
     if(!this.active)return;
+    if(type==='car-impact'){
+      const {strength,pan}=event;
+      this.tone(105,.24*strength,.32,pan,32,'triangle');
+      this.rustle(.32*strength,.1+.22*strength,pan,.8);
+      return;
+    }
     if(game?.life){
       if(type==='step')townStep(this,game,townNow(game.life));
       else if(type==='bike-bell'){this.tone(1980,.06,.28);setTimeout(()=>this.active&&this.tone(2460,.05,.24),110);}
@@ -146,7 +152,19 @@ export class Soundscape {
       else if(['bike-enter','bike-exit'].includes(type)){this.rustle(.08,.12,0,1.2);}
       if(!['flashlight','binoculars','car-enter','car-exit','car-brake'].includes(type))return;
     }
-    if(['revealed','spotted'].includes(type))this.alert(game);
+    if(type==='echo'){
+      this.tone(event.tone,.095,1.25);this.tone(event.tone*2.014,.035,.65);
+    }
+    else if(type==='photo-snap'){this.rustle(.11,.06,0,2.2);this.tone(1320,.03,.04);}
+    else if(type==='first-reply'||type==='tender-moving')this.tone(659,.09,.38);
+    else if(type==='landed'){for(const hz of [329.63,493.88,659.25])this.tone(hz,.055,5);}
+    else if(type==='race-gate')this.tone(720,.064,.19,0,1080,'triangle');
+    else if(type==='radio-ring'){
+      const pan=this.pan(game,event.point);
+      this.rustle(.18,.9,pan,1.6);this.tone(750,.085,.74,pan,435,'triangle');
+    }
+    else if(type==='heard')this.tone(172,.047,.62,this.pan(game,game.enemy),91);
+    else if(['revealed','spotted'].includes(type))this.alert(game);
     else if(type==='step'){this.rustle(game.player.crouching?.055:game.player.sprinting?.22:.12,.17,0,.8);this.tone(64,.035,.12);}
     else if(type==='flashlight'||type==='binoculars'||type==='optics-collected')this.rustle(.08,.07,0,1.8);
     else if(type==='blackout'||type==='final-blackout'){this.rustle(.28,.35);this.tone(100,.16,1.4,0,28,'triangle');}
@@ -154,6 +172,8 @@ export class Soundscape {
     else if(type==='car-enter'){this.rustle(.18,.4);this.tone(80,.08,.6,0,45,'triangle');}
     else if(type==='car-exit'||type==='car-brake')this.rustle(.16,.3,0,.7);
     else if(type==='search-house')this.tone(52,.14,2,0,31,'triangle');
+    else if(type==='watch-room-whisper')this.rustle(.13,1.8,this.pan(game,game.enemy),.58);
+    else if(type==='celebration')this.rustle(.12,.4,0,1.7);
     else if(type==='key'){this.tone(880,.04,.3);this.tone(1320,.025,.5);}
     else if(type==='locked')this.rustle(.2,.3,0,1.7);
     else if(type==='unlock'){this.rustle(.23,.45,0,1.4);this.tone(170,.05,.22);}
@@ -189,15 +209,30 @@ export class Soundscape {
     if(!this.ctx||!this.active)return;
     const now=this.ctx.currentTime,t=game.elapsed;
     const vehicle=game.phase==='playing'&&drivenVehicle(game),launch=aboard(game);
-    this.engine.gain.setTargetAtTime(vehicle ? .035+Math.abs(vehicle.speed)*.006 : 0,now,.12);
-    this.engineOsc.frequency.setTargetAtTime(vehicle?(launch?36:45)+Math.abs(vehicle.speed)*(launch?5:9):45,now,.15);
+    this.engine.gain.setTargetAtTime(vehicle ? .035+Math.min(24,Math.abs(vehicle.speed))*.006 : 0,now,.12);
+    this.engineOsc.frequency.setTargetAtTime(!vehicle?45:launch?36+Math.abs(vehicle.speed)*5:24+vehicle.revs*212,now,.08);
     if(updateTownAmbience(this,game,townNow(game.life)))return;
     const d=Math.hypot(distance(game.player,game.enemy),floorHeight(game)-actorFloor(game.enemy));
     this.wind.gain.setTargetAtTime(game.hiding?.045:.14,now,.4);
     this.water.gain.setTargetAtTime(launch?.08+Math.abs(game.boat.speed)*.013:clamp(1-Math.abs(shoreDistance(game.player.x,game.player.z))/40,0,1)*.12,now,.5);
     this.electric.gain.setTargetAtTime(game.power?.035*(.3+.7*clamp(1-distance(game.player,GRID)/100,0,1)):0,now,1);
     this.drones.forEach(({level,gain},i)=>level.gain.setTargetAtTime(gain*(game.power?.3:1)*(1+Math.sin(t*.07+i)*.15),now,.5));
-    if(this.lastGame!==game){this.lastGame=game;this.nextGrowl=0;this.nextFootstep=0;this.fireworkTime=t-.05;}
+    if(this.lastGame!==game){this.lastGame=game;this.nextGrowl=0;this.nextFootstep=0;this.nextPorter=0;this.lastHum=-1;this.fireworkTime=t-.05;}
+    const searching=game.encounter==='search'&&game.searchRoom&&game.searchRemaining>10;
+    if(searching||game.stage==='banish'&&game.operatingLens&&game.lampReplies<2){
+      const beat=Math.floor(((searching?t-game.searchStarted:t)%SIGNAL_PERIOD)/.75);
+      if(this.lastHum!==beat&&beat<3){
+        const hz=[329.63,493.88,392][beat];
+        this.tone(hz,.05,beat===2?2.4:.7,searching?this.pan(game,game.enemy):0,hz*.988);
+      }
+      this.lastHum=beat;
+    }
+    const porter=game.night.porter;
+    if(porter&&t>=this.nextPorter){
+      const gain=.16/(1+distance(game.player,porter)*.16);
+      this.rustle(gain,.28,this.pan(game,porter),.62);
+      this.nextPorter=t+.67;
+    }
     for(const flare of burningFlares(game)){
       for(const cue of fireworkCuesBetween(this.fireworkTime-flare.burstAt,t-flare.burstAt)){
         if(t-flare.burstAt-cue.time<=.2)this.fireworkSound(cue.type,game,cue.shell,flare);
